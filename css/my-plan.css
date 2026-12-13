@@ -283,3 +283,31 @@ html.al-on .myplan-page .clients-card{ animation:none; }
 @media (min-width:900px){
     .myplan-page .ridge{ max-width:620px; margin-left:auto; margin-right:auto; }
 }
+
+/* ---------- Sports on the week and month (2026-12-13): run, bike, lift, other ---------- */
+.myplan-page .wk-totals{ display:grid; grid-template-columns:repeat(auto-fit, minmax(96px, 1fr)); gap:8px; margin:12px 0 0; }
+.myplan-page .wk-total{ display:flex; flex-direction:column; gap:4px; padding:10px 12px; border:1px solid var(--sb-hairline); border-radius:var(--sb-r-md,14px); background:var(--sb-inset-bg); border-top:3px solid var(--kind, var(--primary)); }
+.myplan-page .wk-total.is-run{ --kind:var(--primary); }
+.myplan-page .wk-total.is-bike{ --kind:var(--cyan); }
+.myplan-page .wk-total.is-lift{ --kind:var(--orange); }
+.myplan-page .wk-total-label{ display:inline-flex; align-items:center; gap:6px; font:600 12px/1.2 var(--font-body); color:var(--text-secondary); text-transform:uppercase; letter-spacing:.06em; }
+.myplan-page .wk-total-label .ui-icon{ width:14px; height:14px; color:var(--kind); }
+.myplan-page .wk-total b{ font:700 22px/1 var(--font-display); color:var(--text); }
+.myplan-page .wk-total b small{ font:600 13px/1 var(--font-body); color:var(--text-secondary); }
+.myplan-page .wk-total-sub{ font:500 12.5px/1.2 var(--font-body); color:var(--text-secondary); }
+.myplan-page .wk-sports{ display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 4px; }
+.myplan-page .wk-sport{ display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border:1px solid var(--border); border-radius:var(--radius-pill,6px); background:transparent; color:var(--text-secondary); font:650 14px/1 var(--font-body); cursor:pointer; }
+.myplan-page .wk-sport .ui-icon{ width:15px; height:15px; }
+.myplan-page .wk-sport.is-run .ui-icon{ color:var(--primary); }
+.myplan-page .wk-sport.is-bike .ui-icon{ color:var(--cyan); }
+.myplan-page .wk-sport.is-lift .ui-icon{ color:var(--orange); }
+.myplan-page .wk-sport.is-other .ui-icon{ color:var(--purple); }
+.myplan-page .wk-sport.is-on{ background:var(--sb-lens-bg); color:var(--on-primary); border-color:transparent; box-shadow:var(--sb-lens-shadow); }
+.myplan-page .wk-sport.is-on .ui-icon{ color:currentColor; }
+.myplan-page .wk-sport:disabled{ opacity:.4; cursor:default; }
+.myplan-page .mp-sports{ display:flex; gap:3px; height:6px; }
+.myplan-page .mp-sports i, .myplan-page .mp-sport-legend i{ display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--primary); }
+.myplan-page .mp-sports i.is-bike, .myplan-page .mp-sport-legend i.is-bike{ background:var(--cyan); }
+.myplan-page .mp-sports i.is-lift, .myplan-page .mp-sport-legend i.is-lift{ background:var(--orange); }
+.myplan-page .mp-sports i.is-other, .myplan-page .mp-sport-legend i.is-other{ background:var(--purple); }
+.myplan-page .mp-week-total{ margin:2px 2px 6px; text-align:right; font:600 12px/1.3 var(--font-mono); color:var(--text-secondary); }

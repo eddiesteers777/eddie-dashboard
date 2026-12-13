@@ -2,6 +2,7 @@ import { loadRunningPrograms } from './runningPrograms.js';
 import { loadTrainingPrograms, saveTrainingPrograms } from './trainingPrograms.js';
 import { getLocalCoachNotes } from './coachNotesLocal.js';
 import { generateTrainingPlan } from './trainingPlanGenerator.js';
+import { planForActivation, isPushedPlan } from './planKeep.js';
 import { syncTrainingPlanStrengthSchedule, deactivateTrainingPlanStrengthSchedule } from './trainingPlanStrengthIntegration.js';
 import { getRacePlanStrengthAvailability } from './racePlanStrengthIntegration.js';
 import { START_DATE as MARATHON_START_DATE, RACE_DATE as MARATHON_RACE_DATE } from './marathonData.js';
@@ -126,7 +127,8 @@ async function activateTrainingPlan(id) {
 
     let result;
     try {
-        result = generateTrainingPlan(plan.settings || {});
+        // A plan pushed from a chat, or edited day by day, keeps its days (js/planKeep.js).
+        result = planForActivation(plan, generateTrainingPlan);
     } catch (error) {
         await sbAlert(error.message || 'Check its settings and try again.', { title: "Couldn't build this plan" });
         return;
@@ -139,7 +141,8 @@ async function activateTrainingPlan(id) {
         return;
     }
 
-    if (generatedPlan.liftDaysPerWeek > 0 && !getRacePlanStrengthAvailability().available) {
+    const pushed = isPushedPlan(plan);
+    if (!pushed && generatedPlan.liftDaysPerWeek > 0 && !getRacePlanStrengthAvailability().available) {
         const proceed = await sbConfirm('This plan schedules Strength sessions, but there is no current Strength plan to put on the calendar. You can activate it without Strength sessions, or keep it inactive for now.', { title: 'No Strength plan found', confirmLabel: 'Activate without Strength', cancelLabel: 'Keep inactive' });
         if (!proceed) return;
     }
@@ -158,7 +161,8 @@ async function activateTrainingPlan(id) {
 
     let strengthResult = { warning: '' };
     try {
-        strengthResult = await syncTrainingPlanStrengthSchedule(plan);
+        // A pushed plan carries its lifts on its own days, so the Strength schedule isn't filled from the Strength plan.
+        if (!pushed) strengthResult = await syncTrainingPlanStrengthSchedule(plan);
     } catch (error) {
         console.error('Training-plan Strength calendar integration failed:', error);
         toast('Plan activated, but the Strength calendar could not be updated. Your existing Strength schedule is unchanged.', { type: 'error' });

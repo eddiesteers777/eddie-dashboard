@@ -36,6 +36,21 @@ import { icon } from "./icons.js";
 import { renderEmojiText } from "./emoji.js";
 import { historyFromResults, mergeHistories, lastLifts, lastLiftWords, recordsOn } from "./strengthProgress.js";
 
+// A lift on your own plan (a pushed or self-made plan, not a coach's): no coach
+// to send a log to, so it gets a done mark on the plan instead (js/weekData.js).
+const ownPlan = () => !state.program?.coachPlanId;
+const ownDone = () => (state.day?.type === "strength" ? state.day.completed : state.day?.strengthCompleted) === true;
+
+async function toggleOwnDone() {
+    const { toggleDone } = await import("./weekData.js");
+    const type = state.day?.type === "strength" ? "plan" : "plan-strength";
+    const done = await toggleDone({ kind: "strength", source: { type, programId: state.program.id, date: state.date } });
+    if (done === null || done === undefined) { toast("Couldn't update this session. Try again.", { type: "error" }); return; }
+    if (state.day.type === "strength") state.day.completed = done; else state.day.strengthCompleted = done;
+    toast(done ? "Marked done" : "Marked not done");
+    render();
+}
+
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // The effort scale is CR-10 (js/effortScale.js); a log saved before the switch shows its first-scale words.
@@ -162,19 +177,24 @@ function render() {
                 <h1>${esc(lift.title)}</h1>
                 ${lift.minutes ? `<span class="wk-big">${lift.minutes}<small> min</small></span>` : ""}
             </div>
-            <span class="wo-meta">From ${esc(coachName())} · ${esc(program.name || "")}${lift.goal ? ` · ${esc(lift.goal)}` : ""}</span>
+            <span class="wo-meta">${program.coachPlanId ? `From ${esc(coachName())} · ` : ""}${esc(program.name || "")}${lift.goal ? ` · ${esc(lift.goal)}` : ""}</span>
         </section>
 
         ${state.result ? resultHtml(state.result) : ""}
 
-        ${lift.notes ? `<section class="wo-cue">${icon("send")}<div><span>From ${esc(coachName())}</span><p>${esc(lift.notes)}</p></div></section>` : ""}
+        ${lift.notes ? `<section class="wo-cue">${icon("send")}<div><span>${program.coachPlanId ? `From ${esc(coachName())}` : "Notes"}</span><p>${esc(lift.notes)}</p></div></section>` : ""}
 
         <section class="clients-card">
             <h2>The session</h2>
             ${exercisesHtml(lift)}
         </section>
 
-        ${state.result ? "" : `
+        ${ownPlan() ? `
+        <div class="wo-actions wo-main-actions">
+            <button type="button" class="sb-btn sb-btn-primary" data-act="start">${icon("play")} Start session</button>
+            <button type="button" class="sb-btn sb-btn-secondary" data-act="own-done">${icon("check")} ${ownDone() ? "Mark not done" : "Mark done"}</button>
+        </div>
+        <p class="clients-card-note wo-hint">Start session walks you through every set with a rest timer.</p>` : state.result ? "" : `
         <div class="wo-actions wo-main-actions">
             <button type="button" class="sb-btn sb-btn-primary" data-act="start">${icon("play")} Start session</button>
             <button type="button" class="sb-btn sb-btn-secondary" data-act="log">${icon("edit")} Log it</button>
@@ -223,7 +243,10 @@ async function startSession() {
             set.done = true;
         },
         onSkip(step) { actual[step.ex].sets[step.set - 1].done = false; },
-        onFinish({ durationSec }) { openLogForm({ actual, durationSec }); }
+        onFinish({ durationSec }) {
+            if (ownPlan()) { if (!ownDone()) toggleOwnDone(); return; }
+            openLogForm({ actual, durationSec });
+        }
     });
 }
 
@@ -398,7 +421,8 @@ export async function mountStrengthSession({ found, date, user, openLog }) {
         const btn = event.target.closest("[data-act]");
         if (!btn) return;
         if (btn.dataset.act === "start") startSession();
-        if (btn.dataset.act === "log") openLogForm();
+        if (btn.dataset.act === "log" && !ownPlan()) openLogForm();
+        if (btn.dataset.act === "own-done") toggleOwnDone();
         if (btn.dataset.act === "share-result" && state.result) {
             Promise.all([import("./completedSessions.js"), import("./sessionShare.js")])
                 .then(([{ sessionFromResult }, { shareSession }]) => { const s = sessionFromResult(state.result); if (s) shareSession(s); })
@@ -415,12 +439,12 @@ export async function mountStrengthSession({ found, date, user, openLog }) {
     render();
     try {
         const results = await listMyResults();
-        state.result = results.find(r => r.planId === state.program.coachPlanId && r.date === date && isStrengthResult(r)) || null;
+        state.result = ownPlan() ? null : results.find(r => r.planId === state.program.coachPlanId && r.date === date && isStrengthResult(r)) || null;
         state.results = results;
         state.lifts = liftsBefore(results, date);
     } catch (error) {
         console.warn("Southbound: workout results unavailable.", error?.code || error);
     }
     render();
-    if (openLog && !state.result) openLogForm();
+    if (openLog && !state.result && !ownPlan()) openLogForm();
 }

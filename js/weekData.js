@@ -18,6 +18,7 @@ import { getAllEntries } from "./runningLog.js";
 import { loadPlanned, savePlanned } from "./runningPlanned.js";
 import { SESSION_TYPES, listMyBookingRequests } from "./scheduling.js";
 import { loadCoachPlans, saveCoachPlans } from "./coachPlanStore.js";
+import { loadTrainingPrograms, saveTrainingPrograms } from "./trainingPrograms.js";
 import { fuelForRun, profileFromPlans } from "./workoutFuel.js";
 
 const SCHEDULE_KEY = "strength-schedule";
@@ -67,14 +68,18 @@ export async function toggleDone(item) {
     const src = item.source || {};
     if (src.type === "plan") return toggleRunningProgramDayCompleted(src.programId, src.date);
     if (src.type === "plan-strength") {
-        // A coach's strength session added to a run day: its own mark.
-        const plans = loadCoachPlans();
-        const day = plans.find(p => p.id === src.programId)?.generatedPlan?.weeks?.flatMap(w => w.days || []).find(d => d.date === src.date);
-        if (!day) return null;
-        if (day.strengthCompleted) { delete day.strengthCompleted; delete day.strengthCompletedAt; }
-        else { day.strengthCompleted = true; day.strengthCompletedAt = new Date().toISOString(); }
-        await saveCoachPlans(plans);
-        return Boolean(day.strengthCompleted);
+        // A strength session added to a run day (a coach's plan, or a plan pushed
+        // from a chat to training-programs): its own mark.
+        for (const [load, save] of [[loadCoachPlans, saveCoachPlans], [loadTrainingPrograms, saveTrainingPrograms]]) {
+            const plans = load();
+            const day = plans.find(p => p.id === src.programId)?.generatedPlan?.weeks?.flatMap(w => w.days || []).find(d => d.date === src.date);
+            if (!day) continue;
+            if (day.strengthCompleted) { delete day.strengthCompleted; delete day.strengthCompletedAt; }
+            else { day.strengthCompleted = true; day.strengthCompletedAt = new Date().toISOString(); }
+            await save(plans);
+            return Boolean(day.strengthCompleted);
+        }
+        return null;
     }
     if (src.type === "extra") return toggleProgramSupplementalCompleted(src.programId, src.date, item.kind === "strength" ? "strength" : "cross");
     if (src.type === "planned") {

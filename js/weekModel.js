@@ -40,7 +40,26 @@ function kindOf(type) {
     return "run";
 }
 
+// Which sport an item is, for the sport chips and weekly totals on My Plan:
+// run, lift, bike, other (swim, hike, row...), or session (booked with the coach).
+const BIKE_WORDS = /\b(bike|ride|cycl|spin|trainer|zwift|peloton)/i;
+export function sportOf(item) {
+    if (item.kind === "run") return "run";
+    if (item.kind === "strength") return "lift";
+    if (item.kind === "cross") return item.sport === "bike" || (!item.sport && BIKE_WORDS.test(item.title || "")) ? "bike" : "other";
+    return "session";
+}
+
+// "45 min · 13 mi" for a ride or other cross session.
+function crossDetail(entry) {
+    const parts = [];
+    if (Number(entry.minutes) > 0) parts.push(`${Math.round(Number(entry.minutes))} min`);
+    if (Number(entry.miles) > 0) parts.push(`${round1(entry.miles)} mi`);
+    return [parts.join(" · "), String(entry.note || "").trim()].filter(Boolean).join(" · ");
+}
+
 function supplementalDate(week, entry) {
+    if (entry?.date && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) return entry.date;
     const offset = DAY_CODES.indexOf(entry?.day);
     if (!week?.startDate || offset < 0) return null;
     return addDays(week.startDate, offset);
@@ -113,6 +132,8 @@ export function buildDay(date, { plans = [], strength = [], sessions = [], runLo
                 items.push({
                     id: `plan:${plan.id}:${date}`,
                     kind,
+                    sport: kind === "cross" ? (day.sport || "") : "",
+                    minutes: kind === "cross" && Number(day.minutes) > 0 ? Math.round(Number(day.minutes)) : 0,
                     title,
                     detail: kind === "run" && session && session.toLowerCase() !== String(day.type).toLowerCase() ? session : "",
                     miles: kind === "run" ? round1(day.miles) : 0,
@@ -138,12 +159,16 @@ export function buildDay(date, { plans = [], strength = [], sessions = [], runLo
                 const kind = entry.type === "strength" ? "strength" : "cross";
                 // Already on their Strength schedule (with its own done mark).
                 if (kind === "strength" && planIds.some(id => scheduledFrom.has(id))) continue;
+                const isBike = kind === "cross" && entry.sport === "bike";
                 items.push({
                     id: `extra:${plan.id}:${date}:${entry.type}`,
                     kind,
-                    title: entry.session || (kind === "strength" ? "Strength" : "Cross-training"),
-                    detail: "",
+                    sport: kind === "cross" ? (entry.sport || "") : "",
+                    title: entry.session || (kind === "strength" ? "Strength" : isBike ? "Ride" : "Cross-training"),
+                    detail: kind === "cross" ? crossDetail(entry) : "",
                     miles: 0,
+                    minutes: Number(entry.minutes) > 0 ? Math.round(Number(entry.minutes)) : 0,
+                    crossMiles: Number(entry.miles) > 0 ? round1(entry.miles) : 0,
                     done: Boolean(entry.completed),
                     skipped: Boolean(entry.skipped),
                     skipReason: entry.skipReason || "",
@@ -185,6 +210,7 @@ export function buildDay(date, { plans = [], strength = [], sessions = [], runLo
             title: PLANNED_TITLE[e.kind] || "Workout",
             detail: [kind === "run" ? "" : (Number(e.minutes) > 0 ? `${e.minutes} min` : ""), e.time ? niceTime(e.time) : "", e.notes || ""].filter(Boolean).join(" · "),
             miles: kind === "run" ? round1(e.miles) : 0,
+            minutes: kind === "cross" && Number(e.minutes) > 0 ? Math.round(Number(e.minutes)) : 0,
             done: kind === "run" ? false : Boolean(e.done),
             skipped: false,
             planName: "Planned by you",
@@ -224,7 +250,7 @@ export function buildDay(date, { plans = [], strength = [], sessions = [], runLo
 
     const order = { run: 0, strength: 1, cross: 2, session: 3 };
     items.sort((a, b) => order[a.kind] - order[b.kind]);
-    for (const item of items) item.state = stateFor(item, date, today);
+    for (const item of items) { item.state = stateFor(item, date, today); item.sportGroup = sportOf(item); }
 
     const workouts = items.filter(i => i.kind !== "session");
     const status = !items.length ? "rest"
@@ -244,6 +270,8 @@ export function buildWeek(monday, inputs, today) {
     const workouts = days.flatMap(d => d.items.filter(i => i.kind !== "session" && i.source.type !== "log"));
     const runs = workouts.filter(i => i.kind === "run");
     const strength = workouts.filter(i => i.kind === "strength");
+    const rides = workouts.filter(i => i.sportGroup === "bike");
+    const other = workouts.filter(i => i.sportGroup === "other");
     return {
         monday,
         sunday: addDays(monday, 6),
@@ -258,6 +286,13 @@ export function buildWeek(monday, inputs, today) {
             milesDone: round1(runs.filter(i => i.done).reduce((s, i) => s + i.miles, 0)),
             loggedMiles: round1(days.reduce((s, d) => s + d.loggedMiles, 0)),
             strength: { planned: strength.length, done: strength.filter(i => i.done).length },
+            bike: {
+                planned: rides.length,
+                done: rides.filter(i => i.done).length,
+                minutes: rides.reduce((s, i) => s + (i.minutes || 0), 0),
+                miles: round1(rides.reduce((s, i) => s + (i.crossMiles || 0), 0))
+            },
+            other: { planned: other.length, done: other.filter(i => i.done).length, minutes: other.reduce((s, i) => s + (i.minutes || 0), 0) },
             sessions: days.flatMap(d => d.items.filter(i => i.kind === "session")).length
         }
     };

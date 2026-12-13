@@ -296,6 +296,7 @@
     "js/parentShare.js",
     "js/personalRecords.js",
     "js/planGenerateDialogs.js",
+    "js/planKeep.js",
     "js/planLaps.js",
     "js/planLoadState.js",
     "js/planOps.js",

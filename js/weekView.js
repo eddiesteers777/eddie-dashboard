@@ -27,6 +27,44 @@ const KIND = {
     cross: { icon: "bike", color: "var(--cyan)" },
     session: { icon: "users", color: "var(--purple)" }
 };
+// A cross session that isn't a ride gets its own sport's icon.
+const OTHER_ICON = { swim: "swim", row: "row", hike: "footprint", walk: "footprint" };
+const kindLook = item => item.kind === "cross" && item.sportGroup === "other"
+    ? { icon: OTHER_ICON[item.sport] || "stretch", color: "var(--purple)" }
+    : KIND[item.kind] || KIND.run;
+
+/* ---------- sports: the chips and weekly totals on My Plan ---------- */
+
+export const SPORTS = [
+    { id: "all", label: "All" },
+    { id: "run", label: "Run", icon: "activity" },
+    { id: "bike", label: "Bike", icon: "bike" },
+    { id: "lift", label: "Lift", icon: "dumbbell" },
+    { id: "other", label: "Other", icon: "stretch" }
+];
+
+/** The week with only one sport's items ("all" = as is). Days keep their dates. */
+export function filterWeek(week, sport = "all") {
+    if (sport === "all") return week;
+    return { ...week, days: week.days.map(day => ({ ...day, items: day.items.filter(i => i.sportGroup === sport), status: day.items.some(i => i.sportGroup === sport) ? day.status : "rest" })) };
+}
+
+/** Chips: All · Run · Bike · Lift · Other (Other only when the week has some). */
+export function sportChipsHtml(week, sport = "all") {
+    const has = id => id === "all" || week.days.some(d => d.items.some(i => i.sportGroup === id));
+    return `<div class="wk-sports" role="group" aria-label="Show one sport">${SPORTS.filter(s => s.id !== "other" || has("other")).map(s =>
+        `<button type="button" class="wk-sport is-${s.id}${s.id === sport ? " is-on" : ""}" data-sport="${s.id}" aria-pressed="${s.id === sport}"${has(s.id) ? "" : " disabled"}>${s.icon ? icon(s.icon) : ""}${esc(s.label)}</button>`).join("")}</div>`;
+}
+
+/** The week's totals by sport: run miles, bike minutes (and miles), lifts. */
+export function sportTotalsHtml(summary) {
+    const b = summary.bike || { planned: 0, minutes: 0, miles: 0 };
+    const tile = (id, big, unit, sub) => `<div class="wk-total is-${id}"><span class="wk-total-label">${icon(SPORTS.find(s => s.id === id).icon)}${esc(SPORTS.find(s => s.id === id).label)}</span><b>${esc(big)}<small>${esc(unit)}</small></b><span class="wk-total-sub">${esc(sub)}</span></div>`;
+    const tiles = [tile("run", summary.miles || 0, " mi", `${summary.milesDone || 0} done`)];
+    if (b.planned) tiles.push(b.minutes ? tile("bike", b.minutes, " min", b.miles ? `${b.miles} mi` : `${b.done} of ${b.planned} done`) : tile("bike", b.miles, " mi", `${b.done} of ${b.planned} done`));
+    if (summary.strength?.planned) tiles.push(tile("lift", summary.strength.planned, summary.strength.planned === 1 ? " lift" : " lifts", `${summary.strength.done} done`));
+    return `<div class="wk-totals">${tiles.join("")}</div>`;
+}
 
 // A logged coach-plan workout is done or skipped by its log (edit it on the workout page), not a tap.
 // (Exported: Today's week row taps a day's one workout done by the same rule.)
@@ -81,7 +119,7 @@ function detailText(item, shown = item.title) {
 }
 
 export function workoutCardHtml(item) {
-    const k = KIND[item.kind] || KIND.run;
+    const k = kindLook(item);
     const link = workoutLink(item);
     const ribbon = ribbonHtml(item.kind === "run" ? ribbonSegments(item.workout) : []);
     const bigNumber = item.kind === "run" && item.miles ? `<span class="wk-big">${item.miles}<small> mi</small></span>` : "";
@@ -137,7 +175,7 @@ export function coachRunCardHtml(item, { href = "running.html#my-plan" } = {}) {
 }
 
 function itemLine(item) {
-    const k = KIND[item.kind] || KIND.run;
+    const k = kindLook(item);
     const miles = item.kind === "run" && item.miles && item.title !== "Logged run" ? `${item.miles} mi ` : "";
     const text = item.title === "Logged run" ? `Logged run · ${item.miles} mi` : `${miles}${item.title}`;
     return `

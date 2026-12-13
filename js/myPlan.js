@@ -23,9 +23,9 @@ import { listMyPlans, markPlanViewed, acknowledgePlan } from "./coachingPlans.js
 import { planWeekFor, shortDay, isoDate, planDateRange, mondayOf, addDays } from "./coachingPlanModel.js";
 import { buildWeek } from "./weekModel.js";
 import { weekInputs, loadSessions } from "./weekData.js";
-import { weekListHtml, workoutCardHtml, summaryLine, bindWeekActions } from "./weekView.js";
+import { weekListHtml, workoutCardHtml, summaryLine, bindWeekActions, filterWeek, sportChipsHtml, sportTotalsHtml } from "./weekView.js";
 import { weekRidgeHtml } from "./weekRidge.js";
-import { monthGrid, shiftMonth, firstOfMonth, cellLabel, monthSummaryLine } from "./monthModel.js";
+import { monthGrid, shiftMonth, firstOfMonth, cellLabel, monthSummaryLine, weekTotalsLine } from "./monthModel.js";
 import { getMyClientRecord } from "./clientRecords.js";
 import { listMyCoaches } from "./coachAccess.js";
 import { cachedRole } from "./role.js";
@@ -42,13 +42,20 @@ const today = isoDate(new Date());
 const niceDate = ms => ms ? new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
 const millis = value => typeof value === "number" ? value : value?.toMillis?.() || 0;
 
-const state = { view: "week", month: firstOfMonth(today), plans: [], headers: [], selected: null, monday: "", goal: "", sessions: [], items: new Map(), coaches: [], requests: [] };
+// sport: the chip picked on the week (all / run / bike / lift / other).
+// own: the coach looking at their own plans (training plans, pushed plans), not a client's view.
+const state = { view: "week", sport: "all", own: false, month: firstOfMonth(today), plans: [], headers: [], selected: null, monday: "", goal: "", sessions: [], items: new Map(), coaches: [], requests: [] };
 
 // Who a change request goes to: this plan's coach, else their linked coach.
 function currentCoach() {
     const p = state.selected;
     if (p?.coachUid) return { coachUid: p.coachUid, coachName: p.coachName || "" };
     return state.coaches[0] || null;
+}
+
+// The coach's own active plans on this device, not a coach-published copy.
+function ownPlans() {
+    return weekInputs().plans.filter(p => p.source !== "coach");
 }
 
 function activePlans() {
@@ -163,7 +170,8 @@ function renderPlan() {
         ${changeRequestsHtml(state.requests, currentCoach()?.coachName || "Your coach")}`;
         return;
     }
-    const todayDay = week.days.find(d => d.isToday && d.items.length);
+    const shownWeek = filterWeek(week, state.sport);
+    const todayDay = shownWeek.days.find(d => d.isToday && d.items.length);
     const todayHtml = todayDay ? `<section class="myplan-today" aria-label="Today"><p class="myplan-today-label">Today · ${esc(shortDay(todayDay.date))}</p><div class="wk-today-cards">${todayDay.items.map(workoutCardHtml).join("")}</div></section>` : "";
     $("planBody").innerHTML = `
         ${overview}
@@ -181,8 +189,10 @@ function renderPlan() {
             ${state.monday !== thisMonday ? `<button type="button" class="sb-btn sb-btn-tertiary wk-this-week" data-week="now">Back to this week</button>` : ""}
             ${atEdge ? `<p class="clients-card-note myplan-window">${icon("lock")} ${esc(plan?.coachName || "Your coach")} shares your plan two weeks at a time. The next week opens as this one goes by.</p>` : ""}
             ${week.summary.planned || week.summary.sessions ? `<p class="myplan-progress">${esc(summaryLine(week.summary))}</p>` : ""}
+            ${week.summary.planned ? sportTotalsHtml(week.summary) : ""}
+            ${week.summary.planned ? sportChipsHtml(week, state.sport) : ""}
             ${week.summary.planned || week.summary.sessions ? weekRidgeHtml(week, { id: "myplan-ridge" }) : ""}
-            ${weekListHtml(week, { skipToday: !!todayDay })}
+            ${weekListHtml(shownWeek, { skipToday: !!todayDay })}
             <div class="myplan-foot">
                 <p class="clients-card-note myplan-hint">Tap ${icon("check")} to mark a workout done, ${icon("moreVertical")} to move or skip it.</p>
                 <div class="myplan-foot-actions">
@@ -205,7 +215,9 @@ function monthHtml(inputs) {
     const g = monthGrid(state.month, inputs, today);
     const thisMonth = firstOfMonth(today);
     const line = monthSummaryLine(g.summary);
-    const cell = c => `<button type="button" class="mp-day is-${c.status}${c.inMonth ? "" : " is-out"}${c.today ? " is-today" : ""}" data-day="${c.date}" aria-label="${esc(cellLabel(c))}"><span class="mp-num">${c.day}</span><span class="mp-mark" aria-hidden="true"></span></button>`;
+    const cell = c => `<button type="button" class="mp-day is-${c.status}${c.inMonth ? "" : " is-out"}${c.today ? " is-today" : ""}" data-day="${c.date}" aria-label="${esc(cellLabel(c))}"><span class="mp-num">${c.day}</span><span class="mp-mark" aria-hidden="true"></span>${c.sports.length ? `<span class="mp-sports" aria-hidden="true">${c.sports.map(sp => `<i class="is-${sp}"></i>`).join("")}</span>` : ""}</button>`;
+    const total = i => { const line = weekTotalsLine(g.totals[i]); return line ? `<p class="mp-week-total">${esc(line)}</p>` : ""; };
+    const anySport = g.weeks.some(w => w.some(c => c.sports.length));
     return `
             <div class="wk-nav">
                 <button type="button" class="sb-btn sb-btn-icon" data-month="-1" aria-label="Previous month">${icon("chevronLeft")}</button>
@@ -216,7 +228,7 @@ function monthHtml(inputs) {
             ${line ? `<p class="myplan-progress">${esc(line)}</p>` : ""}
             <div class="mp-month">
                 <div class="mp-head" aria-hidden="true">${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span>${d}</span>`).join("")}</div>
-                ${g.weeks.map(w => `<div class="mp-week">${w.map(cell).join("")}</div>`).join("")}
+                ${g.weeks.map((w, i) => `<div class="mp-week">${w.map(cell).join("")}</div>${total(i)}`).join("")}
             </div>
             <ul class="mp-legend" aria-label="What the marks mean">
                 <li><span class="mp-mark is-done"></span>Done</li>
@@ -224,10 +236,17 @@ function monthHtml(inputs) {
                 <li><span class="mp-mark is-skipped"></span>Skipped</li>
                 <li><span class="mp-mark is-upcoming"></span>Planned</li>
             </ul>
-            <p class="clients-card-note myplan-hint">Tap a day to open its week. ${esc(currentCoach()?.coachName || "Your coach")} shares your plan two weeks at a time, so later weeks fill in as they open.</p>`;
+            ${anySport ? `<ul class="mp-legend mp-sport-legend" aria-label="What the dots mean"><li><i class="is-run"></i>Run</li><li><i class="is-bike"></i>Bike</li><li><i class="is-lift"></i>Lift</li><li><i class="is-other"></i>Other</li></ul>` : ""}
+            <p class="clients-card-note myplan-hint">Tap a day to open its week.${state.selected ? ` ${esc(currentCoach()?.coachName || "Your coach")} shares your plan two weeks at a time, so later weeks fill in as they open.` : ""}</p>`;
 }
 
 $("planBody").addEventListener("click", event => {
+    const sport = event.target.closest("[data-sport]");
+    if (sport && !sport.disabled) {
+        state.sport = sport.dataset.sport;
+        renderPlan();
+        return;
+    }
     const view = event.target.closest("[data-view]");
     if (view) {
         state.view = view.dataset.view;
@@ -449,7 +468,7 @@ async function load() {
     // If sign-in or a read hangs past the limit, say it failed.
     const watchdog = setTimeout(() => { if (!settled) showFailed(load); }, READ_LIMIT_MS + 3000);
     try {
-        state.plans = activePlans();
+        state.plans = state.own ? [] : activePlans();
         const [headers, record, coaches, requests] = await Promise.all([
             within(listMyPlans()).catch(error => { console.warn("Southbound: plan updates unavailable.", error?.code || error?.message || error); return null; }),
             within(getMyClientRecord()).catch(() => null),
@@ -503,6 +522,14 @@ listenForAuth(async user => {
     started = true;
     clearTimeout(authWatchdog);
 
+    // The coach's own plans (a training plan, or a plan pushed from a chat) show here as their week.
+    if (cachedRole() === "coach" && ownPlans().length) {
+        state.own = true;
+        const lead = document.querySelector(".myplan-page .eos-today-phase");
+        if (lead) lead.textContent = "Everything on your calendar: runs, rides and lifts, week by week.";
+        load();
+        return;
+    }
     if (cachedRole() === "coach") {
         settled = true;
         setLoading(false);
