@@ -18,6 +18,7 @@ import { toast, friendlyError } from "./ui.js";
 import { celebrateRun } from "./celebrate.js";
 import { weekProgressNow } from "./celebrateWeek.js";
 import { itemActions } from "./weekChanges.js";
+import { canMarkDone } from "./weekModel.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -68,7 +69,7 @@ export function sportTotalsHtml(summary) {
 
 // A logged coach-plan workout is done or skipped by its log (edit it on the workout page), not a tap.
 // (Exported: Today's week row taps a day's one workout done by the same rule.)
-export const canToggle = item => (["plan", "extra", "strength"].includes(item.source?.type) || (item.source?.type === "planned" && item.kind !== "run")) && !item.autoDone && !item.actual;
+export const canToggle = canMarkDone;
 
 function doneButton(item, compact = false, secondary = false, glass = false) {
     if (!canToggle(item)) return "";

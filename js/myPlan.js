@@ -21,15 +21,15 @@ import { listenForAuth } from "./auth.js";
 import { loadCoachPlans } from "./coachPlanStore.js";
 import { listMyPlans, markPlanViewed, acknowledgePlan } from "./coachingPlans.js";
 import { planWeekFor, shortDay, isoDate, planDateRange, mondayOf, addDays } from "./coachingPlanModel.js";
-import { buildWeek } from "./weekModel.js";
-import { weekInputs, loadSessions } from "./weekData.js";
+import { buildWeek, catchUpDays } from "./weekModel.js";
+import { weekInputs, loadSessions, toggleDone } from "./weekData.js";
 import { weekListHtml, workoutCardHtml, summaryLine, bindWeekActions, filterWeek, sportChipsHtml, sportTotalsHtml } from "./weekView.js";
 import { weekRidgeHtml } from "./weekRidge.js";
 import { monthGrid, shiftMonth, firstOfMonth, cellLabel, monthSummaryLine, weekTotalsLine } from "./monthModel.js";
 import { getMyClientRecord } from "./clientRecords.js";
 import { listMyCoaches } from "./coachAccess.js";
 import { cachedRole } from "./role.js";
-import { toast, emptyHtml, notConnectedHtml, friendlyError, sbChoose, sbAlert } from "./ui.js";
+import { toast, emptyHtml, notConnectedHtml, friendlyError, sbChoose, sbAlert, sbConfirm } from "./ui.js";
 import { icon } from "./icons.js";
 import { listMyChangeRequests } from "./changeRequests.js";
 import { awaitingAck, awaitingView, noticeVersionOf } from "./planWindow.js";
@@ -44,7 +44,7 @@ const millis = value => typeof value === "number" ? value : value?.toMillis?.() 
 
 // sport: the chip picked on the week (all / run / bike / lift / other).
 // own: the coach looking at their own plans (training plans, pushed plans), not a client's view.
-const state = { view: "week", sport: "all", own: false, month: firstOfMonth(today), plans: [], headers: [], selected: null, monday: "", goal: "", sessions: [], items: new Map(), coaches: [], requests: [] };
+const state = { view: "week", sport: "all", own: false, catchUp: false, month: firstOfMonth(today), plans: [], headers: [], selected: null, monday: "", goal: "", sessions: [], items: new Map(), coaches: [], requests: [] };
 
 // Who a change request goes to: this plan's coach, else their linked coach.
 function currentCoach() {
@@ -109,6 +109,10 @@ function renderPlan() {
     const inputs = weekInputs(state.sessions);
     const week = buildWeek(state.monday, inputs, today);
     state.items = new Map(week.days.flatMap(d => d.items).map(i => [i.id, i]));
+    // Catch up: past workouts not ticked yet, on one screen (js/weekModel.js catchUpDays).
+    const behind = catchUpDays(inputs, today);
+    for (const item of behind.flatMap(d => d.items)) if (!state.items.has(item.id)) state.items.set(item.id, item);
+    state.behind = behind;
     state.week = week;
     state.inputs = inputs;
     const thisMonday = mondayOf(today);
@@ -170,11 +174,22 @@ function renderPlan() {
         ${changeRequestsHtml(state.requests, currentCoach()?.coachName || "Your coach")}`;
         return;
     }
+    if (state.catchUp) {
+        $("planBody").innerHTML = `${overview}${catchUpHtml(behind)}`;
+        return;
+    }
+    const behindCount = behind.reduce((n, d) => n + d.items.length, 0);
+    const catchUpBanner = behindCount ? `
+        <section class="myplan-catchup" aria-label="Catch up">
+            <p><strong>${behindCount} past ${behindCount === 1 ? "workout isn't" : "workouts aren't"} checked off</strong><span>Tick them off on one screen.</span></p>
+            <button type="button" class="sb-btn sb-btn-secondary" data-act="catchup">${icon("check")} Catch up</button>
+        </section>` : "";
     const shownWeek = filterWeek(week, state.sport);
     const todayDay = shownWeek.days.find(d => d.isToday && d.items.length);
     const todayHtml = todayDay ? `<section class="myplan-today" aria-label="Today"><p class="myplan-today-label">Today · ${esc(shortDay(todayDay.date))}</p><div class="wk-today-cards">${todayDay.items.map(workoutCardHtml).join("")}</div></section>` : "";
     $("planBody").innerHTML = `
         ${overview}
+        ${catchUpBanner}
         ${todayHtml}
         <section class="clients-card myplan-week">
             ${toggle}
@@ -207,6 +222,41 @@ function renderPlan() {
                 : `<p class="clients-card-note myplan-coros-hint">Have a COROS watch? <a href="settings.html#coros">Connect it in Settings</a> to send your runs straight to it.</p>`}
         </section>
         ${changeRequestsHtml(state.requests, currentCoach()?.coachName || "Your coach")}`;
+}
+
+// ---------- Catch up: past workouts on one screen ----------
+
+function catchUpHtml(behind) {
+    const count = behind.reduce((n, d) => n + d.items.length, 0);
+    return `
+        <section class="clients-card myplan-week myplan-catchup-view">
+            <div class="myplan-catchup-head">
+                <h2>Catch up</h2>
+                <p class="clients-card-note">${count
+                    ? `${count} ${count === 1 ? "workout" : "workouts"} from the last 6 weeks ${count === 1 ? "isn't" : "aren't"} checked off. Tap ${icon("check")} on each one you did, or mark them all done.`
+                    : "You're all caught up. Every past workout is checked off or skipped."}</p>
+                <div class="myplan-catchup-actions">
+                    ${count ? `<button type="button" class="sb-btn sb-btn-primary" data-act="catchup-all">${icon("checkCircle")} Mark all ${count} done</button>` : ""}
+                    <button type="button" class="sb-btn sb-btn-secondary" data-act="catchup-back">${icon("chevronLeft")} Back to my week</button>
+                </div>
+            </div>
+            ${count ? weekListHtml({ days: behind }) : ""}
+            ${count ? `<p class="clients-card-note myplan-hint">Didn't do one? Tap ${icon("moreVertical")} to skip it, and it leaves this list.</p>` : ""}
+        </section>`;
+}
+
+async function markAllCaughtUp(btn) {
+    const items = catchUpDays(weekInputs(state.sessions), today).flatMap(d => d.items);
+    if (!items.length) { renderPlan(); return; }
+    const ok = await sbConfirm(`Mark ${items.length} past ${items.length === 1 ? "workout" : "workouts"} done?`, { confirmLabel: "Mark all done" });
+    if (!ok) return;
+    btn.disabled = true;
+    let done = 0;
+    for (const item of items) {
+        try { if (await toggleDone(item)) done++; } catch (error) { console.warn("Southbound: catch-up mark failed.", error); }
+    }
+    toast(done === items.length ? `${done} ${done === 1 ? "workout" : "workouts"} marked done.` : `Marked ${done} of ${items.length}. Try the rest again.`, done === items.length ? {} : { type: "error" });
+    renderPlan();
 }
 
 // ---------- The month (js/monthModel.js) ----------
@@ -269,6 +319,10 @@ $("planBody").addEventListener("click", event => {
 });
 
 $("planBody").addEventListener("click", async event => {
+    if (event.target.closest('[data-act="catchup"]')) { state.catchUp = true; renderPlan(); window.scrollTo?.({ top: 0 }); return; }
+    if (event.target.closest('[data-act="catchup-back"]')) { state.catchUp = false; renderPlan(); return; }
+    const allBtn = event.target.closest('[data-act="catchup-all"]');
+    if (allBtn) { await markAllCaughtUp(allBtn); return; }
     const corosBtn = event.target.closest('[data-act="coros-week"]');
     if (corosBtn) {
         await sendWeekToCoros(corosBtn);

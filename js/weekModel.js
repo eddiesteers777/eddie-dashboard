@@ -315,3 +315,22 @@ function niceTime(hhmm) {
     const [h, m] = hhmm.split(":").map(Number);
     return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
+
+// Whether a workout can be ticked done with a tap (My Plan, Today, Catch up).
+// A logged coach-plan workout is done by its log, and a coach's lift on a run
+// day by its strength log; a lift on your own plan has no log, so it ticks.
+export const canMarkDone = item => (["plan", "extra", "strength"].includes(item?.source?.type)
+    || (item?.source?.type === "plan-strength" && !item.fromCoach)
+    || (item?.source?.type === "planned" && item.kind !== "run")) && !item.autoDone && !item.actual;
+
+// Catch up: every past day (up to `days` back, not today) with workouts that
+// can be ticked and aren't done or skipped yet, oldest first.
+export function catchUpDays(inputs, today, { days = 42 } = {}) {
+    const out = [];
+    for (let i = days; i >= 1; i--) {
+        const day = buildDay(addDays(today, -i), inputs, today);
+        const items = day.items.filter(item => canMarkDone(item) && !item.done && !item.skipped && item.state !== "skipped");
+        if (items.length) out.push({ ...day, items, status: "missed" });
+    }
+    return out;
+}
