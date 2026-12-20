@@ -52,7 +52,7 @@ function drawWeek() {
             t.kind === "conditioning"
                 ? step(2, "playbook-conditioning.html", "Run conditioning", "Your block, with the timer and beeps", "", !!t.marked)
                 : step(2, plan ? `playbook-run.html?plan=${encodeURIComponent(plan.id)}` : "playbook-practice.html", plan ? "Run practice" : "Plan today's practice", plan ? `${plan.practice.items.length} drills · ${plan.practice.total} min` : "No plan attached yet", "", !!t.marked),
-            step(3, "playbook-team.html#runsSec", "Make-up runs owed", t.owed.length ? t.owed.slice(0, 4).join(", ") + (t.owed.length > 4 ? ` +${t.owed.length - 4}` : "") : "Nobody owes a run", String(t.owed.length))
+            step(3, "playbook-team.html#runsSec", "Make-up runs owed", t.owed.length ? t.owed.slice(0, 4).join(", ") + (t.owed.length > 4 ? ` +${t.owed.length - 4}` : "") : "Nobody owes a run", String(t.runsOwed))
         );
         c.append(steps); cards.push(c);
     }

@@ -34,7 +34,7 @@ function fromSeason() {
     const hint = $("gameHint");
     if (!a.game) { if (hint) hint.hidden = true; return; }
     if ((pr.gameInDays || 0) !== a.days) update({ gameInDays: a.days });
-    if (hint) { const o = opponent(a.game); hint.textContent = `From your Season: ${o ? "game vs " + o : "game"} in ${a.inDays} ${a.inDays === 1 ? "day" : "days"}.`; hint.hidden = false; }
+    if (hint) { const o = opponent(a.game); hint.textContent = `From your Season: ${o ? `game ${a.game.site === "away" ? "at" : "vs"} ${o}` : "game"} in ${a.inDays} ${a.inDays === 1 ? "day" : "days"}.`; hint.hidden = false; }
 }
 
 function renderRosterHint() {

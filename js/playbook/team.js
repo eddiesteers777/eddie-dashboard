@@ -52,7 +52,8 @@ function render() {
     $("counts").textContent = [`${c.here} here`, c.late && `${c.late} late`, c.absent && `${c.absent} absent`, c.excused && `${c.excused} excused`, unmarked > 0 && `${unmarked} not marked`].filter(Boolean).join(" · ");
 
     const past = $("past"); past.replaceChildren(new Option("Choose…", ""));
-    for (const x of T.sortedSessions(team)) { const k = T.counts(team, x.id); past.add(new Option(`${fmt(x.date)} · ${T.KIND_LABELS[x.kind]} · ${k.here + k.late} came`, x.id)); }
+    for (const x of T.sortedSessions(team).filter(x => x.date <= T.todayKey())) { // earlier days only, not games scheduled ahead
+         const k = T.counts(team, x.id); past.add(new Option(`${fmt(x.date)} · ${T.KIND_LABELS[x.kind]} · ${k.here + k.late} came`, x.id)); }
 
     const att = $("att"); att.replaceChildren();
     const ids = roster.map(p => p.id);

@@ -59,7 +59,7 @@ function render() {
     }
     show(false);
     const opp = game.opp || session?.opp || "";
-    $("sub").textContent = opp ? `vs ${opp}` : "";
+    $("sub").textContent = opp ? `${session?.site === "away" ? "at" : "vs"} ${opp}` : "";
     $("lvThemName").textContent = opp || "Them";
     $("lvEdit").href = `playbook-game.html?date=${date}`;
     const over = L.isOver(live, now()), fin = L.isFinal(live);
@@ -90,6 +90,14 @@ function render() {
 
 // Who is on now, with real minutes, and the bench by fewest minutes. Tap a spot, then a bench name.
 const mins = rid => Math.floor(L.playedMs(live, now(), rid) / 60000);
+// On a phone the bench sits under eleven spots: after a spot is tapped, bring the first rows of
+// the bench up above the bottom bar so the coach can pick without scrolling (2026-12-20 phone check).
+function showBench() {
+    const box = $("lvBench"); if (!box || !box.getBoundingClientRect) return;
+    const r = box.getBoundingClientRect(), over = Math.min(r.bottom, r.top + 150) - (window.innerHeight - 110);
+    if (over > 0) window.scrollBy({ top: over, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
 function drawField() {
     const pos = G.slotPositions(game.formation);
     const field = $("lvField"); field.replaceChildren();
@@ -101,7 +109,7 @@ function drawField() {
         b.setAttribute("aria-pressed", String(pick === i));
         b.setAttribute("aria-label", rid ? `${label(rid)}, ${pos[i] || ""}, ${mins(rid)} minutes. Tap to sub off.` : `Empty ${pos[i] || "spot"}. Tap, then pick a player.`);
         b.append(h("span", "lv-pos", pos[i] || ""), h("span", "lv-pn", rid ? label(rid) : "Open"), h("span", "lv-min", rid ? `${mins(rid)} min` : "tap to fill"));
-        b.onclick = () => { pick = pick === i ? -1 : i; drawField(); };
+        b.onclick = () => { pick = pick === i ? -1 : i; drawField(); if (pick >= 0) showBench(); };
         field.append(b);
     });
     const on = new Set(live.onField || []);

@@ -102,7 +102,7 @@ function renderNext() {
     const big = h("div", "ss-big"); big.append(h("b", "", String(n.days)), h("small", "", n.days === 1 ? "DAY" : "DAYS"));
     const where = [SITE[s.site], s.place].filter(Boolean).join(" · "), arrive = s.arrive ? `Arrive ${fmtTime(s.arrive)}` : "";
     box.append(big, h("div", "ss-k", `Next game · ${fmtDate(s.date, { weekday: "short", month: "short", day: "numeric" })}${s.time ? " · " + fmtTime(s.time) : ""}`),
-        h("h2", "", S.opponent(s) ? "vs " + S.opponent(s) : "Game"), h("p", "", [where, arrive].filter(Boolean).join(" · ") || "Add kickoff and place with Edit"));
+        h("h2", "", S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Game"), h("p", "", [where, arrive].filter(Boolean).join(" · ") || "Add kickoff and place with Edit"));
     const chips = h("div", "ss-chips");
     if (count) chips.append(h("span", "ss-chip", `Scheduled practice days before it: ${count.have} of ${count.need}`));
     chips.append(h("span", "ss-chip", s.game && s.game.lineups.some(r => r.some(Boolean)) ? "Lineup set" : "Lineup not set"));
@@ -127,7 +127,7 @@ function renderStrip(monday) {
 function itemCard(s) {
     const isG = s.kind === "game", isC = s.kind === "conditioning", card = h("article", "ss-card" + (isG ? " game" : isC ? " cond" : "")), label = isG ? "Game" : isC ? "Conditioning" : "Practice";
     card.append(h("div", "ss-k", `${label} · ${fmtDate(s.date, { weekday: "short", month: "short", day: "numeric" })}`));
-    card.append(h("h3", "", isG ? (S.opponent(s) ? "vs " + S.opponent(s) : "Game") : label));
+    card.append(h("h3", "", isG ? (S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Game") : label));
     const dl = h("dl"); const row = (k, v) => { if (v) { dl.append(h("dt", "", k), h("dd", "", v)); } };
     if (s.cancelled) row("Status", "Cancelled. It is not made up later.");
     row(isG ? "Kickoff" : "Start", fmtTime(s.time)); row("Where", [SITE[s.site], s.place].filter(Boolean).join(" · ")); row("Arrive", fmtTime(s.arrive));

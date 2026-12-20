@@ -80,4 +80,10 @@ test("todayView: a practice today gives attendance count and runs owed", async (
     assert.equal(v.total, 3);
     assert.equal(v.came, 2);
     assert.deepEqual(v.owed, ["Sam"]);
+    assert.equal(v.runsOwed, 1);
+    // Two open runs for one player: one name, two runs (matches the "Runs owed" tile).
+    const two = { ...t, runs: [...t.runs, { ...t.runs[0], id: "extra" }] };
+    const w = todayView(two, roster, now);
+    assert.deepEqual(w.owed, ["Sam"]);
+    assert.equal(w.runsOwed, 2);
 });

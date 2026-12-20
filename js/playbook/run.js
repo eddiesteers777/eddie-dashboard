@@ -142,7 +142,7 @@ function init() {
     }
     let saved = null; try { saved = R.parseRun(localStorage.getItem(KEYS.run) || ""); } catch {}
     if (run) { /* started from the Season page */ }
-    else if (saved) run = saved;
+    else if (saved) { run = R.fillDetails(saved, loadDrills()); if (run !== saved) save(); }
     else {
         let pr = null; try { pr = P.parsePractice(JSON.parse(localStorage.getItem(KEYS.practice) || "null")); } catch {}
         const r = pr ? planFrom(pr, loadDrills()) : null;

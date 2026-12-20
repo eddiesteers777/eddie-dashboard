@@ -61,6 +61,14 @@ function pitch(g) {
     return svg;
 }
 
+// On a phone the names sit under a tall field: after a spot is picked, bring them up above the
+// bottom bar so the coach doesn't have to scroll to find them (2026-12-20 phone check).
+function showPicks() {
+    const row = $("pickRow"); if (!row || !row.getBoundingClientRect) return;
+    const over = row.getBoundingClientRect().bottom - (window.innerHeight - 110);
+    if (over > 0) window.scrollBy({ top: over, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
 function render() {
     const has = roster.length > 0;
     $("noRoster").hidden = has; $("body").hidden = !has;
@@ -68,7 +76,7 @@ function render() {
     if (!has) { $("sub").textContent = ""; return; }
     const g = game();
     if (period >= g.periods) period = 0;
-    $("sub").textContent = g.opp ? `vs ${g.opp}` : "";
+    { const ses = T.findSession(team, date, "game"); $("sub").textContent = g.opp ? `${ses && ses.site === "away" ? "at" : "vs"} ${g.opp}` : ""; } // "at" for away games
     $("date").value = date; if (document.activeElement !== $("opp")) $("opp").value = g.opp;
     $("formation").value = g.formation; $("periods").value = String(g.periods);
     if (document.activeElement !== $("mins")) $("mins").value = g.minutes;
@@ -102,7 +110,7 @@ function render() {
             b.setAttribute("aria-label", `${pos0[i]}: ${rid ? nameOf(rid) : "empty"}. ${spot >= 0 && spot !== i ? "Tap to swap." : "Tap to change."}`);
             b.onclick = () => {
                 if (spot === i) { spot = -1; return render(); }
-                if (spot < 0) { spot = i; return render(); }
+                if (spot < 0) { spot = i; render(); return showPicks(); }
                 const a = spot; spot = -1;
                 const ra = row0[a] || "", rb = row0[i] || "";
                 if (!ra && !rb) return render();

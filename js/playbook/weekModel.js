@@ -57,6 +57,8 @@ export function todayView(team, roster, now = new Date()) {
     const marks = Object.entries(s.marks || {}).filter(([rid]) => ids.has(rid));
     const came = marks.filter(([, m]) => m === "here" || m === "late").length;
     const nameOf = rid => (roster.find(p => p.id === rid) || {}).name || "";
-    const owed = [...new Set((team.runs || []).filter(r => !r.done && ids.has(r.rid)).map(r => nameOf(r.rid)))].filter(Boolean);
-    return { sid: s.id, kind: s.kind, date: s.date, when: timeText(s.time), place: s.place || "", note: s.note || "", planId: s.planId || "", total: roster.length, marked: marks.length, came, owed };
+    const open = (team.runs || []).filter(r => !r.done && ids.has(r.rid) && nameOf(r.rid));
+    const owed = [...new Set(open.map(r => nameOf(r.rid)))];
+    // runsOwed counts runs, not players, so it matches the "Runs owed" tile on the same page.
+    return { sid: s.id, kind: s.kind, date: s.date, when: timeText(s.time), place: s.place || "", note: s.note || "", planId: s.planId || "", total: roster.length, marked: marks.length, came, owed, runsOwed: open.length };
 }

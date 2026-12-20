@@ -95,3 +95,20 @@ test("a run keeps each drill's setup and up to three coaching points, and they s
     const back = R.parseRun(R.serializeRun(r));
     assert.deepEqual(back.items[0].points, r.items[0].points);
 });
+
+test("fillDetails: a run saved before setup/points gets them from the drill library by name", async () => {
+    const R = await import("../js/playbook/runModel.js");
+    const old = R.newRun([{ name: "Passing squares", minutes: 12 }, { name: "Mystery drill", minutes: 5 }, { name: "Rondo", minutes: 8, setup: "Own setup" }], "Practice", 0);
+    const drills = [
+        { name: "Passing squares", setup: "A 15x15 grid, four cones.", points: ["Open body", "Pass to the far foot"] },
+        { name: "Rondo", setup: "Library setup", points: ["Library point"] },
+    ];
+    const r = R.fillDetails(old, drills);
+    assert.equal(r.items[0].setup, "A 15x15 grid, four cones.");
+    assert.deepEqual(r.items[0].points, ["Open body", "Pass to the far foot"]);
+    assert.equal(r.items[1].setup, undefined, "no library match stays as it was");
+    assert.equal(r.items[2].setup, "Own setup", "an item that already has details is kept");
+    assert.equal(r.items[2].points, undefined);
+    assert.equal(R.fillDetails(r, drills), r, "nothing to fill returns the same run");
+    assert.deepEqual(R.parseRun(R.serializeRun(r)).items[0].points, ["Open body", "Pass to the far foot"]);
+});

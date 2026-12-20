@@ -91,6 +91,23 @@ export function used(r, now) {
     return clamp(1 - remaining(r, now) / lengthMs(r, r.active), 0, 1);
 }
 
+// A run saved before 2026-12-20 has no setup or points. Fill them from the drill library by drill
+// name so the activity that is up still shows how to set it up. Items that have either are kept.
+export function fillDetails(r, drills) {
+    if (!r || !Array.isArray(r.items) || !Array.isArray(drills)) return r;
+    const by = new Map(drills.filter(d => d && d.name).map(d => [d.name, d]));
+    let changed = false;
+    const items = r.items.map(it => {
+        if (it.setup || it.points) return it;
+        const d = by.get(it.name);
+        if (!d) return it;
+        const one = newRun([{ name: it.name, minutes: 1, setup: d.setup, points: d.points }]).items[0];
+        if (!one.setup && !one.points) return it;
+        changed = true;
+        return { ...it, ...(one.setup ? { setup: one.setup } : {}), ...(one.points ? { points: one.points } : {}) };
+    });
+    return changed ? { ...r, items } : r;
+}
 export function serializeRun(r) { return JSON.stringify(r); }
 export function parseRun(text) {
     let o; try { o = JSON.parse(text); } catch { return null; }
