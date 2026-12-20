@@ -7,6 +7,8 @@ import { KEYS, migrateOldKeys, applyTheme } from "./store.js";
 import { encodePayload, practicePayload } from "./shareModel.js";
 import { shareLink, sendToClient } from "./shareUi.js";
 import { isSignedIn, isCoachUser } from "./cloud.js";
+import { gameAhead, opponent } from "./seasonModel.js";
+import { loadTeam } from "./teamModel.js";
 
 const DRILL_KEY = KEYS.drills, CUR_KEY = KEYS.practice, LIST_KEY = KEYS.practices, ID_KEY = KEYS.practiceId;
 const $ = id => document.getElementById(id);
@@ -25,6 +27,15 @@ function writeList(l) { try { localStorage.setItem(LIST_KEY, P.serializePractice
 function setCurrentId(id) { currentId = id; try { id ? localStorage.setItem(ID_KEY, id) : localStorage.removeItem(ID_KEY); } catch {} }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
 const update = patch => { pr = { ...pr, ...patch }; persist(); renderSheet(); };
+// Next game from the Season calendar (2026-12-20): set the planner's "Next game" for the practice day.
+function fromSeason() {
+    let team; try { team = loadTeam(localStorage.getItem(KEYS.team)); } catch { return; }
+    const a = gameAhead(team, pr.date || undefined);
+    const hint = $("gameHint");
+    if (!a.game) { if (hint) hint.hidden = true; return; }
+    if ((pr.gameInDays || 0) !== a.days) update({ gameInDays: a.days });
+    if (hint) { const o = opponent(a.game); hint.textContent = `From your Season: ${o ? "game vs " + o : "game"} in ${a.inDays} ${a.inDays === 1 ? "day" : "days"}.`; hint.hidden = false; }
+}
 
 function renderRosterHint() {
     let n = 0;
@@ -126,7 +137,7 @@ function renderMine() {
 
 function wire() {
     $("title").onchange = e => update({ title: e.target.value.trim() || "Practice" });
-    $("date").onchange = e => update({ date: e.target.value });
+    $("date").onchange = e => { update({ date: e.target.value }); fromSeason(); renderSetup(); };
     $("start").onchange = e => update({ start: e.target.value });
     $("total").onchange = e => { update({ total: Math.min(180, Math.max(20, Math.round(Number(e.target.value)) || 75)) }); renderSetup(); };
     $("players").onchange = e => { update({ players: Math.min(30, Math.max(1, Math.round(Number(e.target.value)) || 18)) }); renderSetup(); };
@@ -153,5 +164,5 @@ function wire() {
     migrateOldKeys(); applyTheme();
     drills = loadDrills(); byId = new Map(drills.map(d => [d.id, d]));
     try { const c = P.parsePractice(JSON.parse(localStorage.getItem(CUR_KEY) || "null")); if (c) pr = c; const id = localStorage.getItem(ID_KEY); if (id && readList().some(p => p.id === id)) currentId = id; } catch {}
-    wire(); renderSetup(); renderSheet();
+    wire(); if (!pr.items.length) fromSeason(); renderSetup(); renderSheet();
 })();

@@ -164,7 +164,7 @@ function renderDay() {
         box.append(types);
     }
     const tools = h("div", "ss-tools2");
-    for (const [label, fn] of [["Repeat practices", openRepeat], ["Season dates", openWin]]) { const x = h("button", "ss-link", label); x.type = "button"; x.onclick = fn; tools.append(x); }
+    for (const [label, fn] of [["Paste schedule", openPaste], ["Repeat practices", openRepeat], ["Season dates", openWin]]) { const x = h("button", "ss-link", label); x.type = "button"; x.onclick = fn; tools.append(x); }
     box.append(tools);
     const rest = S.weekDays(team, S.weekStart(selected)).filter(d => d.date !== selected && d.items.length);
     if (rest.length && view === "week") {
@@ -250,6 +250,28 @@ function openRepeat() {
     ["M", "T", "W", "T", "F", "S", "S"].forEach((l, i) => { const b = h("button", "", l); b.type = "button"; b.dataset.d = String(i + 1); b.setAttribute("aria-label", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]); b.setAttribute("aria-pressed", String(i < 5)); b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); box.append(b); });
     $("rpFrom").value = selected; $("rpTo").value = S.addDays(selected, 27); $("rpErr").hidden = true; $("ssRepDlg").showModal();
 }
+// Paste a schedule: the games show as you type, then one tap adds them.
+function pasteGames() { return S.parseSchedule($("psText").value, today); }
+function drawPaste() {
+    const r = pasteGames(), list = $("psList"); list.replaceChildren();
+    for (const g of r.games) {
+        const li = h("li", "");
+        li.append(h("b", "", fmtDate(g.date, { weekday: "short", month: "short", day: "numeric" })), h("span", "", [g.site === "away" ? "at" : g.site === "home" ? "vs" : "", g.opp || "Opponent not set"].filter(Boolean).join(" ")), h("small", "", fmtTime(g.time) || "No time"));
+        list.append(li);
+    }
+    for (const line of r.skipped) { const li = h("li", "skip"); li.append(h("b", "", "Skipped"), h("span", "", line.slice(0, 60)), h("small", "", "no date found")); list.append(li); }
+    $("psGo").textContent = r.games.length ? `Add ${r.games.length} ${r.games.length === 1 ? "game" : "games"}` : "Add games";
+    $("psErr").hidden = true;
+}
+function openPaste() { $("psText").value = ""; drawPaste(); $("ssPasteDlg").showModal(); }
+function doPaste() {
+    const r = pasteGames();
+    if (!r.games.length) { $("psErr").textContent = "No games found. Each line needs a date, like 1/22 or Jan 22."; $("psErr").hidden = false; return; }
+    const a = S.addGames(team, r.games);
+    $("ssPasteDlg").close(); selected = r.games[0].date; save(a.team);
+    toast(`Added ${a.added} ${a.added === 1 ? "game" : "games"}${a.taken ? `, ${a.taken} already on the calendar` : ""}`);
+}
+
 function openWin() { const w = S.seasonWindow(team); $("wnStart").value = w.start; $("wnEnd").value = w.end; $("wnErr").hidden = true; $("ssWinDlg").showModal(); }
 function saveWin() {
     const a = $("wnStart").value, z = $("wnEnd").value, next = S.setWindow(team, a, z);
@@ -279,6 +301,7 @@ function wire() {
         b.dataset.arm = ""; $("ssDlg").close(); save(S.removeItem(team, editing)); toast("Deleted");
     };
     $("wnSave").onclick = saveWin; $("wnCancel").onclick = () => $("ssWinDlg").close();
+    $("psText").addEventListener("input", drawPaste); $("psGo").onclick = doPaste; $("psCancel").onclick = () => $("ssPasteDlg").close();
     $("rpGo").onclick = doRepeat; $("rpCancel").onclick = () => $("ssRepDlg").close(); $("ssPlanClose").onclick = () => $("ssPlanDlg").close();
     $("ssPrev").onclick = () => { selected = S.addDays(selected, -7); render(); };
     $("ssNextW").onclick = () => { selected = S.addDays(selected, 7); render(); };

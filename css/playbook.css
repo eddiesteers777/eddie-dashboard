@@ -1124,3 +1124,11 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .gm-bylist{margin-top:10px}
 .gm-bylist summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--pb-muted);font-size:14px}
 @media print{.gm-spot,.gm-pickrow,.gm-tapline,.gm-bylist{display:none!important}}
+
+/* ---- Season: paste a schedule (2026-12-20) ---- */
+#psText{width:100%;box-sizing:border-box;min-height:140px;padding:10px;border:1px solid var(--pb-line);border-radius:10px;background:var(--pb-field);color:var(--pb-text);font:16px/1.45 var(--font-body);resize:vertical}
+.ss-paste{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:34vh;overflow:auto}
+.ss-paste li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--pb-card);border:1px solid var(--pb-line);font-size:14px}
+.ss-paste li b{font:600 12px var(--font-mono)}
+.ss-paste li small{color:var(--pb-muted);font-size:12px}
+.ss-paste li.skip{opacity:.7;border-style:dashed}

@@ -94,6 +94,15 @@
     <div class="pb-dlg-foot"><button class="pb-btn pb-primary" id="rpGo" type="button">Add practices</button><button class="pb-btn" id="rpCancel" type="button">Cancel</button></div>
   </dialog>
 
+  <dialog id="ssPasteDlg" class="pb-dlg pb-dlg-wide">
+    <h2>Paste your schedule</h2>
+    <p class="pb-hint">One game per line, from the AD's list or a spreadsheet. For example: <b>1/22 vs Pelham 4:30</b> or <b>Jan 29 at Oak Mountain 5 PM</b>. "vs" or "home" is a home game, "at" or "@" is away.</p>
+    <label class="ss-f">Games <textarea id="psText" rows="7" autocomplete="off" spellcheck="false"></textarea></label>
+    <ul class="ss-paste" id="psList" aria-live="polite"></ul>
+    <p class="pb-hint" id="psErr" role="alert" hidden></p>
+    <div class="pb-dlg-foot"><button class="pb-btn pb-primary" id="psGo" type="button">Add games</button><button class="pb-btn" id="psCancel" type="button">Cancel</button></div>
+  </dialog>
+
   <dialog id="ssWinDlg" class="pb-dlg pb-dlg-wide">
     <h2>Season dates</h2>
     <p class="pb-hint">First practice to last day of the season. Practices outside these dates get a flag about the AHSAA out-of-season rule. The default is AHSAA's 2027 middle school soccer season.</p>

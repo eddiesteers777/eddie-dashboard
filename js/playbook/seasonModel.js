@@ -93,3 +93,73 @@ export function monthWeeks(team, d) {
     }
     return weeks;
 }
+
+// Paste a schedule (2026-12-20): one game per line, as the AD's list or a spreadsheet column gives it.
+// "1/22 vs Pelham 4:30", "Thu Jan 22 at Oak Mountain 5:00 PM", "2027-01-22, Helena, away, 16:30".
+// vs/home = home, at/@/away = away. A time with no AM/PM from 1 to 9 is afternoon (school games).
+// A date with no year takes the year that puts it closest ahead of today. Returns games and the lines it skipped.
+const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+export function parseSchedule(text, today = todayKey()) {
+    const games = [], skipped = [];
+    const lines = String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 60);
+    const pickYear = (m, d) => {
+        const y0 = Number(today.slice(0, 4));
+        let best = null;
+        for (const y of [y0 - 1, y0, y0 + 1]) {
+            const k = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const n = daysBetween(today, k);
+            if (n >= -60 && (best === null || Math.abs(n) < Math.abs(best.n))) best = { k, n };
+        }
+        return best ? best.k : null;
+    };
+    for (const raw of lines) {
+        let rest = " " + raw.replace(/[\t|,;]+/g, " ") + " ";
+        let date = null, m;
+        if ((m = /\s(\d{4})-(\d{1,2})-(\d{1,2})\s/.exec(rest))) { date = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`; }
+        else if ((m = /\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s/.exec(rest))) {
+            const mo = Number(m[1]), d = Number(m[2]);
+            if (m[3]) { const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]); date = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+            else date = pickYear(mo, d);
+        } else if ((m = /\s(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:\s+(\d{4}))?/i.exec(rest))) {
+            const mo = MONTH_NAMES.indexOf(m[1].toLowerCase().slice(0, 3)) + 1, d = Number(m[2]);
+            date = m[3] ? `${m[3]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : pickYear(mo, d);
+        }
+        if (!date || !isDate(date) || Number.isNaN(toDate(date).getTime()) || key(toDate(date)) !== date) { skipped.push(raw); continue; }
+        rest = rest.replace(m[0], " ");
+        let time = "";
+        const tm = /\s(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?(?=\s)/i.exec(rest);
+        if (tm && (tm[2] || tm[3])) {
+            let hh = Number(tm[1]); const mm = Number(tm[2] || 0), ap = (tm[3] || "").toLowerCase();
+            if (ap.startsWith("p") && hh < 12) hh += 12;
+            if (ap.startsWith("a") && hh === 12) hh = 0;
+            if (!ap && hh >= 1 && hh <= 9) hh += 12;
+            if (hh <= 23 && mm <= 59) { time = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; rest = rest.replace(tm[0], " "); }
+        }
+        let site = "";
+        if (/\s(@|at|away)\s/i.test(rest)) site = "away"; else if (/\s(vs\.?|v\.?|home)\s/i.test(rest)) site = "home"; else if (/\sneutral\s/i.test(rest)) site = "neutral";
+        const opp = rest.replace(/\s(@|at|away|vs\.?|v\.?|home|neutral)\s/gi, " ").replace(/\s(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*\.?\s/gi, " ").replace(/\s-+\s/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+        games.push({ date, opp, site, time });
+    }
+    return { games, skipped };
+}
+// Add pasted games; a day that already has a game keeps it (and is counted as skipped).
+export function addGames(team, games) {
+    let t = team, added = 0, taken = 0;
+    for (const g of games) {
+        if (t.sessions.length >= MAX_SESSIONS) break;
+        const extra = { time: g.time, site: g.site, opp: g.opp };
+        const r = saveItem(t, { date: g.date, kind: "game", ...extra });
+        if (r.id) { t = r.team; added++; } else taken++;
+    }
+    return { team: t, added, taken };
+}
+
+// For the practice planner (2026-12-20): how far the next game is from a practice day, as the planner's
+// choices (1, 2, 3 = 3 or more, 0 = none in the next week), and which game.
+export function gameAhead(team, date = todayKey()) {
+    const d = isDate(date) ? date : todayKey();
+    const g = team.sessions.filter(s => s.kind === "game" && !s.cancelled && s.date > d).sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (!g) return { days: 0, game: null };
+    const n = daysBetween(d, g.date);
+    return { days: n > 7 ? 0 : Math.min(3, n), inDays: n, game: g };
+}

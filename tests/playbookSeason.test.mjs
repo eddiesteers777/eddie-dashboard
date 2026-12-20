@@ -128,3 +128,27 @@ test("changing a conditioning day to a game drops the note, and a game never kee
     const s = g.team.sessions[0];
     assert.equal(s.kind, "game"); assert.equal(s.note, undefined); assert.equal(s.opp, "B");
 });
+
+// Paste a schedule and the planner's next game (2026-12-20)
+test("parseSchedule reads the usual ways a game list is written", async () => {
+    const S = await import("../js/playbook/seasonModel.js");
+    const r = S.parseSchedule("1/22 vs Pelham 4:30\nThu Jan 29 at Oak Mountain 5:00 PM\n2027-02-03, Helena, away, 16:30\nFeb 10 @ Chelsea\nnotes here", "2026-12-20");
+    assert.equal(r.games.length, 4);
+    assert.deepEqual(r.games[0], { date: "2027-01-22", opp: "Pelham", site: "home", time: "16:30" });
+    assert.deepEqual(r.games[1], { date: "2027-01-29", opp: "Oak Mountain", site: "away", time: "17:00" });
+    assert.equal(r.games[2].time, "16:30");
+    assert.equal(r.games[3].site, "away");
+    assert.deepEqual(r.skipped, ["notes here"]);
+});
+
+test("addGames skips a day that already has a game; gameAhead feeds the planner", async () => {
+    const S = await import("../js/playbook/seasonModel.js");
+    const T = await import("../js/playbook/teamModel.js");
+    const { games } = S.parseSchedule("1/22 vs Pelham 4:30\n1/22 vs Pelham 4:30\n1/26 at Helena", "2026-12-20");
+    const a = S.addGames(T.emptyTeam(), games);
+    assert.equal(a.added, 2); assert.equal(a.taken, 1);
+    assert.equal(S.gameAhead(a.team, "2027-01-20").days, 2);
+    assert.equal(S.gameAhead(a.team, "2027-01-24").days, 2);
+    assert.equal(S.gameAhead(a.team, "2027-01-17").days, 3);
+    assert.equal(S.gameAhead(a.team, "2027-01-01").days, 0);
+});
