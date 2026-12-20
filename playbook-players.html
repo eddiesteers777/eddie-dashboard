@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>Players and Games | Southbound Playbook</title>
+
+    <meta name="description" content="Every player's minutes, goals, assists, missed practices, fitness and skills in one table, plus each saved game. Free, no account needed.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Southbound Coaching">
+    <meta property="og:title" content="Players and Games | Southbound Playbook">
+    <meta property="og:description" content="Every player's minutes, goals, assists, missed practices, fitness and skills in one table, plus each saved game. Free, no account needed.">
+    <meta property="og:url" content="https://southboundcoaching.com/playbook-players.html">
+    <link rel="canonical" href="https://southboundcoaching.com/playbook-players.html">
+    <meta property="og:image" content="https://southboundcoaching.com/icons/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Southbound Coaching">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/public.css">
+    <link rel="stylesheet" href="css/playbook.css">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1c2834">
+    <script>try{if(localStorage.getItem("sb-account-storage-owner"))document.documentElement.classList.add("pb-app")}catch(e){}</script>
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icons/favicon-32.png">
+
+</head>
+
+<body class="pub-body pb-body">
+
+    <div id="publicHeader"></div>
+
+    <main class="pub-page pb-page" id="main">
+  <div class="pb-shell pf-shell" id="app">
+  <header class="pb-head">
+    <div class="pb-head-text">
+      <div class="pub-hero-kicker">Team</div>
+      <h1>Players</h1>
+      <span class="pb-sub" id="pfCount"></span>
+    </div>
+    <div class="pb-actions"><a class="pb-btn pb-primary" href="playbook-skills.html">Run a skill test</a></div>
+  </header>
+  <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-board.html" class="pb-tab">Board</a><a href="playbook-drills.html" class="pb-tab">Drills</a><a href="playbook-practice.html" class="pb-tab">Practice</a><a href="playbook-season.html" class="pb-tab">Season</a><a href="playbook-roster.html" class="pb-tab">Roster</a><a href="playbook-team.html" class="pb-tab">Team</a><a href="playbook-game.html" class="pb-tab">Game</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Switch between light and dark">Light</button></nav>
+  <div class="pb-seg pf-seg" role="group" aria-label="Show">
+    <button type="button" data-view="players" aria-pressed="true">Players</button>
+    <button type="button" data-view="games" aria-pressed="false">Games</button>
+  </div>
+  <section id="pfPlayers">
+    <p class="pb-hint">Tap a column to sort. Tap a name for the profile. Only you see this.</p>
+    <div class="pf-tablebox"><table class="pf-table" id="pfTable">
+      <thead><tr>
+        <th scope="col"><button type="button" data-sort="name">Player</button></th>
+        <th scope="col"><button type="button" data-sort="min">Min</button></th>
+        <th scope="col"><button type="button" data-sort="g">G</button></th>
+        <th scope="col"><button type="button" data-sort="a">A</button></th>
+        <th scope="col"><button type="button" data-sort="miss">Miss</button></th>
+        <th scope="col"><button type="button" data-sort="mile">Mile</button></th>
+        <th scope="col"><button type="button" data-sort="beep">Beep</button></th>
+        <th scope="col"><button type="button" data-sort="skill" id="pfSkillH">Skill</button></th>
+      </tr></thead>
+      <tbody id="pfRows"></tbody>
+    </table></div>
+    <p class="pb-hint pf-key">Min is minutes a game. Miss is practices missed, not counting excused. A grey mile is from the first test only.</p>
+    <p class="pb-hint" id="pfEmpty" hidden>No players yet. Add your team on <a href="playbook-roster.html">Roster</a>.</p>
+  </section>
+  <section id="pfGames" hidden>
+    <p class="pb-hint">Every game the clock ran is saved here with its minutes. Fix a scorer, or add a game you kept on paper.</p>
+    <div class="pf-games" id="pfGameList"></div>
+    <p class="pb-hint" id="pfNoGames" hidden>No games saved yet. Start a game on Game clock and it saves itself.</p>
+    <details class="pf-add" id="pfAdd">
+      <summary>Add a game by hand</summary>
+      <form id="pfAddForm" class="pf-addform" autocomplete="off">
+        <label>Date <input name="date" type="date" required></label>
+        <label>Opponent <input name="opp" maxlength="40"></label>
+        <label>Our goals <input name="us" type="number" min="0" max="99" inputmode="numeric" required></label>
+        <label>Their goals <input name="them" type="number" min="0" max="99" inputmode="numeric" required></label>
+        <button type="submit" class="pb-btn pb-primary">Save game</button>
+      </form>
+    </details>
+  </section>
+  </div>
+  <div id="toast" class="pb-toast" role="status" aria-live="polite"></div>
+  </div>
+    </main>
+
+<footer class="pub-footer">
+        <div class="pub-footer-top">
+            <div class="pub-footer-lead">
+                <a href="home.html" class="pub-footer-brand" aria-label="Southbound Coaching home"><img src="brand/sb-mark.svg" alt="" class="brand-mark"><span class="pub-footer-word"><span class="brand-word">Southbound</span> <span class="pub-footer-sub">Coaching</span></span></a>
+                <p class="pub-footer-line">Training built around you.</p>
+                <a href="start.html" class="pub-btn-primary">Apply to train with me</a>
+            </div>
+            <nav class="pub-footer-cols" aria-label="Footer">
+                <div><h2>Train</h2><a href="coaching.html">Coaching</a><a href="soccer.html">Soccer</a><a href="packages.html">Packages</a></div>
+                <div><h2>Free tools</h2><a href="tools.html#pace">Pace calculator</a><a href="tools.html#playbook">Soccer Playbook</a><a href="tools.html#fueling">Fueling calculator</a><a href="install.html">Get the app</a></div>
+                <div><h2>Southbound</h2><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a></div>
+            </nav>
+        </div>
+        <p class="pub-footer-legal">&copy; 2026 Southbound Coaching</p>
+    </footer>
+
+    <script type="module" src="js/icons.js"></script>
+    <script type="module" src="js/playbook/boot.js"></script>
+    <script type="module" src="js/playbook/players.js"></script>
+
+</body>
+
+</html>

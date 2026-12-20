@@ -1156,3 +1156,79 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .rs-goal-count{margin:10px 0 0;font:600 13px var(--font-mono);color:var(--pb-act)}
 .rs-badges{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
 .rs-badge{padding:4px 10px;border-radius:999px;font:600 12px var(--font-body);background:rgba(143,176,143,.18);border:1px solid rgba(143,176,143,.5);color:var(--pb-text)}
+
+/* ---------- Player profiles, Players table, saved games, skill tests (2026-12-20) ---------- */
+.pf-shell{padding-bottom:110px}
+.pf-seg{grid-template-columns:repeat(2,1fr);max-width:360px;margin:0 0 12px}
+.pf-tablebox{overflow-x:auto;border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);margin:8px 0}
+.pf-table{width:100%;min-width:460px;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.pf-table th,.pf-table td{border-bottom:1px solid var(--pb-line);text-align:center;font:500 14px var(--font-mono);color:var(--pb-text);padding:0 4px}
+.pf-table tbody tr:last-child th,.pf-table tbody tr:last-child td{border-bottom:0}
+.pf-table thead button{width:100%;min-height:44px;border:0;background:none;color:var(--pb-quiet);font:600 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.pf-table thead button[aria-pressed="true"]{color:var(--pb-text);text-decoration:underline;text-underline-offset:4px}
+.pf-table thead th:first-child button{text-align:left;padding-left:10px}
+.pf-table tbody th{text-align:left;padding-left:10px}
+.pf-name{display:flex;flex-direction:column;justify-content:center;min-height:46px;color:var(--pb-text);text-decoration:none;font:600 15px var(--font-body)}
+.pf-name small,.pf-out{font:500 11px var(--font-body);color:var(--orange,#D29470)}
+.pf-table .pf-warn{color:var(--orange,#D29470);font-weight:700}
+.pf-table .pf-old{color:var(--pb-quiet)}
+.pf-key{font-size:12px}
+.pf-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0}
+.pf-tile{border-radius:14px;border:1px solid var(--pb-line);background:var(--pb-card);padding:12px 10px;display:grid;gap:4px}
+.pf-tile b{font:800 30px/1 var(--font-display)}
+.pf-tile span{font-size:12px;color:var(--pb-muted)}
+.pf-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:22px 0 8px;font:600 12px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--gold,var(--pb-act))}
+.pf-hlink{font:600 13px var(--font-body);letter-spacing:0;text-transform:none}
+.pf-card{border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);padding:4px 14px}
+.pf-row{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--pb-line)}
+.pf-row:last-child{border-bottom:0}
+.pf-row-t{flex:1;min-width:0;display:grid;gap:2px}
+.pf-row-t b{font:600 15px var(--font-body)}
+.pf-row-t small{font-size:12px;color:var(--pb-muted)}
+.pf-row-v{display:grid;justify-items:end;gap:2px}
+.pf-num{font:600 18px var(--font-mono)}
+.pf-good{font-size:12px;color:var(--green,#94B89D)}
+.pf-next{margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid var(--pb-line);background:var(--pb-field);font-size:14px}
+.pf-status{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
+.pf-status label,.pf-skillbar label,.pf-addform label{display:grid;gap:4px;font-size:13px;color:var(--pb-muted)}
+.pf-status select,.pf-status input,.pf-skillbar input,.pf-addform input,.pf-goalrow select,.pf-score input{min-height:44px;border-radius:10px;border:1px solid var(--pb-line);background:var(--pb-field);color:var(--pb-text);font:500 15px var(--font-body);padding:0 10px}
+.pf-gtable{width:100%;border-collapse:separate;border-spacing:0}
+.pf-gtable th,.pf-gtable td{height:44px;border-bottom:1px solid var(--pb-line);font:500 14px var(--font-mono);text-align:right}
+.pf-gtable thead th{font:600 11px var(--font-mono);letter-spacing:.08em;color:var(--pb-quiet);text-transform:uppercase}
+.pf-gtable th[scope="row"],.pf-gtable thead th:first-child{text-align:left;font-family:var(--font-body)}
+.pf-gtable tbody tr:last-child th,.pf-gtable tbody tr:last-child td{border-bottom:0}
+.pf-res{font:600 12px var(--font-mono);color:var(--pb-muted)}
+.pf-res-W{color:var(--green,#94B89D)}.pf-res-L{color:var(--orange,#D29470)}
+.pf-dots{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.pf-dot{width:22px;height:22px;border-radius:7px;box-sizing:border-box;background:var(--pb-field);border:2px solid var(--pb-line)}
+.pf-dot-here{background:var(--green,#94B89D);border-color:var(--green,#94B89D)}
+.pf-dot-late{border:2px dashed var(--green,#94B89D)}
+.pf-dot-absent{background:var(--orange,#D29470);border-color:var(--orange,#D29470)}
+.pf-dot-excused{border-color:var(--pb-muted)}
+.pf-note{margin:0;padding:12px 14px;border-radius:14px;border:1px solid var(--pb-line);background:var(--pb-card);color:var(--pb-muted)}
+.pf-games{display:grid;gap:8px;margin:8px 0}
+.pf-game{border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);padding:0 14px}
+.pf-game summary{min-height:56px;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.pf-game summary::-webkit-details-marker{display:none}
+.pf-game summary b{flex:1;font:600 15px var(--font-body)}
+.pf-game-d{font:600 12px var(--font-mono);color:var(--pb-quiet);min-width:46px}
+.pf-game[open]{padding-bottom:12px}
+.pf-score,.pf-goalrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.pf-score input{width:64px;text-align:center}
+.pf-goal-n{font:600 12px var(--font-mono);color:var(--pb-quiet);min-width:52px}
+.pf-goalrow select{flex:1 1 130px}
+.pf-del{margin-top:6px}
+.pf-add{margin:12px 0;border-radius:16px;border:1px solid var(--pb-line);padding:0 14px}
+.pf-add summary{min-height:52px;display:flex;align-items:center;font:600 15px var(--font-body);cursor:pointer}
+.pf-addform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 0 14px}
+.pf-addform .pb-btn{grid-column:1/-1}
+.pf-skillchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.pf-skillbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:0 0 10px}
+.pf-entry{min-height:62px}
+.pf-badge{font:700 12px var(--font-body);color:#13202B;background:var(--gold,#D2AD62);padding:4px 8px;border-radius:8px}
+.pf-badge[hidden]{display:none}
+.pf-numin{width:84px;height:48px;box-sizing:border-box;border-radius:12px;border:1px solid var(--pb-line);background:var(--pb-field);color:var(--pb-text);font:600 20px var(--font-mono);text-align:center}
+.pf-numin:focus{outline:2px solid var(--gold,var(--pb-act));outline-offset:1px}
+.pf-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid var(--pb-line)}
+.ro-profile{font-size:13px}
+@media (max-width:420px){.pf-tile b{font-size:26px}.pf-addform{grid-template-columns:1fr}}

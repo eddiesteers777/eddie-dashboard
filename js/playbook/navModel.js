@@ -16,6 +16,7 @@ export const GROUPS = Object.freeze([
     ] },
     { id: "team", label: "Team", icon: "users", file: "playbook-roster.html", tools: [
         { file: "playbook-roster.html", label: "Roster" },
+        { file: "playbook-players.html", label: "Players" },
         { file: "playbook-team.html", label: "Attendance" },
         { file: "playbook-fitness.html", label: "Fitness" }
     ] },
@@ -25,7 +26,7 @@ export const GROUPS = Object.freeze([
 ]);
 
 // Pages that are a step inside a tool: they belong to the tool's place and highlight it.
-const INSIDE = Object.freeze({ "playbook-run.html": "playbook-practice.html", "playbook-results.html": "playbook-fitness.html" });
+const INSIDE = Object.freeze({ "playbook-run.html": "playbook-practice.html", "playbook-results.html": "playbook-fitness.html", "playbook-player.html": "playbook-players.html", "playbook-skills.html": "playbook-players.html" });
 // Pages that run on their own and keep the screen to themselves (no bottom bar).
 export const FOCUS_PAGES = Object.freeze(["playbook-run.html"]);
 

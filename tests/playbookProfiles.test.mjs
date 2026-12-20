@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as GL from "../js/playbook/gameLogModel.js";
+import * as K from "../js/playbook/skillModel.js";
+import * as P from "../js/playbook/profileModel.js";
+import { emptyTeam, openSession, setMark } from "../js/playbook/teamModel.js";
+
+const roster = ["Marcus", "Eli", "Sam", "Theo", "Wes"].map((name, i) => ({ id: "r" + (i + 1), name, num: i + 1, pos: "Any" }));
+
+// ---------- saved games ----------
+test("a saved game round-trips and one date holds one game", () => {
+    let log = GL.emptyLog();
+    log = GL.saveGame(log, { date: "2027-02-12", opp: "Lakeside", us: 2, them: 1, done: true, mins: { r1: 50, r2: 0 }, goals: [{ by: "r1", ast: "r2" }, { by: "", ast: "" }] });
+    log = GL.saveGame(log, { date: "2027-02-12", opp: "Lakeside", us: 3, them: 1, mins: { r1: 52 }, goals: [{ by: "r1" }, { by: "r4" }, { by: "own" }] });
+    const back = GL.parseLog(GL.serializeLog(log));
+    assert.equal(back.games.length, 1);
+    assert.deepEqual(back.games[0].mins, { r1: 52 }, "zero minutes are not kept");
+    assert.equal(back.games[0].goals[2].by, "own");
+    assert.equal(GL.parseLog("nonsense").games.length, 0);
+});
+
+test("a scorer can't assist their own goal, and an own goal has no assist", () => {
+    const g = GL.cleanGame({ date: "2027-02-12", us: 2, goals: [{ by: "r1", ast: "r1" }, { by: "own", ast: "r2" }] });
+    assert.equal(g.goals[0].ast, "");
+    assert.equal(g.goals[1].ast, "");
+});
+
+test("the game clock's record keeps minutes from the clock and a scorer fixed later", () => {
+    const live = { date: "2027-02-12", us: 2, them: 0, status: "final", scorers: [{ by: "r1", ast: "" }, { by: "", ast: "" }] };
+    const keep = { goals: [{ by: "r1", ast: "" }, { by: "r4", ast: "r2" }] };
+    const rec = GL.fromLive(live, { opp: "X", ids: ["r1", "r2", "r3"], played: id => ({ r1: 60 * 60000, r2: 29.6 * 60000 })[id] || 0, keep });
+    assert.deepEqual(rec.mins, { r1: 60, r2: 30 });
+    assert.equal(rec.goals[1].by, "r4", "a blank goal keeps the coach's later fix");
+    assert.equal(rec.done, true);
+});
+
+test("score changes keep one goal entry per goal; by hand works with no minutes", () => {
+    let log = GL.byHand(GL.emptyLog(), { date: "2027-02-16", opp: "Pine Hill", us: 3, them: 2 });
+    assert.equal(GL.findGame(log, "2027-02-16").goals.length, 3);
+    log = GL.setGoal(log, "2027-02-16", 0, { by: "r2", ast: "r1" });
+    log = GL.setScore(log, "2027-02-16", 1, 2);
+    const g = GL.findGame(log, "2027-02-16");
+    assert.equal(g.goals.length, 1);
+    assert.equal(g.goals[0].by, "r2");
+    assert.equal(GL.unnamedGoals(log), 0);
+    assert.deepEqual(GL.record(log), { w: 0, l: 1, t: 0, gf: 1, ga: 2, games: 1 });
+});
+
+test("two copies of the games merge by date, newer save wins", () => {
+    const a = GL.saveGame(GL.emptyLog(), { date: "2027-02-12", us: 1, them: 0, at: 5 });
+    const b = GL.saveGame(GL.saveGame(GL.emptyLog(), { date: "2027-02-12", us: 2, them: 0, at: 9 }), { date: "2027-02-19", us: 0, them: 0, at: 1 });
+    const m = GL.mergeLogs(a, b);
+    assert.equal(m.games.length, 2);
+    assert.equal(GL.findGame(m, "2027-02-12").us, 2);
+});
+
+// ---------- skills ----------
+test("skill tests keep a best, the best before it and the next mark", () => {
+    let st = K.emptySkills();
+    st = K.setEntry(st, "juggle", "r1", "2027-01-05", 30);
+    st = K.setEntry(st, "juggle", "r1", "2027-02-01", 51);
+    st = K.setEntry(st, "juggle", "r1", "2027-02-20", 44);
+    st = K.setEntry(st, "juggle", "r1", "2027-03-02", 64);
+    assert.deepEqual(K.bestOf(st, "juggle", "r1"), { v: 64, d: "2027-03-02", prev: 51 });
+    assert.equal(K.nextMark(64), 75);
+    assert.equal(K.nextMark(75), 100);
+    const nb = K.newBests(st, "2027-02-25");
+    assert.equal(nb.length, 1);
+    assert.equal(nb[0].prev, 51);
+    assert.equal(K.newBests(K.setEntry(K.emptySkills(), "wall", "r2", "2027-03-02", 9), "2027-03-01").length, 0, "a first number is not a new best");
+});
+
+test("typing again the same day replaces it, blank removes it, and the list round-trips", () => {
+    let st = K.setEntry(K.emptySkills(), "juggle", "r1", "2027-03-02", 10);
+    st = K.setEntry(st, "juggle", "r1", "2027-03-02", 12);
+    assert.equal(st.entries.length, 1);
+    st = K.setEntry(st, "juggle", "r1", "2027-03-02", "");
+    assert.equal(st.entries.length, 0);
+    const add = K.addSkill(st, "Toe taps in 30 sec");
+    assert.ok(add.id);
+    assert.equal(K.addSkill(add.st, "toe taps in 30 SEC").id, null, "no duplicate names");
+    const back = K.parseSkills(K.serializeSkills(K.setEntry(add.st, add.id, "r3", "2027-03-02", 41)));
+    assert.equal(back.skills.length, 4);
+    assert.equal(back.entries[0].v, 41);
+    assert.equal(K.removeSkill(back, add.id).entries.length, 0);
+});
+
+// ---------- profiles and the dashboard ----------
+function sampleData() {
+    let team = emptyTeam();
+    const days = ["2027-02-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11"];
+    for (const d of days) {
+        const o = openSession(team, d, "practice"); team = o.team;
+        for (const p of roster) team = setMark(team, o.id, p.id, "here");
+        if (["2027-02-03", "2027-02-09", "2027-02-11"].includes(d)) team = setMark(team, o.id, "r3", "absent");
+    }
+    let log = GL.emptyLog();
+    log = GL.saveGame(log, { date: "2027-02-05", opp: "A", us: 2, them: 1, mins: { r1: 60, r2: 50, r3: 40, r4: 30, r5: 10 }, goals: [{ by: "r1", ast: "r4" }, { by: "r1", ast: "" }] });
+    log = GL.saveGame(log, { date: "2027-02-12", opp: "B", us: 1, them: 1, mins: { r1: 40, r2: 50, r3: 40, r4: 30, r5: 14 }, goals: [{ by: "", ast: "" }] });
+    const results = [
+        ...roster.map((p, i) => ({ name: p.name, date: "2027-01-05", mile: { seconds: 450 + i * 10, nonstop: true } })),
+        ...roster.slice(0, 3).map((p, i) => ({ name: p.name, date: "2027-02-10", mile: { seconds: 420 + i * 10, nonstop: true } }))
+    ];
+    let skills = K.setEntry(K.emptySkills(), "juggle", "r1", "2027-02-01", 51);
+    skills = K.setEntry(skills, "juggle", "r1", "2027-02-10", 64);
+    return { roster, team, log, results, goals: { mile: 440, beep: null }, skills, today: "2027-02-12" };
+}
+
+test("a profile adds up attendance, games, fitness and skills without typing anything twice", () => {
+    const d = sampleData();
+    const m = P.profile(d, "r1");
+    assert.equal(m.totals.g, 2);
+    assert.equal(m.totals.mins, 100);
+    assert.equal(m.totals.perGame, 50);
+    assert.equal(m.att.held, 8);
+    assert.equal(m.att.absent, 0);
+    assert.equal(m.fit.mile.first, 450);
+    assert.equal(m.fit.mile.best, 420);
+    assert.equal(P.mileChange(m.fit.mile), "30 sec faster");
+    assert.equal(m.fit.met.mile, true);
+    assert.deepEqual(P.nextGoal(m), { name: "Juggling record", next: 75, left: 11, frac: 11 / 75 });
+    assert.equal(P.profile(d, "r4").totals.a, 1);
+    assert.equal(P.profile(d, "nobody"), null);
+});
+
+test("the dashboard flags missed practices, unnamed goals, fewest minutes and retests, three at most", () => {
+    const d = sampleData();
+    const w = P.worthALook(d);
+    assert.equal(w.length, 3);
+    assert.equal(w[0].text, "Sam missed 3 of the last 8 practices");
+    assert.equal(w[0].sub, "3 make-up runs still owed");
+    assert.equal(w[1].text, "1 goal has no scorer yet");
+    assert.equal(w[2].text, "Wes plays 12 minutes a game");
+    const t = P.teamTests(d);
+    assert.equal(t.mile, "2027-02-10");
+    // Room for the retest line once the others are gone.
+    const calm = { ...d, team: emptyTeam(), log: GL.emptyLog() };
+    assert.equal(P.worthALook(calm)[0].text, "Theo and Wes have no mile retest");
+});
+
+test("leaders, record and recent bests come from the saved data", () => {
+    const d = sampleData();
+    assert.deepEqual(P.leaders(d, "goals").map(x => [x.name, x.text]), [["Marcus", "2"]]);
+    assert.equal(P.leaders(d, "minutes")[0].name, "Eli");
+    assert.deepEqual(P.leaders(d, "mile").slice(0, 2).map(x => x.text), ["7:00", "7:10"]);
+    assert.equal(P.leaders(d, "juggle")[0].text, "64");
+    assert.ok(P.boards(d).some(b => b.id === "juggle"));
+    assert.ok(!P.boards(d).some(b => b.id === "wall"), "a skill nobody tested has no board");
+    const s = P.season(d);
+    assert.equal(s.w, 1); assert.equal(s.t, 1); assert.equal(s.gf, 3);
+    const nb = P.recentBests(d);
+    assert.ok(nb.some(x => x.name === "Marcus" && x.what === "juggling record" && x.now === "64"));
+    assert.ok(nb.some(x => x.name === "Marcus" && x.what === "mile" && x.now === "7:00" && x.was === "7:30"));
+    const f = P.fitnessSince(d);
+    assert.equal(f.mile.firstText, "7:50");
+    assert.equal(f.mile.met, 3);
+});
+
+test("the players table marks a mile that is Day 1 only", () => {
+    const rows = P.rows(sampleData());
+    const wes = rows.find(r => r.name === "Wes"), marcus = rows.find(r => r.name === "Marcus");
+    assert.equal(wes.mileOld, true);
+    assert.equal(marcus.mileOld, false);
+    assert.equal(marcus.skill, 64);
+    assert.equal(rows.find(r => r.name === "Sam").miss, 3);
+});
+
+// ---------- sync ----------
+import { mergeStates, SYNC_KEYS } from "../js/playbook/syncModel.js";
+import { KEYS } from "../js/playbook/store.js";
+import { serializeRoster } from "../js/playbook/rosterModel.js";
+
+test("saved games and skill tests sync, and a first link points the account's players at the joined roster", () => {
+    assert.ok(SYNC_KEYS.includes(KEYS.games) && SYNC_KEYS.includes(KEYS.skills));
+    const local = { [KEYS.roster]: serializeRoster([{ id: "r1", name: "Marcus", num: 10, pos: "MID", here: true, note: "" }]) };
+    const remote = {
+        [KEYS.roster]: serializeRoster([{ id: "r1", name: "Eli", num: 7, pos: "MID", here: true, note: "" }, { id: "r2", name: "Marcus", num: 10, pos: "MID", here: true, note: "" }]),
+        [KEYS.games]: GL.serializeLog(GL.saveGame(GL.emptyLog(), { date: "2027-02-12", us: 1, them: 0, mins: { r2: 60, r1: 30 }, goals: [{ by: "r2", ast: "r1" }] })),
+        [KEYS.skills]: K.serializeSkills(K.setEntry(K.emptySkills(), "juggle", "r2", "2027-02-12", 64))
+    };
+    const out = mergeStates(local, remote);
+    const g = GL.parseLog(out[KEYS.games]).games[0];
+    assert.equal(g.mins.r1, 60, "the account's Marcus is this device's r1");
+    assert.equal(g.goals[0].by, "r1");
+    assert.equal(g.goals[0].ast, "r2", "the account's Eli got a new id");
+    assert.equal(K.parseSkills(out[KEYS.skills]).entries[0].r, "r1");
+});

@@ -34,7 +34,8 @@ function render() {
         c.onchange = () => write(R.setHere(roster, p.id, c.checked));
         lab.append(c);
         const main = h("div", "ro-main");
-        main.append(h("b", "", p.name), h("small", "", [R.POSITION_LABELS[p.pos], p.note].filter(Boolean).join(" · ")));
+        main.append(h("b", "", p.name), h("small", "", [p.status === "out" ? "Out" : p.status === "limited" ? "Limited" : "", R.POSITION_LABELS[p.pos], p.note].filter(Boolean).join(" · ")));
+        main.append(Object.assign(h("a", "ro-profile", "Profile"), { href: "playbook-player.html?id=" + encodeURIComponent(p.id) }));
         const edit = h("button", "pb-btn", "Edit"); edit.type = "button"; edit.onclick = () => openEditor(p.id);
         li.append(lab, h("span", "ro-num", p.num == null ? "–" : "#" + p.num), main, edit);
         list.append(li);
@@ -46,7 +47,7 @@ function openEditor(id) {
     const p = id ? roster.find(x => x.id === id) : null, f = $("form").elements;
     $("edTitle").textContent = p ? "Edit player" : "New player";
     const sel = f.pos; if (!sel.options.length) R.POSITIONS.forEach(x => sel.add(new Option(R.POSITION_LABELS[x], x)));
-    f.name.value = p ? p.name : ""; f.num.value = p && p.num != null ? p.num : ""; f.pos.value = p ? p.pos : "Any"; f.note.value = p ? p.note : "";
+    f.name.value = p ? p.name : ""; f.num.value = p && p.num != null ? p.num : ""; f.pos.value = p ? p.pos : "Any"; f.note.value = p ? p.note : ""; f.status.value = p ? p.status || "" : ""; f.back.value = p ? p.back || "" : "";
     $("edDelete").hidden = !p;
     $("editor").showModal();
 }
@@ -94,7 +95,7 @@ function wire() {
     $("form").onsubmit = e => {
         e.preventDefault();
         const f = $("form").elements;
-        const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, here: editing ? roster.find(x => x.id === editing).here : true });
+        const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, status: f.status.value, back: f.status.value ? f.back.value : "", here: editing ? roster.find(x => x.id === editing).here : true });
         if (!r.id) return toast("Add a name");
         write(r.list); $("editor").close(); toast("Saved");
     };

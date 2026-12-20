@@ -16,9 +16,12 @@ export function normalizePlayer(p, id) {
         num: Number.isFinite(n) && p.num !== "" && p.num !== null ? Math.min(99, Math.max(0, n)) : null,
         pos: POSITIONS.includes(p.pos) ? p.pos : "Any",
         here: p.here !== false,
-        note: str(p.note, 60)
+        note: str(p.note, 60),
+        // Available is no field at all; Limited or Out can carry a back-by day. No reason is kept (2026-12-20).
+        ...(p.status === "limited" || p.status === "out" ? { status: p.status, ...(/^\d{4}-\d{2}-\d{2}$/.test(p.back || "") ? { back: p.back } : {}) } : {})
     };
 }
+export const setStatus = (list, id, status, back = "") => list.map(p => (p.id === id ? normalizePlayer({ ...p, status, back }, id) : p));
 
 export const nextId = list => "r" + (1 + Math.max(0, ...list.map(p => Number(String(p.id).slice(1)) || 0)));
 

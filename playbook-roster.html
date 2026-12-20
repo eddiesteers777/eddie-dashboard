@@ -80,6 +80,11 @@
         <label>Position <select name="pos"></select></label>
       </div>
       <label>Note (optional) <input name="note" maxlength="60" placeholder="e.g. left foot, new this week"></label>
+      <div class="dr-two">
+        <label>Status <select name="status"><option value="">Available</option><option value="limited">Limited</option><option value="out">Out</option></select></label>
+        <label>Back by (optional) <input name="back" type="date"></label>
+      </div>
+      <p class="pb-hint">Status only, never the reason. Out players are left off the bench and skill tests.</p>
       <div class="pb-dlg-foot">
         <button type="button" class="pb-btn" id="edDelete">Delete</button>
         <button type="button" class="pb-btn" id="edCancel">Cancel</button>

@@ -10,9 +10,11 @@ import * as PM from "./practiceModel.js";
 import * as RO from "./rosterModel.js";
 import * as TM from "./teamModel.js";
 import * as FM from "./fitnessModel.js";
+import * as GL from "./gameLogModel.js";
+import * as SK from "./skillModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
 
-export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals]);
+export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals, KEYS.games, KEYS.skills]);
 export const MAX_VALUE_BYTES = 200 * 1024; // one key; the whole document stays well under Firestore's 1 MB
 export const MAX_DOC_BYTES = 900 * 1024;
 
@@ -155,6 +157,16 @@ export function mergeStates(local, remote) {
     // Fitness results: one row per player and day from both sides; this device's tests win a clash.
     if (norm(local[KEYS.baseline]) || norm(remote[KEYS.baseline])) {
         out[KEYS.baseline] = FM.serialize(FM.mergeResults(FM.parse(norm(local[KEYS.baseline]) || ""), FM.parse(norm(remote[KEYS.baseline]) || "")));
+    }
+    // Saved games and skill tests (2026-12-20): both sides joined, the account's players pointed at the merged roster.
+    const toLocal = r => rosterMap.get(r) || r;
+    if (norm(local[KEYS.games]) || norm(remote[KEYS.games])) {
+        out[KEYS.games] = GL.serializeLog(GL.mergeLogs(GL.parseLog(norm(local[KEYS.games]) || ""), GL.remapLog(GL.parseLog(norm(remote[KEYS.games]) || ""), toLocal)));
+    }
+    if (norm(local[KEYS.skills]) || norm(remote[KEYS.skills])) {
+        const ls = norm(local[KEYS.skills]) ? SK.parseSkills(local[KEYS.skills]) : { skills: [], entries: [] };
+        const rs = norm(remote[KEYS.skills]) ? SK.parseSkills(remote[KEYS.skills]) : { skills: [], entries: [] };
+        out[KEYS.skills] = SK.serializeSkills(SK.mergeSkills(ls, SK.remapSkills(rs, toLocal)));
     }
     // Conditioning block: this device's if it has one, else the account's.
     if (norm(local[KEYS.conditioning])) out[KEYS.conditioning] = local[KEYS.conditioning];

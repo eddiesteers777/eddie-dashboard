@@ -1,0 +1,250 @@
+// Southbound Playbook: player profiles and the coach's dashboard (2026-12-20). Pure; tests/playbookProfiles.test.mjs.
+// Borrowed from Anchor Board's student profiles (js/profileCore.js there): one profile per player, built
+// from what the tools already record, with personal bests and a next mark. Nothing here is stored: every
+// number is worked out from the roster, attendance (teamModel), saved games (gameLogModel), fitness
+// results (fitnessModel) and skill tests (skillModel), so the coach never types a number twice.
+// Coach only: none of this goes into a share or parent link.
+import * as F from "./fitnessModel.js";
+import * as K from "./skillModel.js";
+import { record as gameRecord, result } from "./gameLogModel.js";
+import { nextGame, opponent, addDays } from "./seasonModel.js";
+
+export const STATUS = Object.freeze(["", "limited", "out"]);
+export const STATUS_LABELS = Object.freeze({ "": "Available", limited: "Limited", out: "Out" });
+const ATTEND_KINDS = new Set(["practice", "conditioning"]);
+const RECENT = 8;
+
+const lc = s => String(s || "").trim().toLowerCase();
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+const beepVal = b => (b && b.level ? b.level * 100 + (b.shuttle || 0) : 0);
+const beepOf = v => ({ level: Math.floor(v / 100), shuttle: v % 100 });
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const shortDate = d => { const [, m, dd] = String(d).split("-").map(Number); return m ? `${MON[m - 1]} ${dd}` : ""; };
+
+// ---- attendance ----
+// A practice counts once attendance was taken for it (any mark), it was not cancelled and it is not in the future.
+export function heldPractices(team, today) {
+    return team.sessions.filter(s => ATTEND_KINDS.has(s.kind) && !s.cancelled && s.date <= today && Object.keys(s.marks || {}).length)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+}
+export function attendanceOf(team, r, today) {
+    const held = heldPractices(team, today);
+    const out = { held: held.length, here: 0, late: 0, absent: 0, excused: 0, recent: [], lastMissed: 0 };
+    for (const s of held) {
+        const m = (s.marks || {})[r] || "";
+        if (m === "here") out.here++; else if (m === "late") out.late++; else if (m === "absent") out.absent++; else if (m === "excused") out.excused++;
+    }
+    out.recent = held.slice(-12).map(s => ({ date: s.date, mark: (s.marks || {})[r] || "" }));
+    out.lastMissed = held.slice(-RECENT).filter(s => (s.marks || {})[r] === "absent").length;
+    out.lastHeld = Math.min(RECENT, held.length);
+    return out;
+}
+export const runsOwed = (team, r) => (team.runs || []).filter(x => x.rid === r && !x.done).length;
+
+// ---- games ----
+export function gamesOf(log, r) {
+    return log.games.map(g => ({
+        date: g.date, opp: g.opp, res: result(g), us: g.us, them: g.them,
+        mins: g.mins[r] || 0, g: g.goals.filter(x => x.by === r).length, a: g.goals.filter(x => x.ast === r).length
+    })).filter(x => x.mins || x.g || x.a).reverse();
+}
+export function gameTotals(log, r) {
+    const rows = gamesOf(log, r);
+    const timed = rows.filter(x => x.mins > 0);
+    const mins = timed.reduce((n, x) => n + x.mins, 0);
+    return { games: rows.length, timed: timed.length, mins, perGame: timed.length ? Math.round(mins / timed.length) : null, g: rows.reduce((n, x) => n + x.g, 0), a: rows.reduce((n, x) => n + x.a, 0) };
+}
+
+// ---- fitness (results are kept by first name, like the Fitness page) ----
+export function fitnessOf(results, name, goals) {
+    const days = results.filter(x => lc(x.name) === lc(name)).sort((a, b) => a.date.localeCompare(b.date));
+    const miles = days.filter(d => d.mile && d.mile.seconds && !d.mile.dnf);
+    const nonstop = miles.filter(d => d.mile.nonstop);
+    const pool = nonstop.length ? nonstop : miles;
+    const bestMile = pool.reduce((b, d) => (!b || d.mile.seconds < b.mile.seconds ? d : b), null);
+    const beeps = days.filter(d => d.beep && d.beep.level);
+    const bestBeep = beeps.reduce((b, d) => (!b || beepVal(d.beep) > beepVal(b.beep) ? d : b), null);
+    const met = { mile: days.some(d => F.goalMet(d, goals).mile === true), beep: days.some(d => F.goalMet(d, goals).beep === true) };
+    return {
+        mile: miles.length ? { first: miles[0].mile.seconds, firstDate: miles[0].date, best: bestMile.mile.seconds, bestDate: bestMile.date, nonstop: !!bestMile.mile.nonstop, tests: miles.length, lastDate: miles[miles.length - 1].date } : null,
+        beep: beeps.length ? { first: beepVal(beeps[0].beep), firstDate: beeps[0].date, best: beepVal(bestBeep.beep), bestDate: bestBeep.date, tests: beeps.length, lastDate: beeps[beeps.length - 1].date } : null,
+        met, goals
+    };
+}
+export const beepText = v => (v ? F.scoreText(Math.floor(v / 100), v % 100) : "");
+export const mileText = s => (s ? F.clockText(s) : "");
+// Plain words for the change since the first test, or "".
+export function mileChange(m) {
+    if (!m || m.tests < 2) return "";
+    const d = m.first - m.best;
+    return d > 0 ? `${d >= 60 ? F.clockText(d) : d + " sec"} faster` : d < 0 ? "No faster yet" : "Same as Day 1";
+}
+export function beepChange(b) {
+    if (!b || b.tests < 2) return "";
+    const a = beepOf(b.first), z = beepOf(b.best);
+    if (b.best === b.first) return "Same as Day 1";
+    const lv = z.level - a.level;
+    return lv >= 1 ? `Up ${lv} level${lv === 1 ? "" : "s"}` : `Up ${z.shuttle - a.shuttle} shuttle${z.shuttle - a.shuttle === 1 ? "" : "s"}`;
+}
+
+// ---- skills ----
+export function skillsOf(skills, r) {
+    return skills.skills.map(s => {
+        const b = K.bestOf(skills, s.id, r);
+        return { id: s.id, name: s.name, best: b ? b.v : null, date: b ? b.d : "", prev: b ? b.prev : null, next: b ? K.nextMark(b.v) : null };
+    });
+}
+
+// ---- one player ----
+export function profile(data, r) {
+    const p = data.roster.find(x => x.id === r);
+    if (!p) return null;
+    return {
+        player: p, status: p.status || "", back: p.back || "",
+        att: attendanceOf(data.team, r, data.today), owed: runsOwed(data.team, r),
+        totals: gameTotals(data.log, r), games: gamesOf(data.log, r),
+        fit: fitnessOf(data.results, p.name, data.goals), skills: skillsOf(data.skills, r)
+    };
+}
+// The closest next mark across the player's skills, Anchor Board's "next lock": { name, next, left } or null.
+export function nextGoal(prof) {
+    let best = null;
+    for (const s of prof.skills) {
+        if (s.best === null || !s.next) continue;
+        const left = s.next - s.best, frac = left / s.next;
+        if (!best || frac < best.frac) best = { name: s.name, next: s.next, left, frac };
+    }
+    return best;
+}
+
+// ---- the whole team ----
+export function rows(data) {
+    const retest = teamTests(data);
+    return data.roster.map(p => {
+        const t = gameTotals(data.log, p.id), f = fitnessOf(data.results, p.name, data.goals), a = attendanceOf(data.team, p.id, data.today);
+        const first = data.skills.skills[0];
+        const b = first ? K.bestOf(data.skills, first.id, p.id) : null;
+        return {
+            id: p.id, name: p.name, num: p.num, status: p.status || "", back: p.back || "",
+            min: t.perGame, g: t.g, a: t.a, miss: a.absent,
+            mile: f.mile ? f.mile.best : null, mileOld: !!(f.mile && retest.mile && f.mile.lastDate < retest.mile),
+            beep: f.beep ? f.beep.best : null, skill: b ? b.v : null
+        };
+    });
+}
+
+// Team test days: dates where at least half of the players with any result were tested. The newest one
+// after the first is the retest; a player with nothing on or after it has not been retested.
+export function teamTests(data) {
+    const out = { mile: null, beep: null, firstMile: null, firstBeep: null };
+    const names = new Set(data.roster.map(p => lc(p.name)));
+    for (const k of ["mile", "beep"]) {
+        const tested = data.results.filter(x => names.has(lc(x.name)) && x[k] && (k === "beep" ? x.beep.level || x.beep.shuttle !== undefined : true));
+        const people = new Set(tested.map(x => lc(x.name))).size;
+        if (!people) continue;
+        const per = new Map();
+        for (const x of tested) per.set(x.date, (per.get(x.date) || new Set()).add(lc(x.name)));
+        const days = [...per.entries()].filter(([, s]) => s.size * 2 >= people).map(([d]) => d).sort();
+        if (days.length) out[k === "mile" ? "firstMile" : "firstBeep"] = days[0];
+        if (days.length >= 2) out[k] = days[days.length - 1];
+    }
+    return out;
+}
+
+const listNames = names => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`);
+
+// Up to three things worth the coach's eye, most pressing first. Each: { kind, text, sub, rid? , href }.
+export function worthALook(data) {
+    const out = [];
+    for (const p of data.roster) {
+        const a = attendanceOf(data.team, p.id, data.today);
+        if (a.lastMissed >= 2) out.push({ kind: "attend", n: a.lastMissed, rid: p.id, text: `${p.name} missed ${a.lastMissed} of the last ${a.lastHeld} practices`, sub: runsOwed(data.team, p.id) ? `${runsOwed(data.team, p.id)} make-up run${runsOwed(data.team, p.id) === 1 ? "" : "s"} still owed` : "No make-up runs owed" });
+    }
+    out.sort((a, b) => b.n - a.n);
+    const items = out.slice(0, 2);
+    const unnamed = data.log.games.reduce((n, g) => n + g.goals.filter(x => !x.by).length, 0);
+    if (unnamed) items.push({ kind: "goals", text: `${unnamed} goal${unnamed === 1 ? " has" : "s have"} no scorer yet`, sub: "Fill them in on the game recap" });
+    const per = data.roster.map(p => ({ p, t: gameTotals(data.log, p.id) })).filter(x => x.t.perGame !== null);
+    const timedGames = data.log.games.filter(g => Object.keys(g.mins).length).length;
+    if (timedGames >= 2 && per.length >= 3) {
+        const avg = Math.round(per.reduce((n, x) => n + x.t.perGame, 0) / per.length);
+        const low = per.sort((a, b) => a.t.perGame - b.t.perGame || a.p.name.localeCompare(b.p.name))[0];
+        if (avg - low.t.perGame >= 10) items.push({ kind: "minutes", rid: low.p.id, text: `${low.p.name} plays ${low.t.perGame} minutes a game`, sub: `Fewest on the team. Team average is ${avg}.` });
+    }
+    const tests = teamTests(data);
+    for (const k of ["mile", "beep"]) {
+        if (!tests[k]) continue;
+        const missing = data.roster.filter(p => p.status !== "out" && !data.results.some(x => lc(x.name) === lc(p.name) && x[k] && x.date >= tests[k])).map(p => p.name);
+        if (missing.length) items.push({ kind: "test", text: `${listNames(missing)} ${missing.length === 1 ? "has" : "have"} no ${k === "mile" ? "mile" : "beep test"} retest`, sub: `Team retest was ${shortDate(tests[k])}` });
+    }
+    return items.slice(0, 3);
+}
+
+// Leaders for one board: [{ rid, name, val, text }], top five, ties by name. Empty when nobody has a number.
+export function leaders(data, board, n = 5) {
+    const list = [];
+    for (const p of data.roster) {
+        let val = null, text = "";
+        if (board === "goals" || board === "assists" || board === "minutes") {
+            const t = gameTotals(data.log, p.id);
+            val = board === "goals" ? t.g : board === "assists" ? t.a : t.perGame;
+            if (!val) val = null; else text = String(val);
+        } else if (board === "mile" || board === "beep") {
+            const f = fitnessOf(data.results, p.name, data.goals)[board];
+            if (f) { val = board === "mile" ? -f.best : f.best; text = board === "mile" ? mileText(f.best) : beepText(f.best); }
+        } else {
+            const b = K.bestOf(data.skills, board, p.id);
+            if (b) { val = b.v; text = String(b.v); }
+        }
+        if (val !== null) list.push({ rid: p.id, name: p.name, val, text });
+    }
+    return list.sort((a, b) => b.val - a.val || a.name.localeCompare(b.name)).slice(0, n);
+}
+export function boards(data) {
+    const out = [{ id: "goals", label: "Goals" }, { id: "assists", label: "Assists" }, { id: "minutes", label: "Minutes" }, { id: "mile", label: "Mile" }, { id: "beep", label: "Beep" }];
+    for (const s of data.skills.skills) if (data.skills.entries.some(e => e.s === s.id)) out.push({ id: s.id, label: s.name });
+    return out;
+}
+
+// The team's fitness since the first team test: the middle of the players' first numbers against the
+// middle of their bests, and how many met the coach's goals. null before a retest.
+export function fitnessSince(data) {
+    const tests = teamTests(data), out = {};
+    const counts = F.goalCounts(data.results.filter(x => data.roster.some(p => lc(p.name) === lc(x.name))), data.goals);
+    for (const k of ["mile", "beep"]) {
+        if (!tests[k]) { out[k] = null; continue; }
+        const f = data.roster.map(p => fitnessOf(data.results, p.name, data.goals)[k]).filter(Boolean);
+        const first = median(f.map(x => x.first)), best = median(f.map(x => x.best));
+        out[k] = { first, best, firstText: k === "mile" ? mileText(first) : beepText(first), bestText: k === "mile" ? mileText(best) : beepText(best), goal: data.goals[k], met: counts[k].met, tested: counts[k].tested, since: tests[k === "mile" ? "firstMile" : "firstBeep"] };
+    }
+    return out.mile || out.beep ? out : null;
+}
+
+// New bests in the last 7 days: skill tests and fitness tests that beat the player's own earlier best.
+export function recentBests(data) {
+    const since = addDays(data.today, -6), out = [];
+    for (const b of K.newBests(data.skills, since)) {
+        const p = data.roster.find(x => x.id === b.r);
+        if (p) out.push({ rid: p.id, name: p.name, what: b.name.toLowerCase(), now: String(b.v), was: String(b.prev), d: b.d });
+    }
+    for (const p of data.roster) {
+        const days = data.results.filter(x => lc(x.name) === lc(p.name)).sort((a, b) => a.date.localeCompare(b.date));
+        const miles = days.filter(d => d.mile && d.mile.seconds && !d.mile.dnf && d.mile.nonstop);
+        const last = miles[miles.length - 1];
+        if (last && last.date >= since && miles.length >= 2) {
+            const before = Math.min(...miles.slice(0, -1).map(d => d.mile.seconds));
+            if (last.mile.seconds < before) out.push({ rid: p.id, name: p.name, what: "mile", now: mileText(last.mile.seconds), was: mileText(before), d: last.date });
+        }
+        const beeps = days.filter(d => d.beep && d.beep.level), lb = beeps[beeps.length - 1];
+        if (lb && lb.date >= since && beeps.length >= 2) {
+            const before = Math.max(...beeps.slice(0, -1).map(d => beepVal(d.beep)));
+            if (beepVal(lb.beep) > before) out.push({ rid: p.id, name: p.name, what: "beep", now: beepText(beepVal(lb.beep)), was: beepText(before), d: lb.date });
+        }
+    }
+    return out.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
+}
+
+export function season(data) {
+    const r = gameRecord(data.log), ng = nextGame(data.team, data.today);
+    return { ...r, next: ng ? { date: ng.session.date, days: ng.days, opp: opponent(ng.session), time: ng.session.time || "" } : null };
+}
