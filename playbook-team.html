@@ -73,10 +73,11 @@
       <div class="tm-sec-head"><h2 id="hAtt">Attendance</h2>
         <div class="tm-sec-btns"><button class="pb-btn" id="allHere">Everyone here</button><button class="pb-btn" id="toLineup">Use for lineup</button></div></div>
       <p class="tm-counts" id="counts"></p>
-      <ul class="tm-list" id="att"></ul>
+      <p class="pb-hint tm-quick-hint">Tap a name if they aren't here: the first tap marks everyone else here. Each tap moves on: late, absent, excused, here.</p>
+      <ul class="tm-list tm-quick" id="att"></ul>
     </section>
 
-    <section class="tm-sec" aria-labelledby="hRuns">
+    <section class="tm-sec" id="runsSec" aria-labelledby="hRuns">
       <div class="tm-sec-head"><h2 id="hRuns">Runs owed</h2></div>
       <p class="pb-hint" id="runsHint"></p>
       <ul class="tm-list" id="runs"></ul>

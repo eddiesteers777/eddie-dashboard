@@ -63,6 +63,22 @@ export function markAll(team, sid, rids, mark, onlyUnmarked = true) {
     for (const rid of rids) if (!onlyUnmarked || !s.marks[rid]) t = setMark(t, sid, rid, mark);
     return t;
 }
+// Quick attendance (2026-12-20): one tap per player. The first tap on a day with nothing marked
+// marks everyone here, so the coach only taps who isn't. Then each tap moves one step:
+// here -> late -> absent -> excused -> here (absent adds a make-up run, the next tap takes it off).
+export const QUICK_CYCLE = Object.freeze(["here", "late", "absent", "excused"]);
+export function quickTap(team, sid, rosterIds, rid) {
+    const s = team.sessions.find(x => x.id === sid);
+    if (!s || !rid) return team;
+    let t = team;
+    if (!Object.keys(s.marks).length) {
+        t = markAll(t, sid, rosterIds, "here");
+        return setMark(t, sid, rid, "late");
+    }
+    const cur = s.marks[rid];
+    const next = cur ? QUICK_CYCLE[(QUICK_CYCLE.indexOf(cur) + 1) % QUICK_CYCLE.length] : "here";
+    return setMark(t, sid, rid, next);
+}
 export function counts(team, sid) {
     const out = { here: 0, late: 0, absent: 0, excused: 0 };
     const s = team.sessions.find(x => x.id === sid);

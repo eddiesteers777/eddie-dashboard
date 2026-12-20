@@ -45,3 +45,18 @@ export function weekView(team, now = new Date()) {
     const practice = p ? { id: p.id, date: p.date, planId: p.planId || "", when: [dayText(p.date), timeText(p.time)].filter(Boolean).join(" · "), count: countdown(p.date, p.time, now) } : null;
     return { game, practice, empty: !game && !practice };
 }
+
+// Today (2026-12-20): on a practice or conditioning day the Week page leads with three steps for the
+// field: take attendance, run it, and who owes a make-up run. roster: [{id, name}]. Null on other days.
+export function todayView(team, roster, now = new Date()) {
+    const today = todayKey(now);
+    const pick = k => team.sessions.find(s => s.date === today && s.kind === k && !s.cancelled);
+    const s = pick("practice") || pick("conditioning");
+    if (!s) return null;
+    const ids = new Set(roster.map(p => p.id));
+    const marks = Object.entries(s.marks || {}).filter(([rid]) => ids.has(rid));
+    const came = marks.filter(([, m]) => m === "here" || m === "late").length;
+    const nameOf = rid => (roster.find(p => p.id === rid) || {}).name || "";
+    const owed = [...new Set((team.runs || []).filter(r => !r.done && ids.has(r.rid)).map(r => nameOf(r.rid)))].filter(Boolean);
+    return { sid: s.id, kind: s.kind, date: s.date, when: timeText(s.time), place: s.place || "", note: s.note || "", planId: s.planId || "", total: roster.length, marked: marks.length, came, owed };
+}

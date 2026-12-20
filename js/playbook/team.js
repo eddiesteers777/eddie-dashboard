@@ -11,6 +11,11 @@ const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.
 
 let team = readTeam(), roster = readRoster();
 let day = { date: T.todayKey(), kind: "practice" };
+// Today's scheduled day decides the kind (a conditioning day opens as conditioning, a game day as the game).
+{
+    const today = team.sessions.filter(x => x.date === day.date && !x.cancelled);
+    if (!today.some(x => x.kind === "practice")) { const k = today.find(x => x.kind === "conditioning") || today.find(x => x.kind === "game"); if (k) day.kind = k.kind; }
+}
 let pickJob = null, contacts = {}, conRid = null;
 try { contacts = T.parseContacts(localStorage.getItem(KEYS.contacts) || ""); } catch {}
 
@@ -50,17 +55,16 @@ function render() {
     for (const x of T.sortedSessions(team)) { const k = T.counts(team, x.id); past.add(new Option(`${fmt(x.date)} · ${T.KIND_LABELS[x.kind]} · ${k.here + k.late} came`, x.id)); }
 
     const att = $("att"); att.replaceChildren();
+    const ids = roster.map(p => p.id);
     for (const p of roster) {
-        const li = h("li", "tm-row");
-        const who = h("div", "tm-who"); who.append(h("b", "", p.name), h("small", "", p.num == null ? "" : "#" + p.num));
-        const seg = h("div", "tm-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", `${p.name} attendance`);
         const mark = s ? s.marks[p.id] : null;
-        for (const m of T.MARKS) {
-            const b = h("button", "tm-m tm-" + m, T.MARK_LABELS[m]); b.type = "button"; b.setAttribute("aria-pressed", String(mark === m));
-            b.onclick = () => { const sid = ensure(); save(T.setMark(team, sid, p.id, mark === m ? null : m)); };
-            seg.append(b);
-        }
-        li.append(who, seg); att.append(li);
+        const li = h("li", "tm-tile-li");
+        const b = h("button", "tm-tile" + (mark ? " tm-" + mark : ""));
+        b.type = "button";
+        b.setAttribute("aria-label", `${p.name}: ${mark ? T.MARK_LABELS[mark] : "not marked"}. Tap to change.`);
+        b.append(h("b", "", p.name), h("small", "", mark ? T.MARK_LABELS[mark] : (s && Object.keys(s.marks).length ? "Not marked" : "Tap if not here")));
+        b.onclick = () => { const sid = ensure(); save(T.quickTap(team, sid, ids, p.id)); };
+        li.append(b); att.append(li);
     }
 
     const owed = [...T.runsByPlayer(team).entries()].filter(([rid]) => nameOf(rid));

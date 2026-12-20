@@ -265,6 +265,25 @@
 @media print{.pb-syncstat,.pb-refresh,.pb-synccheck{display:none!important}}
 
 /* ---- team: attendance, runs, duty ---- */
+/* Quick attendance (2026-12-20): one tile per player, three across on a phone, tap to change. */
+.tm-list.tm-quick{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:700px){.tm-list.tm-quick{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important}}
+.tm-tile-li{display:contents}
+.tm-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px;padding:8px 10px;border-radius:12px;border:1px solid var(--pb-line);background:var(--pb-card);color:var(--pb-text);text-align:left;cursor:pointer;touch-action:manipulation;min-width:0}
+.tm-tile b{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-tile small{font:600 11px var(--font-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--pb-quiet)}
+.tm-tile.tm-here{border-color:rgba(143,176,143,.45)}
+.tm-tile.tm-here small{color:var(--sage,#8FB08F)}
+.tm-tile.tm-late{background:rgba(217,178,111,.16);border-color:rgba(217,178,111,.6)}
+.tm-tile.tm-late small{color:var(--gold,#D9B26F)}
+.tm-tile.tm-absent{background:rgba(201,123,90,.18);border-color:rgba(201,123,90,.65)}
+.tm-tile.tm-absent small{color:#E39B7B}
+.tm-tile.tm-excused{background:rgba(198,210,222,.1);border-color:rgba(198,210,222,.45)}
+.tm-tile:focus-visible{outline:2px solid var(--pb-act);outline-offset:2px}
+.tm-quick-hint{margin:-4px 0 10px}
+:root.pb-light .tm-tile.tm-here small{color:#3F6B3F}
+:root.pb-light .tm-tile.tm-late small{color:#7A5A1E}
+:root.pb-light .tm-tile.tm-absent small{color:#8E3B22}
 .tm-day{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));margin:0 0 16px}
 .tm-day label,.tm-jobrow input,.tm-day input,.tm-day select{font-size:16px}
 .tm-day label{min-width:0;display:grid;gap:4px;font:600 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--pb-quiet)}
@@ -304,6 +323,9 @@
   .tm-list{grid-template-columns:1fr 1fr}
   .tm-row{break-inside:avoid;border-color:#bbb;background:#fff;padding:4px 8px}
   .tm-m{display:none}
+  .tm-tile{border-color:#bbb;background:#fff!important;color:#000;min-height:0}
+  .tm-tile small{color:#000!important}
+  .tm-quick-hint{display:none}
   .tm-m[aria-pressed="true"]{display:block;background:none!important;color:#000!important;border:0;font-weight:700}
   .tm-sec h2{font-size:18px}
 }
@@ -1057,3 +1079,16 @@ body.pb-live-on .pb-dock-item .ui-icon{width:20px;height:20px}
 .pb-menu2-pop>summary{padding:0 14px}
 .pb-menu2-pop .pb-menu2-list{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:210px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
 @media print{.pb-menu2{display:none!important}}
+
+/* ---- Week: Today card on practice and conditioning days (2026-12-20) ---- */
+.wk-card.wk-today{border-top:2px solid var(--sage,#8FB08F)}
+.wk-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.wk-step{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 12px;border-radius:14px;border:1px solid var(--pb-line);background:rgba(255,255,255,.05);color:var(--pb-text);text-decoration:none}
+.wk-step:focus-visible{outline:2px solid var(--pb-act);outline-offset:2px}
+.wk-step-n{flex:0 0 32px;height:32px;border-radius:10px;display:grid;place-items:center;font:700 14px var(--font-body);background:rgba(217,178,111,.18);color:var(--pb-act)}
+.wk-step.on .wk-step-n{background:var(--pb-act);color:var(--pb-sel-fg,#1A2530)}
+.wk-step-t{flex:1;min-width:0;display:grid}
+.wk-step-t b{font-size:15px}
+.wk-step-t small{font-size:12px;color:var(--pb-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-step-end{font:600 12px var(--font-mono);color:var(--pb-act)}
+:root.pb-light .wk-step{background:rgba(255,255,255,.55)}

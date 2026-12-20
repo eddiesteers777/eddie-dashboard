@@ -64,3 +64,20 @@ test("a game with a lineup says so, so the home page can offer Game day", () => 
     assert.equal(v.game.hasLineup, true);
     assert.equal(weekView(team([s("g", "2027-02-06", "game", { opp: "X", time: "10:00", game: { lineups: [[""], [""]] } })]), now).game.hasLineup, false);
 });
+
+// Today card (2026-12-20)
+test("todayView: a practice today gives attendance count and runs owed", async () => {
+    const T = await import("../js/playbook/teamModel.js");
+    const { todayView } = await import("../js/playbook/weekModel.js");
+    const now = new Date("2027-01-20T09:00:00");
+    const roster = [{ id: "p1", name: "Eli" }, { id: "p2", name: "Sam" }, { id: "p3", name: "Ava" }];
+    assert.equal(todayView(T.emptyTeam(), roster, now), null);
+    let o = T.openSession(T.emptyTeam(), "2027-01-20", "practice");
+    let t = T.quickTap(o.team, o.id, roster.map(p => p.id), "p2");
+    t = T.quickTap(t, o.id, roster.map(p => p.id), "p2");
+    const v = todayView(t, roster, now);
+    assert.equal(v.kind, "practice");
+    assert.equal(v.total, 3);
+    assert.equal(v.came, 2);
+    assert.deepEqual(v.owed, ["Sam"]);
+});

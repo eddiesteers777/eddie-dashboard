@@ -161,3 +161,20 @@ test("glance reads the team numbers from storage and ignores players who left th
     assert.deepEqual(g.lastDay, { date: "2026-10-20", kind: "practice", came: 1, marked: 3 });
     assert.equal(g.owed, 1);
 });
+
+// Quick attendance (2026-12-20)
+test("quick attendance: first tap marks everyone here and the tapped player late, then cycles", async () => {
+    const T = await import("../js/playbook/teamModel.js");
+    const o = T.openSession(T.emptyTeam(), "2027-01-20", "practice");
+    let t = T.quickTap(o.team, o.id, ["p1", "p2", "p3"], "p2");
+    let s = t.sessions.find(x => x.id === o.id);
+    assert.deepEqual(s.marks, { p1: "here", p2: "late", p3: "here" });
+    t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
+    assert.equal(t.sessions[0].marks.p2, "absent");
+    assert.equal(t.runs.filter(r => r.rid === "p2" && !r.done).length, 1);
+    t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
+    assert.equal(t.sessions[0].marks.p2, "excused");
+    assert.equal(t.runs.filter(r => r.rid === "p2").length, 0);
+    t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
+    assert.equal(t.sessions[0].marks.p2, "here");
+});
