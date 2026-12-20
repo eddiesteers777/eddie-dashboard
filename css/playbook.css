@@ -30,13 +30,12 @@
     --pb-sel-bg:#0E1A13;
     --pb-sel-fg:#fff;
     --pb-shadow:0 8px 22px rgba(14,26,19,.12);
-    --primary:#1F6B40;
 }
 /* SIDELINE (Eddie, 2026-12-20): the day look, built for sun glare. Near-black ink on cream,
    white cards, green buttons, a solid green field. Follows the phone unless picked by hand. */
 :root.pb-light body.pb-body{background:#F4F1E8;color:#0E1A13}
 :root.pb-light .pb-page .pub-hero-kicker{color:#7A5810}
-:root.pb-light .pb-page{--gold:#7A5810}
+:root.pb-light .pb-page,:root.pb-light .pb-dock,:root.pb-light .pb-menu{--gold:#7A5810;--primary:#1F6B40}
 :root.pb-light .pb-page h1,:root.pb-light .pb-page h2,:root.pb-light .pb-page h3,:root.pb-light .pb-page h4{color:var(--pb-text)}
 :root.pb-light .pb-page .pub-hero p{color:var(--pb-muted)}
 
@@ -1338,7 +1337,7 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 :root.pb-light .ss-shell .ss-seg button[aria-pressed="true"],:root.pb-light .ss-shell .ss-tile.sel,
 :root.pb-light .ss-cell.today .ss-n,:root.pb-light .lv-act-b.primary{background:var(--pb-act);border-color:var(--pb-act);color:#fff}
 :root.pb-light .pf-badge{background:#F2C75C;color:#0E1A13}
-.lv-chip.gk .lv-dot{background:#F2C75C}
+.lv-chip.gk:not(.empty) .lv-dot{background:#F2C75C}
 .lv-chip.off .lv-dot{box-shadow:0 0 0 3px #F2C75C}
 .lv-chip:focus-visible{outline-color:#F2C75C}
 :root.pb-light .lv-them b{color:#2C5D80}
