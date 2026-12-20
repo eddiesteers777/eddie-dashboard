@@ -36,6 +36,9 @@
    white cards, green buttons, a solid green field. Follows the phone unless picked by hand. */
 :root.pb-light body.pb-body{background:#F4F1E8;color:#0E1A13}
 :root.pb-light .pb-page .pub-hero-kicker{color:#7A5810}
+:root.pb-light .pb-page{--gold:#7A5810}
+:root.pb-light .pb-page h1,:root.pb-light .pb-page h2,:root.pb-light .pb-page h3,:root.pb-light .pb-page h4{color:var(--pb-text)}
+:root.pb-light .pb-page .pub-hero p{color:var(--pb-muted)}
 
 .pb-page{padding-bottom:64px}
 .pb-shell{max-width:1280px;margin:0 auto;padding:20px var(--pub-gutter,16px) 0;color:var(--pb-text);font-family:var(--font-body)}
@@ -1329,3 +1332,12 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pd-best span{color:var(--pb-muted)}
 .pd-all{justify-self:stretch;justify-content:center}
 .pf-done{margin:10px 0 0;font:600 14px var(--font-body);color:var(--pb-text)}
+
+/* Sideline (day): gold reads as dark gold text (--gold above). Where gold was a fill, use green. */
+:root.pb-light .ss-add,:root.pb-light .ss-chip2[aria-pressed="true"],:root.pb-light .ss-shell .pb-btn.pb-primary,
+:root.pb-light .ss-shell .ss-seg button[aria-pressed="true"],:root.pb-light .ss-shell .ss-tile.sel,
+:root.pb-light .ss-cell.today .ss-n,:root.pb-light .lv-act-b.primary{background:var(--pb-act);border-color:var(--pb-act);color:#fff}
+:root.pb-light .pf-badge{background:#F2C75C;color:#0E1A13}
+.lv-chip.gk .lv-dot{background:#F2C75C}
+.lv-chip.off .lv-dot{box-shadow:0 0 0 3px #F2C75C}
+.lv-chip:focus-visible{outline-color:#F2C75C}
