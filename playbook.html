@@ -48,7 +48,7 @@
         <section class="pub-section pb-hub">
             <nav class="pb-tabs" aria-label="Playbook tools"><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Switch between light and dark">Light</button></nav>
             <div class="wk-grid">
-                <div id="wkCards" aria-live="polite"></div>
+                <div><div id="wkCards" aria-live="polite"></div><div class="pd" id="pfDash" hidden></div></div>
                 <div>
                     <a class="pb-continue" id="continue" href="playbook-practice.html" hidden><span class="pb-continue-k">Continue</span><b id="contTitle"></b><small id="contMeta"></small><span class="ph-row-go" aria-hidden="true">&rsaquo;</span></a>
                     <div class="pb-glance" id="glance" aria-label="Your team at a glance" hidden></div>
@@ -57,7 +57,7 @@
                         <div class="pb-menu2-list" role="group" aria-label="Quick tools">
                             <h3>Plan</h3><a href="playbook-board.html">Tactical board</a><a href="playbook-drills.html">Drills</a><a href="playbook-practice.html">Practice planner</a><a href="playbook-conditioning.html">Conditioning</a><a href="playbook-season.html">Season</a>
                             <h3>Game</h3><a href="playbook-game.html">Game plan</a><a href="playbook-live.html">Game clock</a>
-                            <h3>Team</h3><a href="playbook-roster.html">Roster</a><a href="playbook-team.html">Attendance</a><a href="playbook-fitness.html">Fitness</a>
+                            <h3>Team</h3><a href="playbook-roster.html">Roster</a><a href="playbook-players.html">Players</a><a href="playbook-team.html">Attendance</a><a href="playbook-fitness.html">Fitness</a><a href="playbook-skills.html">Skill tests</a>
                         </div></details>
                 </div>
             </div>
@@ -106,6 +106,11 @@
                     <span class="ph-row-txt"><b>Roster and lineup</b><small>First names, numbers, who is here</small></span>
                     <span class="ph-row-go" aria-hidden="true">&rsaquo;</span>
                 </a>
+                <a class="ph-row" href="playbook-players.html">
+                    <span class="ph-row-ic" data-icon="users" aria-hidden="true"></span>
+                    <span class="ph-row-txt"><b>Players and games</b><small>Minutes, goals, assists, fitness and skill bests</small></span>
+                    <span class="ph-row-go" aria-hidden="true">&rsaquo;</span>
+                </a>
                 <a class="ph-row" href="playbook-team.html">
                     <span class="ph-row-ic" data-icon="checkCircle" aria-hidden="true"></span>
                     <span class="ph-row-txt"><b>Attendance and duty</b><small>Attendance, make-up runs, equipment</small></span>
@@ -147,6 +152,7 @@
     <script type="module" src="js/icons.js"></script>
     <script type="module" src="js/playbook/boot.js"></script>
     <script type="module" src="js/playbook/hub.js"></script>
+    <script type="module" src="js/playbook/dash.js"></script>
     
 </body>
 

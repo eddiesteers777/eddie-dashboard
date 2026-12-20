@@ -535,6 +535,7 @@
     "js/playbook/conditioning.js",
     "js/playbook/conditioningModel.js",
     "js/playbook/continueModel.js",
+    "js/playbook/dash.js",
     "js/playbook/drillDiagram.js",
     "js/playbook/drillDiagramData.js",
     "js/playbook/drillDiagramModel.js",
@@ -584,6 +585,7 @@
     "js/playbook/team.js",
     "js/playbook/teamModel.js",
     "js/playbook/theme.js",
+    "js/playbook/trackModel.js",
     "js/playbook/view.js",
     "js/playbook/weekModel.js"
   ],

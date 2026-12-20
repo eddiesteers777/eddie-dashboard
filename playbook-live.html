@@ -59,8 +59,8 @@
       <div class="lv-top"><span class="lv-k" id="lvPeriod"></span><span class="lv-k lv-state" id="lvState"></span></div>
       <div class="lv-time" id="lvTime" role="timer" aria-live="off">0:00</div>
       <div class="lv-score">
-        <div class="lv-side"><span class="lv-k">Us</span><b id="lvUs">0</b><span class="lv-pm"><button type="button" class="lv-pmb" id="usDn" aria-label="Take a goal off us">&minus;</button><button type="button" class="lv-pmb lv-plus" id="usUp" aria-label="Goal for us">+</button></span></div>
-        <div class="lv-side lv-them"><span class="lv-k" id="lvThemName">Them</span><b id="lvThem">0</b><span class="lv-pm"><button type="button" class="lv-pmb" id="themDn" aria-label="Take a goal off them">&minus;</button><button type="button" class="lv-pmb lv-plus" id="themUp" aria-label="Goal for them">+</button></span></div>
+        <div class="lv-side"><span class="lv-k">Us</span><b id="lvUs">0</b><span class="lv-pm"><button type="button" class="lv-pmb lv-plus lv-wide" id="usUp" aria-label="Goal for us, pick the scorer">+ Goal</button></span></div>
+        <div class="lv-side lv-them"><span class="lv-k" id="lvThemName">Them</span><b id="lvThem">0</b><span class="lv-pm"><button type="button" class="lv-pmb lv-plus lv-wide" id="themUp" aria-label="Goal for them">+ Goal</button></span></div>
       </div>
       <div class="lv-act">
         <button type="button" class="pb-btn pb-primary lv-big" id="lvMain">Start</button>
@@ -75,14 +75,36 @@
     </section>
 
     <p class="lv-due" id="lvDue" role="status" hidden></p>
-    <h2 class="lv-h">On the field <small>tap to sub off</small></h2>
+    <section class="lv-card lv-recap" id="lvRecap" aria-labelledby="lvRecapH" hidden>
+      <div class="lv-k">Full time · saved</div>
+      <h2 id="lvRecapH"></h2>
+      <p class="pb-hint">Already on each player's profile.</p>
+      <h3 class="lv-h">Our goals</h3>
+      <div id="lvRecapGoals"></div>
+      <h3 class="lv-h">Minutes</h3>
+      <div class="lv-bars" id="lvRecapMins"></div>
+      <p class="lv-foot"><a class="ph-link" href="playbook-players.html#games">Fix a scorer</a> <a class="ph-link" href="playbook.html">Back to Week</a></p>
+    </section>
+    <div id="lvTrack">
+    <h2 class="lv-h">On the field <small>tap a player for sub, goal, assist or hurt</small></h2>
     <p class="pb-hint" id="lvNoLineup" hidden>No lineup set for this game. Tap a spot, then a name, or <a href="playbook-game.html" class="ph-link">set the lineup first</a>.</p>
-    <div class="lv-field" id="lvField"></div>
+    <div class="lv-pitch" id="lvField"></div>
     <h2 class="lv-h lv-h2" id="lvBenchH">Bench · fewest minutes first</h2>
     <div class="lv-bench" id="lvBench"></div>
+    <h2 class="lv-h lv-h2" id="lvLogH" hidden>What happened</h2>
+    <ol class="lv-log" id="lvLog"></ol>
+    </div>
     <p class="lv-foot"><a class="ph-link" href="playbook-game.html" id="lvEdit">Edit the lineup</a> <button type="button" class="ph-link" id="lvReset">Reset the clock</button></p>
   </div>
 
+  <dialog id="lvSheet" class="pb-dlg lv-sheet" aria-labelledby="lvSheetH">
+    <div class="lv-k" id="lvSheetK"></div>
+    <h2 id="lvSheetH"></h2>
+    <p class="pb-hint" id="lvSheetSub"></p>
+    <div class="lv-sheet-body" id="lvSheetBody"></div>
+    <button type="button" class="pb-btn lv-sheet-x" id="lvSheetX">Cancel</button>
+  </dialog>
+  <div class="lv-undo" id="lvUndo" role="status" aria-live="polite" hidden><span id="lvUndoT"></span><button type="button" class="pb-btn" id="lvUndoB">Undo</button></div>
   <div id="toast" class="pb-toast" role="status" aria-live="polite"></div>
   </div>
     </main>

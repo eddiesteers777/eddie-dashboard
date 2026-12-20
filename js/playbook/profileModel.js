@@ -246,5 +246,5 @@ export function recentBests(data) {
 
 export function season(data) {
     const r = gameRecord(data.log), ng = nextGame(data.team, data.today);
-    return { ...r, next: ng ? { date: ng.session.date, days: ng.days, opp: opponent(ng.session), time: ng.session.time || "" } : null };
+    return { ...r, next: ng ? { date: ng.session.date, days: ng.days, opp: opponent(ng.session), away: ng.session.site === "away", time: ng.session.time || "" } : null };
 }

@@ -1232,3 +1232,93 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid var(--pb-line)}
 .ro-profile{font-size:13px}
 @media (max-width:420px){.pf-tile b{font-size:26px}.pf-addform{grid-template-columns:1fr}}
+
+/* ---------- Game day tracking: tap a player on the pitch (2026-12-20) ---------- */
+.lv-pmb.lv-wide{width:auto;padding:0 14px;font:700 14px var(--font-body)}
+.lv-pmb:disabled{opacity:.4;cursor:default}
+.lv-pitch{position:relative;height:400px;margin:4px 0 6px;border-radius:20px;overflow:hidden;border:1px solid rgba(148,184,157,.34);background:
+  linear-gradient(rgba(238,243,247,.16),rgba(238,243,247,.16)) center 50%/100% 1px no-repeat,
+  radial-gradient(circle at 50% 50%,transparent 39px,rgba(238,243,247,.16) 40px,transparent 41px),
+  linear-gradient(180deg,rgba(148,184,157,.18),rgba(148,184,157,.08))}
+.lv-chip{position:absolute;transform:translate(-50%,-50%);width:78px;min-height:60px;border:0;background:transparent;color:var(--pb-text);display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 0;cursor:pointer;touch-action:manipulation;font-family:var(--font-body)}
+.lv-chip:disabled{cursor:default}
+.lv-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#EEF3F7;color:#13202B;font:700 13px var(--font-mono);box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.lv-chip.gk .lv-dot{background:var(--gold,#D2AD62)}
+.lv-chip.empty .lv-dot{background:transparent;color:var(--pb-text);border:2px dashed var(--pb-line)}
+.lv-chip.off .lv-dot{box-shadow:0 0 0 3px var(--gold,#D2AD62)}
+.lv-pn{font:700 12px var(--font-body);max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.lv-chip .lv-min{font:600 10px var(--font-mono);color:var(--pb-muted)}
+:root.pb-light .lv-pn{text-shadow:none}
+.lv-chip:focus-visible{outline:2px solid var(--gold,var(--pb-act));outline-offset:2px;border-radius:12px}
+.lv-b{cursor:default;border-style:solid}
+.lv-log{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;color:var(--pb-muted)}
+.lv-log-m{font:600 12px var(--font-mono);color:var(--pb-text);margin-right:8px;display:inline-block;min-width:28px}
+.lv-sheet{margin:auto auto 0;width:min(520px,100vw);max-width:100vw;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.lv-sheet h2{margin:2px 0 4px;font-size:30px}
+.lv-sheet .lv-k{color:var(--gold,var(--pb-act))}
+.lv-sheet-body{display:grid;gap:8px;margin-top:10px}
+.lv-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lv-pick{min-height:52px;border-radius:14px;border:1px solid var(--pb-line);background:var(--pb-field);color:var(--pb-text);font:600 15px var(--font-body);cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 6px}
+.lv-pick small{font:500 11px var(--font-mono);color:var(--pb-muted)}
+.lv-pick.wide{width:100%}
+.lv-pick.left{align-items:flex-start;padding:0 16px;min-height:60px}
+.lv-picks:has(.lv-act-b){grid-template-columns:repeat(2,minmax(0,1fr))}
+.lv-act-b{min-height:68px;border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-field);color:var(--pb-text);font:700 15px var(--font-body);cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.lv-act-b.primary{background:var(--gold,#D2AD62);border-color:var(--gold,#D2AD62);color:#13202B}
+.lv-act-b.hurt svg{color:var(--orange,#D29470)}
+.lv-pick:focus-visible,.lv-act-b:focus-visible{outline:2px solid var(--gold,var(--pb-act));outline-offset:2px}
+.lv-undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:16px;background:#EEF3F7;color:#13202B;box-shadow:0 14px 34px -10px rgba(0,0,0,.6);font:600 14px var(--font-body)}
+.lv-undo[hidden]{display:none}
+.lv-undo span{flex:1}
+.lv-undo .pb-btn{margin:0;min-height:44px;background:#13202B;color:#EEF3F7;border-color:#13202B}
+.lv-recap h2{margin:4px 0;font:800 36px/1 var(--font-display);text-transform:uppercase}
+.lv-recap-g{margin:4px 0;font-size:15px}
+.lv-bars{display:grid;gap:6px}
+.lv-bar{display:flex;align-items:center;gap:10px;font-size:13px}
+.lv-bar-n{width:72px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-bar-t{flex:1;height:10px;border-radius:5px;background:var(--pb-field)}
+.lv-bar-f{display:block;height:10px;border-radius:5px;background:var(--green,#94B89D)}
+.lv-bar-f.low{background:var(--orange,#D29470)}
+.lv-bar-v{width:28px;text-align:right;font-family:var(--font-mono)}
+@media (prefers-reduced-motion:no-preference){.lv-sheet[open]{animation:lv-up .2s ease-out}@keyframes lv-up{from{transform:translateY(24px);opacity:.6}}}
+
+/* ---------- Week: the coach's dashboard under the Today card (2026-12-20) ---------- */
+.pd{display:grid;gap:18px;margin:14px 0 18px}
+.pd[hidden]{display:none}
+.pd-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px 16px;border-radius:18px;border:1px solid var(--pb-line);background:var(--pb-card)}
+.pd-cell{display:grid;gap:2px;min-width:0}
+.pd-cell b{font:800 30px/1.05 var(--font-display)}
+.pd-cell small{font-size:12px;color:var(--pb-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-k{font:600 10px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--pb-quiet)}
+.pd-gold{color:var(--gold,var(--pb-act))}
+.pd-sec{display:grid;gap:8px}
+.pd-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pd-h{margin:0;font:600 12px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--gold,var(--pb-act))}
+.pd-note{font-size:12px;color:var(--pb-muted)}
+.pd-list{display:grid;gap:8px}
+.pd-item{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);color:var(--pb-text);text-decoration:none}
+.pd-item-t{display:grid;gap:2px;flex:1}
+.pd-item-t b{font:600 15px var(--font-body)}
+.pd-item-t small{font-size:12px;color:var(--pb-muted)}
+.pd-ic{flex:none;width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:700 15px var(--font-mono);background:var(--pb-field);color:var(--pb-text)}
+.pd-attend .pd-ic{background:rgba(210,148,112,.18);color:var(--orange,#D29470)}
+.pd-minutes .pd-ic,.pd-goals .pd-ic{background:rgba(210,173,98,.16);color:var(--gold,#D2AD62)}
+.pd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pd-leaders{list-style:none;margin:0;padding:4px 16px;border-radius:18px;border:1px solid var(--pb-line);background:var(--pb-card)}
+.pd-leaders li+li{border-top:1px solid var(--pb-line)}
+.pd-lead{display:flex;align-items:center;gap:12px;min-height:46px;color:var(--pb-text);text-decoration:none}
+.pd-lead b{flex:1;font:600 15px var(--font-body)}
+.pd-rank{width:18px;font:600 12px var(--font-mono);color:var(--pb-quiet)}
+.pd-val{font:600 15px var(--font-mono)}
+.pd-foot{margin:0;font-size:12px}
+.pd-card{display:grid;gap:14px;padding:16px;border-radius:18px;border:1px solid var(--pb-line);background:var(--pb-card)}
+.pd-fit{display:grid;gap:6px}
+.pd-fit-top{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.pd-fit small{font-size:12px;color:var(--pb-muted)}
+.pd-bar{height:8px;border-radius:4px;background:var(--pb-field)}
+.pd-bar span{display:block;height:8px;border-radius:4px;background:var(--green,#94B89D)}
+.pd-bests{display:flex;flex-wrap:wrap;gap:8px}
+.pd-best{padding:9px 12px;border-radius:14px;border:1px solid rgba(210,173,98,.34);background:rgba(210,173,98,.10);color:var(--pb-text);text-decoration:none;font-size:13px;min-height:44px;display:inline-flex;align-items:center}
+.pd-best b{font-weight:600}
+.pd-best span{color:var(--pb-muted)}
+.pd-all{justify-self:stretch;justify-content:center}
