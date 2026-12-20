@@ -19,7 +19,8 @@ test("locate finds the group and tool, including steps inside a tool", () => {
     assert.deepEqual(locate("/playbook-drills.html"), { group: "library", file: "playbook-drills.html" });
     assert.deepEqual(locate("/x/playbook-roster.html?a=1#b"), { group: "team", file: "playbook-roster.html" });
     assert.deepEqual(locate("playbook-run.html"), { group: "plan", file: "playbook-practice.html" });
-    assert.deepEqual(locate("playbook-results.html"), { group: "run", file: "playbook-fitness.html" });
+    assert.deepEqual(locate("playbook-results.html"), { group: "team", file: "playbook-fitness.html" });
+    assert.deepEqual(locate("playbook-live.html"), { group: "game", file: "playbook-live.html" });
     assert.deepEqual(locate("/something-else.html"), { group: "week", file: "" });
     assert.deepEqual(locate("/playbook.html"), { group: "week", file: "" });
 });
@@ -29,7 +30,7 @@ test("no group has more than four tools, so the row never wraps on a phone", () 
 });
 
 test("the bar has five places, Week first, and each place's first page exists", () => {
-    assert.deepEqual(GROUPS.map(g => g.id), ["week", "plan", "run", "team", "library"]);
+    assert.deepEqual(GROUPS.map(g => g.id), ["week", "plan", "game", "team", "library"]);
     for (const g of GROUPS) assert.doesNotThrow(() => readFileSync(new URL("../" + g.file, import.meta.url)), g.file);
 });
 

@@ -1,21 +1,23 @@
 // Southbound Playbook: the navigation model, five bottom-bar places (pure; tested in tests/playbookNav.test.mjs).
-// Week is the home page; Plan, Run, Team and Library each hold a short row of tools. Each page belongs to one place.
+// Week is the home page; Plan, Game, Team and Library each hold a short row of tools. Each page belongs to one place.
 export const GROUPS = Object.freeze([
     { id: "week", label: "Week", icon: "home", file: "playbook.html", tools: [] },
     { id: "plan", label: "Plan", icon: "target", file: "playbook-board.html", tools: [
         { file: "playbook-board.html", label: "Board" },
         { file: "playbook-practice.html", label: "Practice" },
+        { file: "playbook-conditioning.html", label: "Conditioning" },
         { file: "playbook-season.html", label: "Season" }
     ] },
-    { id: "run", label: "Run", icon: "activity", file: "playbook-live.html", tools: [
-        { file: "playbook-live.html", label: "Game day" },
-        { file: "playbook-fitness.html", label: "Fitness" },
-        { file: "playbook-conditioning.html", label: "Conditioning" }
+    // Game (2026-12-20): the plan for a game and its live clock sit together; they were split
+    // between Team ("Lineup") and Run ("Game day"), and both pages were titled Game day.
+    { id: "game", label: "Game", icon: "flag", file: "playbook-game.html", tools: [
+        { file: "playbook-game.html", label: "Game plan" },
+        { file: "playbook-live.html", label: "Game clock" }
     ] },
     { id: "team", label: "Team", icon: "users", file: "playbook-roster.html", tools: [
         { file: "playbook-roster.html", label: "Roster" },
         { file: "playbook-team.html", label: "Attendance" },
-        { file: "playbook-game.html", label: "Lineup" }
+        { file: "playbook-fitness.html", label: "Fitness" }
     ] },
     { id: "library", label: "Library", icon: "bookOpen", file: "playbook-drills.html", tools: [
         { file: "playbook-drills.html", label: "Drills" }

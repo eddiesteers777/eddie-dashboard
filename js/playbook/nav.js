@@ -1,4 +1,4 @@
-// Southbound Playbook: one bottom bar for the whole Playbook (Week, Plan, Run, Team, Library), a short row of the
+// Southbound Playbook: one bottom bar for the whole Playbook (Week, Plan, Game, Team, Library), a short row of the
 // current place's tools at the top, and a "more" sheet that holds Sign in, Light/Dark and the way back to the app.
 // The old links stay in the HTML as the fallback if this script doesn't run.
 import { GROUPS, locate, toolsOf, hasDock } from "./navModel.js";
