@@ -1,5 +1,5 @@
 // Conditioning block: the coach sets the work and rest, this runs the timer with its own beeps.
-// Model: conditioningModel.js. Saved on this device only.
+// Model: conditioningModel.js. Saved on this device and, signed in, synced to the account.
 import "./shell.js";
 import * as C from "./conditioningModel.js";
 import { KEYS } from "./store.js";

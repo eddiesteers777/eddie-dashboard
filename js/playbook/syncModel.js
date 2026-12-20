@@ -9,9 +9,10 @@ import * as DR from "./drillModel.js";
 import * as PM from "./practiceModel.js";
 import * as RO from "./rosterModel.js";
 import * as TM from "./teamModel.js";
+import * as FM from "./fitnessModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
 
-export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team]);
+export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning]);
 export const MAX_VALUE_BYTES = 200 * 1024; // one key; the whole document stays well under Firestore's 1 MB
 export const MAX_DOC_BYTES = 900 * 1024;
 
@@ -150,6 +151,14 @@ export function mergeStates(local, remote) {
         }
         out[KEYS.team] = TM.serializeTeam(team);
     }
+
+    // Fitness results: one row per player and day from both sides; this device's tests win a clash.
+    if (norm(local[KEYS.baseline]) || norm(remote[KEYS.baseline])) {
+        out[KEYS.baseline] = FM.serialize(FM.mergeResults(FM.parse(norm(local[KEYS.baseline]) || ""), FM.parse(norm(remote[KEYS.baseline]) || "")));
+    }
+    // Conditioning block: this device's if it has one, else the account's.
+    if (norm(local[KEYS.conditioning])) out[KEYS.conditioning] = local[KEYS.conditioning];
+    else if (norm(remote[KEYS.conditioning])) out[KEYS.conditioning] = remote[KEYS.conditioning];
 
     // What was open: this device's wins; otherwise the account's, pointed at the merged ids.
     if (norm(local[KEYS.board])) { out[KEYS.board] = local[KEYS.board]; if (norm(local[KEYS.boardId])) out[KEYS.boardId] = local[KEYS.boardId]; }

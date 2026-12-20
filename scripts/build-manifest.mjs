@@ -24,7 +24,8 @@ export function buildManifest() {
     return {
         pages: list(".", ".html"),
         partials: list("components", ".html"),
-        scripts: list("js", ".js"),
+        // js/playbook/ is the one script folder below js/: listed too, so the Playbook works with no signal.
+        scripts: [...list("js", ".js"), ...list("js/playbook", ".js")],
         styles: list("css", ".css")
     };
 }

@@ -11,8 +11,8 @@ export const KEYS = Object.freeze({
     roster: "sb-playbook-roster",
     team: "sb-playbook-team",
     contacts: "sb-playbook-contacts", // device only: not in SYNC_KEYS
-    baseline: "sb-playbook-baseline", // device only: Day 1 fitness results (first names), not in SYNC_KEYS
-    conditioning: "sb-playbook-conditioning", // device only: the coach's conditioning block
+    baseline: "sb-playbook-baseline", // Day 1 fitness results (first names); synced since 2026-12-20
+    conditioning: "sb-playbook-conditioning", // the coach's conditioning block; synced since 2026-12-20
     seedsOffered: "sb-playbook-seeds-offered", // device only: how many starter drills this device has been offered
     mileRun: "sb-playbook-mile-run", // device only: a mile test being run right now
     live: "sb-playbook-live", // device only: the Game day clock for the game being played

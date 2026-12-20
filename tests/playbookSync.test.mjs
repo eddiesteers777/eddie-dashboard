@@ -140,3 +140,29 @@ test("sync check: same roster on both sides offers nothing", () => {
     assert.equal(line(d, "Roster on this phone"), "18 players");
     assert.equal(d.canLoad, false);
 });
+
+// 2026-12-20: fitness results and the conditioning block follow the account, and the offline list holds the Playbook's scripts.
+test("fitness results and conditioning sync; live clocks stay on the device", () => {
+    assert.ok(SYNC_KEYS.includes(KEYS.baseline) && SYNC_KEYS.includes(KEYS.conditioning));
+    for (const k of [KEYS.live, KEYS.run, KEYS.mileRun, KEYS.contacts]) assert.ok(!SYNC_KEYS.includes(k));
+});
+
+test("first link merges fitness results from both sides", async () => {
+    const F = await import("../js/playbook/fitnessModel.js");
+    let mine = F.setResult([], { name: "Eli", date: "2027-01-05", test: "mile", value: { seconds: 480, nonstop: true } });
+    let theirs = F.setResult([], { name: "eli", date: "2027-01-05", test: "beep", value: { level: 6, shuttle: 3 } });
+    theirs = F.setResult(theirs, { name: "Sam", date: "2027-01-05", test: "mile", value: { seconds: 560, nonstop: false } });
+    const out = mergeStates({ [KEYS.baseline]: F.serialize(mine) }, { [KEYS.baseline]: F.serialize(theirs), [KEYS.conditioning]: "c" });
+    const rows = F.parse(out[KEYS.baseline]);
+    assert.equal(rows.length, 2);
+    const eli = rows.find(r => r.name === "Eli");
+    assert.equal(eli.mile.seconds, 480);
+    assert.equal(eli.beep.level, 6);
+    assert.equal(out[KEYS.conditioning], "c");
+});
+
+test("offline list holds every Playbook script", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+    for (const f of readdirSync(new URL("../js/playbook/", import.meta.url)).filter(f => f.endsWith(".js"))) assert.ok(sw.includes(`"js/playbook/${f}"`), f);
+});

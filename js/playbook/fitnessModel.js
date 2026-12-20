@@ -1,5 +1,6 @@
 // Day 1 baseline (pure). Two tests, each player's own result only: no ranking, no pass/fail,
-// no standards. Results stay on this device (KEYS.baseline is not in SYNC_KEYS).
+// no standards. Results are kept on the device and, signed in, synced to the account (KEYS.baseline
+// is in SYNC_KEYS since 2026-12-20, so a sign-out no longer loses them).
 //
 // Beep test = the widely published 20 m multistage shuttle protocol (Leger): start 8.5 km/h, +0.5
 // km/h each level, a level lasts about a minute. The page makes its own beeps; no recording is used.
@@ -74,6 +75,18 @@ export function setResult(list, { name, date, test, value }) {
 }
 export const removeResult = (list, name, date) => list.filter(x => !(x.name.toLowerCase() === String(name).toLowerCase() && x.date === date));
 export const serialize = list => JSON.stringify({ app: "playbook-baseline", v: 1, results: list });
+// Two sets of results (first sync of a device): every player and day from both; on the same player
+// and day, `mine` wins each test it has and the other side fills the test it lacks.
+export function mergeResults(mine, theirs) {
+    const out = [...mine];
+    for (const t of theirs) {
+        const i = out.findIndex(x => x.name.toLowerCase() === t.name.toLowerCase() && x.date === t.date);
+        if (i < 0) { out.push(t); continue; }
+        const m = out[i];
+        out[i] = { ...m, ...(m.mile ? {} : t.mile ? { mile: t.mile } : {}), ...(m.beep ? {} : t.beep ? { beep: t.beep } : {}) };
+    }
+    return out.slice(-400);
+}
 export function parse(text) {
     try {
         const o = JSON.parse(text);
