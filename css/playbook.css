@@ -1322,3 +1322,4 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pd-best b{font-weight:600}
 .pd-best span{color:var(--pb-muted)}
 .pd-all{justify-self:stretch;justify-content:center}
+.pf-done{margin:10px 0 0;font:600 14px var(--font-body);color:var(--pb-text)}

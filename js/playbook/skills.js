@@ -73,6 +73,7 @@ function countDone() {
     const date = $("skDate").value, who = players().list;
     const done = who.filter(p => K.entryOn(data.skills, skill, p.id, date)).length;
     document.title = `${K.skillOf(data.skills, skill)?.name || "Skills"} · ${done} of ${who.length} | Southbound Playbook`;
+    $("skDone").textContent = who.length && skill ? `Saved as you type · ${done} of ${who.length} done` : "";
 }
 
 function drawManage() {
