@@ -114,7 +114,7 @@ function drawField() {
         const b = h("button", "lv-chip" + (offIds.has(rid) ? " off" : "") + (rid ? "" : " empty") + (i === 0 ? " gk" : ""));
         b.type = "button"; b.disabled = fin;
         b.style.left = (sl.x * 100) + "%";
-        b.style.top = (10 + ((sl.y - 0.58) / 0.35) * 78) + "%";
+        b.style.top = (10 + ((sl.y - 0.58) / 0.35) * 72) + "%";
         b.setAttribute("aria-label", rid ? `${label(rid)}, ${pos[i] || ""}, ${mins(rid)} minutes${st ? ", " + st : ""}. Tap for sub, goal, assist or hurt.` : `Empty ${pos[i] || "spot"}. Tap to put a player in.`);
         const num = numOf(rid);
         b.append(h("span", "lv-dot", rid ? (num == null ? label(rid).slice(0, 1) : String(num)) : "+"), h("span", "lv-pn", rid ? label(rid) : pos[i] || "Open"), h("span", "lv-min", rid ? `${mins(rid)}′${st === "limited" ? " · limited" : ""}` : "tap to fill"));
