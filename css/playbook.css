@@ -1092,3 +1092,35 @@ body.pb-live-on .pb-dock-item .ui-icon{width:20px;height:20px}
 .wk-step-t small{font-size:12px;color:var(--pb-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wk-step-end{font:600 12px var(--font-mono);color:var(--pb-act)}
 :root.pb-light .wk-step{background:rgba(255,255,255,.55)}
+
+/* ---- Game day: subs at any stoppage, real minutes (2026-12-20) ---- */
+button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipulation;min-height:72px}
+.lv-p.pick{border-color:var(--pb-act);box-shadow:0 0 0 2px var(--pb-act)}
+.lv-p.empty{border-style:dashed;opacity:.85}
+.lv-min{font:600 11px var(--font-mono);color:var(--pb-muted)}
+.lv-h small{font:500 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--pb-quiet);margin-left:6px}
+.lv-h2{margin-top:18px}
+.lv-bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lv-b{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 12px;border-radius:12px;border:1px dashed var(--pb-line);background:transparent;color:var(--pb-text);font:600 14px var(--font-body);cursor:pointer;touch-action:manipulation}
+.lv-b small{font:600 11px var(--font-mono);color:var(--pb-muted)}
+.lv-b.ready{border-style:solid;border-color:var(--pb-act);background:rgba(217,178,111,.1)}
+.lv-b:focus-visible,button.lv-p:focus-visible{outline:2px solid var(--pb-act);outline-offset:2px}
+.lv-due{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:rgba(217,178,111,.14);border:1px solid rgba(217,178,111,.45);font-size:14px}
+@media(min-width:700px){.lv-bench{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ---- Lineup: tap a spot, then a name (2026-12-20) ---- */
+.gm-pitch{position:relative}
+.gm-spot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;border:0;background:transparent;cursor:pointer;touch-action:manipulation;padding:0}
+.gm-spot.on{box-shadow:0 0 0 3px var(--pb-act),0 0 0 7px rgba(217,178,111,.35)}
+.gm-spot:focus-visible{outline:2px solid var(--pb-act);outline-offset:2px}
+.gm-tapline{margin:0 0 8px;font-size:14px;color:var(--pb-muted)}
+.gm-tapline.on{color:var(--pb-act);font-weight:600}
+.gm-pickrow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.gm-pick{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--pb-line);background:var(--pb-card);color:var(--pb-text);font:600 14px var(--font-body);cursor:pointer;touch-action:manipulation}
+.gm-pick small{font:600 10px var(--font-mono);color:var(--pb-quiet)}
+.gm-pick.in{opacity:.6}
+.gm-pick.ready{border-color:var(--pb-act)}
+.gm-pick:focus-visible{outline:2px solid var(--pb-act);outline-offset:2px}
+.gm-bylist{margin-top:10px}
+.gm-bylist summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--pb-muted);font-size:14px}
+@media print{.gm-spot,.gm-pickrow,.gm-tapline,.gm-bylist{display:none!important}}

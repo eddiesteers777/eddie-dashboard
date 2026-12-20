@@ -23,9 +23,14 @@ const today = T.todayKey();
 let date = new URLSearchParams(location.search).get("date");
 if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) date = T.findSession(team, today, "game") ? today : (S.nextGame(team, today)?.session.date || today);
 const session = T.findSession(team, date, "game");
-const game = session?.game && session.game.lineups.flat().some(Boolean) ? session.game : null;
+// Since 2026-12-20 the clock runs with or without a lineup. Without one the spots start empty and the
+// coach fills them from the bench; minutes count from the clock either way.
+const hasLineup = !!(session?.game && session.game.lineups.flat().some(Boolean));
+const game = session?.game ? session.game : { ...G.newGame(), squad: roster.map(p => p.id) };
+const squad = (game.squad && game.squad.length ? game.squad : roster.map(p => p.id)).filter(rid => nameOf(rid));
+let pick = -1; // the spot tapped on the field: who comes off
 
-let live = null, lock = null, buzzed = -1, tick = 0;
+let live = null, lock = null, buzzed = -1, tick = 0, tickCount = 0;
 const save = () => { try { live ? localStorage.setItem(KEYS.live, L.serializeLive(live)) : localStorage.removeItem(KEYS.live); } catch { /* clock still runs this visit */ } };
 const apply = next => { live = next; save(); render(); };
 const now = () => Date.now();
@@ -43,17 +48,17 @@ function show(empty) {
 }
 
 function render() {
-    if (!game) {
+    if (!roster.length) {
         show(true);
         $("sub").textContent = "";
-        $("lvEmptyH").textContent = roster.length ? "No lineup for this game yet" : "Add your players first";
-        $("lvEmptyP").textContent = roster.length ? "Pick who plays each half or quarter on Lineup, then come back. The clock and the changes start from it." : "The clock needs a roster and a lineup. Add first names, then set the lineup.";
-        const go = $("lvEmptyGo"); go.textContent = roster.length ? "Set a lineup" : "Add players"; go.href = roster.length ? `playbook-game.html?date=${date}` : "playbook-roster.html";
+        $("lvEmptyH").textContent = "Add your players first";
+        $("lvEmptyP").textContent = "The clock counts each player's minutes, so it needs first names. Add them, then come back.";
+        const go = $("lvEmptyGo"); go.textContent = "Add players"; go.href = "playbook-roster.html";
         document.body.classList.remove("pb-live-on");
         return;
     }
     show(false);
-    const opp = game.opp || session.opp || "";
+    const opp = game.opp || session?.opp || "";
     $("sub").textContent = opp ? `vs ${opp}` : "";
     $("lvThemName").textContent = opp || "Them";
     $("lvEdit").href = `playbook-game.html?date=${date}`;
@@ -80,35 +85,72 @@ function render() {
         $("lvOn").textContent = ch.on.map(label).join(", ") || "no one";
     }
 
-    // Who is on the field this period, in formation order.
-    const pos = G.slotPositions(game.formation), row = game.lineups[Math.min(live.period, game.periods - 1)] || [];
+    drawField();
+}
+
+// Who is on now, with real minutes, and the bench by fewest minutes. Tap a spot, then a bench name.
+const mins = rid => Math.floor(L.playedMs(live, now(), rid) / 60000);
+function drawField() {
+    const pos = G.slotPositions(game.formation);
     const field = $("lvField"); field.replaceChildren();
-    const offIds = ch && over ? new Set(ch.off) : new Set();
-    row.forEach((rid, i) => {
-        if (!rid) return;
-        const t = h("div", "lv-p" + (offIds.has(rid) ? " off" : ""));
-        t.append(h("span", "lv-pos", pos[i]), h("b", "", String(numOf(rid) ?? "")), h("span", "lv-pn", label(rid)));
-        field.append(t);
+    const ch = !$("lvChange").hidden && $("lvChange").classList.contains("due") ? L.changeInto(game, live.period + 1) : null;
+    const offIds = ch ? new Set(ch.off) : new Set();
+    (live.onField || []).forEach((rid, i) => {
+        const b = h("button", "lv-p" + (offIds.has(rid) ? " off" : "") + (pick === i ? " pick" : "") + (rid ? "" : " empty"));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(pick === i));
+        b.setAttribute("aria-label", rid ? `${label(rid)}, ${pos[i] || ""}, ${mins(rid)} minutes. Tap to sub off.` : `Empty ${pos[i] || "spot"}. Tap, then pick a player.`);
+        b.append(h("span", "lv-pos", pos[i] || ""), h("span", "lv-pn", rid ? label(rid) : "Open"), h("span", "lv-min", rid ? `${mins(rid)} min` : "tap to fill"));
+        b.onclick = () => { pick = pick === i ? -1 : i; drawField(); };
+        field.append(b);
     });
-    const bench = G.benchFor(game, Math.min(live.period, game.periods - 1)).map(label);
-    $("lvBench").textContent = bench.length ? `Bench: ${bench.join(", ")}` : "Nobody on the bench.";
+    const on = new Set(live.onField || []);
+    const bench = squad.filter(rid => !on.has(rid)).sort((a, b) => L.playedMs(live, now(), a) - L.playedMs(live, now(), b));
+    const box = $("lvBench"); box.replaceChildren();
+    $("lvBenchH").textContent = pick >= 0 ? (live.onField[pick] ? `Who comes on for ${label(live.onField[pick])}?` : "Who goes in this spot?") : "Bench · fewest minutes first";
+    for (const rid of bench) {
+        const b = h("button", "lv-b" + (pick >= 0 ? " ready" : ""));
+        b.type = "button";
+        b.append(h("span", "", label(rid)), h("small", "", `${mins(rid)} min`));
+        b.setAttribute("aria-label", `${label(rid)}, ${mins(rid)} minutes${pick >= 0 ? ". Tap to put on." : ""}`);
+        b.onclick = () => {
+            if (pick < 0) return toast("Tap who comes off first");
+            const off = live.onField[pick];
+            const next = off ? L.sub(live, now(), off, rid) : L.fill(live, now(), pick, rid);
+            pick = -1;
+            apply(next);
+            if (off) toast(`${label(rid)} on for ${label(off)}`);
+        };
+        box.append(b);
+    }
+    if (!bench.length) box.append(h("p", "pb-hint", "Nobody on the bench."));
+    // A nudge, never automatic: the bench player with the fewest minutes and who has played most.
+    const hint = $("lvDue");
+    const onIds = (live.onField || []).filter(Boolean);
+    const most = onIds.sort((a, b) => L.playedMs(live, now(), b) - L.playedMs(live, now(), a))[0];
+    if (bench.length && most && mins(most) - mins(bench[0]) >= 5) {
+        hint.hidden = false;
+        hint.textContent = `Next stoppage: ${label(bench[0])} has ${mins(bench[0])} min. ${label(most)} has ${mins(most)}.`;
+    } else hint.hidden = true;
+    $("lvNoLineup").hidden = hasLineup;
 }
 
 // The clock text and the buzz at zero update every second without redrawing the page.
 function frame() {
-    if (!live || !game) return;
+    if (!live) return;
     const left = L.remaining(live, now());
     if (live.status === "running") {
         $("lvTime").textContent = clock(left);
         if (left <= 0 && buzzed !== live.period) { buzzed = live.period; try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([400, 150, 400]); } catch {} render(); }
         else if (left <= 120000 && !$("lvChange").classList.contains("due")) render();
+        else if (++tickCount % 30 === 0) drawField(); // minutes move every 15 seconds
     }
 }
 
 function wire() {
     $("lvMain").onclick = () => {
         if (L.isFinal(live)) return apply(L.newLive(game, date));
-        if (L.isOver(live, now())) { const next = L.nextPeriod(live, game); buzzed = -1; keepAwake(false); return apply(L.isFinal(next) ? next : L.start(next, now())); }
+        if (L.isOver(live, now())) { const next = L.nextPeriod(live, game, now()); buzzed = -1; pick = -1; keepAwake(false); return apply(L.isFinal(next) ? next : L.start(next, now())); }
         if (live.status === "ready") { keepAwake(true); return apply(L.start(live, now())); }
         if (live.status === "running") { keepAwake(false); return apply(L.pause(live, now())); }
         keepAwake(true); apply(L.resume(live, now()));
@@ -122,10 +164,13 @@ function wire() {
     };
 }
 
-if (game) {
+function toast(msg) { const t = $("toast"); if (!t) return; t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
+
+if (roster.length) {
     let saved = null;
     try { saved = L.parseLive(localStorage.getItem(KEYS.live) || ""); } catch { /* none */ }
     live = L.fits(saved, date, game) ? saved : L.newLive(game, date);
+    if (!live.onField || !live.onField.length) live = { ...live, onField: L.rowOf(game, live.period) }; // a clock saved before live subs
     if (live.status === "running") keepAwake(true);
     wire();
     tick = setInterval(frame, 500);

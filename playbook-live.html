@@ -74,9 +74,12 @@
       <p class="lv-chg"><b>On</b><span id="lvOn"></span></p>
     </section>
 
-    <h2 class="lv-h">On the field</h2>
+    <p class="lv-due" id="lvDue" role="status" hidden></p>
+    <h2 class="lv-h">On the field <small>tap to sub off</small></h2>
+    <p class="pb-hint" id="lvNoLineup" hidden>No lineup set for this game. Tap a spot, then a name, or <a href="playbook-game.html" class="ph-link">set the lineup first</a>.</p>
     <div class="lv-field" id="lvField"></div>
-    <p class="pb-hint" id="lvBench"></p>
+    <h2 class="lv-h lv-h2" id="lvBenchH">Bench · fewest minutes first</h2>
+    <div class="lv-bench" id="lvBench"></div>
     <p class="lv-foot"><a class="ph-link" href="playbook-game.html" id="lvEdit">Edit the lineup</a> <button type="button" class="ph-link" id="lvReset">Reset the clock</button></p>
   </div>
 

@@ -16,7 +16,7 @@ const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)
 const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.roster) || "") || []; } catch { return []; } };
 
 let team = readTeam(), roster = readRoster();
-let date = T.todayKey(), period = 0;
+let date = T.todayKey(), period = 0, spot = -1; // spot: the field spot tapped, waiting for a name or a second spot
 { const d = new URLSearchParams(location.search).get("date"); if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) date = d; }
 const nameOf = rid => roster.find(p => p.id === rid)?.name || "";
 const numOf = rid => roster.find(p => p.id === rid)?.num;
@@ -82,10 +82,47 @@ function render() {
     const tabs = $("periodTabs"); tabs.replaceChildren();
     for (let i = 0; i < g.periods; i++) {
         const b = h("button", "gm-ptab", G.periodName(g, i)); b.type = "button"; b.setAttribute("aria-pressed", String(i === period));
-        b.onclick = () => { period = i; render(); };
+        b.onclick = () => { period = i; spot = -1; render(); };
         tabs.append(b);
     }
     $("pitch").replaceChildren(pitch(g));
+    // Tap to set (2026-12-20): a button over each spot. Tap a spot, then a name; tap two spots to swap.
+    {
+        const row0 = g.lineups[period] || [], pos0 = G.slotPositions(g.formation);
+        formationSlots(g.formation).forEach((sl, i) => {
+            const rid = row0[i];
+            const b = h("button", "gm-spot" + (spot === i ? " on" : ""));
+            b.type = "button";
+            b.style.left = (sl.x * 100) + "%";
+            b.style.top = ((0.1 + (sl.y - 0.55) * 2.05) * 100) + "%";
+            b.setAttribute("aria-pressed", String(spot === i));
+            b.setAttribute("aria-label", `${pos0[i]}: ${rid ? nameOf(rid) : "empty"}. ${spot >= 0 && spot !== i ? "Tap to swap." : "Tap to change."}`);
+            b.onclick = () => {
+                if (spot === i) { spot = -1; return render(); }
+                if (spot < 0) { spot = i; return render(); }
+                const a = spot; spot = -1;
+                const ra = row0[a] || "", rb = row0[i] || "";
+                if (!ra && !rb) return render();
+                save(ra ? G.setSlot(g, period, i, ra) : G.setSlot(g, period, a, rb));
+            };
+            $("pitch").append(b);
+        });
+        const pick = $("pickRow"); pick.replaceChildren();
+        const row1 = g.lineups[period] || [];
+        $("tapLine").textContent = spot >= 0 ? `${pos0[spot]} picked${row1[spot] ? ` (${nameOf(row1[spot])})` : ""}. Tap who plays there, or another spot to swap.` : "Tap a spot on the field, then a name. Tap two spots to swap them.";
+        $("tapLine").classList.toggle("on", spot >= 0);
+        const mm = G.minutes(g);
+        const order = [...g.squad].sort((a, b) => (row1.includes(a) - row1.includes(b)) || mm[a] - mm[b] || nameOf(a).localeCompare(nameOf(b)));
+        for (const r of order) {
+            const onNow = row1.includes(r);
+            const c = h("button", "gm-pick" + (onNow ? " in" : "") + (spot >= 0 ? " ready" : ""));
+            c.type = "button";
+            c.append(h("span", "", nameOf(r)), h("small", "", onNow ? "on" : `${mm[r]} min`));
+            c.setAttribute("aria-label", `${nameOf(r)}${onNow ? ", on the field" : `, ${mm[r]} minutes planned`}`);
+            c.onclick = () => { if (spot < 0) return toast("Tap a spot on the field first"); const sIdx = spot; spot = -1; save(G.setSlot(g, period, sIdx, r)); };
+            pick.append(c);
+        }
+    }
 
     const pos = G.slotPositions(g.formation), row = g.lineups[period] || [], slots = $("slots"); slots.replaceChildren();
     pos.forEach((ps, i) => {

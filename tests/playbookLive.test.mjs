@@ -75,3 +75,42 @@ test("serialize and parse round-trip; bad text is rejected", () => {
     assert.equal(L.parseLive(JSON.stringify({ v: 2 })), null);
     assert.equal(L.parseLive(JSON.stringify({ v: 1, date: "d", status: "weird", us: 500 })).us, 99);
 });
+
+// Live subs and real minutes (2026-12-20)
+test("live subs: minutes count only running time, and a sub moves them to the new player", async () => {
+    const L = await import("../js/playbook/liveModel.js");
+    const G = await import("../js/playbook/gameModel.js");
+    const ids = Array.from({ length: 13 }, (_, i) => "p" + (i + 1));
+    const roster = ids.map((id, i) => ({ id, name: "N" + i }));
+    let g = G.setSquad(G.newGame(), ids);
+    g = G.autoPlan(g, roster);
+    const t0 = 1_000_000;
+    let l = L.newLive(g, "2027-02-01");
+    assert.equal(l.onField.length, 11);
+    const first = l.onField[0], bench = ids.find(r => !l.onField.includes(r));
+    l = L.start(l, t0);
+    assert.equal(Math.round(L.playedMs(l, t0 + 10 * 60000, first) / 60000), 10);
+    l = L.pause(l, t0 + 10 * 60000);
+    // a pause counts for no one
+    assert.equal(Math.round(L.playedMs(l, t0 + 20 * 60000, first) / 60000), 10);
+    l = L.resume(l, t0 + 20 * 60000);
+    l = L.sub(l, t0 + 25 * 60000, first, bench);
+    assert.ok(l.onField.includes(bench) && !l.onField.includes(first));
+    assert.equal(Math.round(L.playedMs(l, t0 + 30 * 60000, first) / 60000), 15);
+    assert.equal(Math.round(L.playedMs(l, t0 + 30 * 60000, bench) / 60000), 5);
+    // a saved clock keeps the minutes
+    const back = L.parseLive(L.serializeLive(l));
+    assert.deepEqual(back.onField, l.onField);
+    assert.equal(back.played[first], l.played[first]);
+});
+
+test("live clock runs with no lineup and spots fill from the bench", async () => {
+    const L = await import("../js/playbook/liveModel.js");
+    const G = await import("../js/playbook/gameModel.js");
+    let l = L.newLive(G.newGame(), "2027-02-01");
+    assert.equal(l.onField.length, 11);
+    assert.ok(l.onField.every(x => x === ""));
+    l = L.fill(l, 0, 3, "p9");
+    assert.equal(l.onField[3], "p9");
+    assert.equal(L.fill(l, 0, 4, "p9"), l); // already on
+});
