@@ -26,8 +26,8 @@
     <link rel="stylesheet" href="css/playbook.css">
 
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1c2834">
-    <script>try{if(localStorage.getItem("sb-account-storage-owner"))document.documentElement.classList.add("pb-app")}catch(e){}</script>
+    <meta name="theme-color" content="#0F3220">
+    <script>try{if(localStorage.getItem("sb-account-storage-owner"))document.documentElement.classList.add("pb-app");var t=localStorage.getItem("sb-playbook-theme");if(t==="day"||(t!=="night"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("pb-light")}catch(e){}</script>
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" href="icons/favicon-32.png">
 
@@ -46,7 +46,7 @@
       <span class="pb-sub" id="skHint"></span>
     </div>
   </header>
-  <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-board.html" class="pb-tab">Board</a><a href="playbook-drills.html" class="pb-tab">Drills</a><a href="playbook-practice.html" class="pb-tab">Practice</a><a href="playbook-season.html" class="pb-tab">Season</a><a href="playbook-roster.html" class="pb-tab">Roster</a><a href="playbook-team.html" class="pb-tab">Team</a><a href="playbook-game.html" class="pb-tab">Game</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Switch between light and dark">Light</button></nav>
+  <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-board.html" class="pb-tab">Board</a><a href="playbook-drills.html" class="pb-tab">Drills</a><a href="playbook-practice.html" class="pb-tab">Practice</a><a href="playbook-season.html" class="pb-tab">Season</a><a href="playbook-roster.html" class="pb-tab">Roster</a><a href="playbook-team.html" class="pb-tab">Team</a><a href="playbook-game.html" class="pb-tab">Game</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Colors: Auto, follows your phone. Tap for Day." title="Colors: Auto, follows your phone. Tap for Day.">Auto</button></nav>
   <div class="pb-chips pf-skillchips" id="skChips" role="group" aria-label="Skill"></div>
   <div class="pf-skillbar">
     <label>Test day <input id="skDate" type="date"></label>

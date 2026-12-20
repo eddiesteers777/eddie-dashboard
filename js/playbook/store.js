@@ -40,18 +40,43 @@ export function migrateOldKeys() {
     } catch { /* storage unavailable: the tool still works for this visit */ }
 }
 
-// Light or dark, remembered on this device. Dark is the Southbound default.
-export function applyTheme() {
-    let t = "dark";
-    try { t = localStorage.getItem(KEYS.theme) === "light" ? "light" : "dark"; } catch {}
-    document.documentElement.classList.toggle("pb-light", t === "light");
-    return t;
+// Colors (2026-12-20): Sideline by day (pb-light), Pitch at night. "auto" follows the phone's
+// light or dark setting; "day" or "night" is a pick made on this device. Older "light"/"dark"
+// values from the one-tap switch count as auto, so everyone starts on the phone's setting.
+const THEME_COLOR = { light: "#F4F1E8", dark: "#0F3220" };
+export function themeChoice() {
+    let v = null;
+    try { v = localStorage.getItem(KEYS.theme); } catch {}
+    return v === "day" || v === "night" ? v : "auto";
 }
+function phoneIsLight() {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches); } catch { return false; }
+}
+let watching = false;
+export function applyTheme() {
+    const c = themeChoice();
+    const light = c === "day" || (c === "auto" && phoneIsLight());
+    const html = document.documentElement;
+    html.classList.toggle("pb-light", light);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", light ? THEME_COLOR.light : THEME_COLOR.dark);
+    if (!watching && typeof window !== "undefined" && window.matchMedia) {
+        watching = true;
+        try {
+            const mq = window.matchMedia("(prefers-color-scheme: light)");
+            const again = () => { if (themeChoice() === "auto") { applyTheme(); document.dispatchEvent(new CustomEvent("pb-theme")); } };
+            if (mq.addEventListener) mq.addEventListener("change", again); else if (mq.addListener) mq.addListener(again);
+        } catch {}
+    }
+    return light ? "light" : "dark";
+}
+// Auto, then Day, then Night, then back to Auto.
 export function toggleTheme() {
-    const next = document.documentElement.classList.contains("pb-light") ? "dark" : "light";
-    try { localStorage.setItem(KEYS.theme, next); } catch {}
+    const next = { auto: "day", day: "night", night: "auto" }[themeChoice()];
+    try { if (next === "auto") localStorage.removeItem(KEYS.theme); else localStorage.setItem(KEYS.theme, next); } catch {}
     return applyTheme();
 }
+export const THEME_LABELS = Object.freeze({ auto: "Auto", day: "Day", night: "Night" });
 
 // Every key the Playbook keeps, for "Clear everything on this device".
 export function clearAll() {
