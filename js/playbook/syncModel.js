@@ -12,7 +12,7 @@ import * as TM from "./teamModel.js";
 import * as FM from "./fitnessModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
 
-export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning]);
+export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals]);
 export const MAX_VALUE_BYTES = 200 * 1024; // one key; the whole document stays well under Firestore's 1 MB
 export const MAX_DOC_BYTES = 900 * 1024;
 
@@ -159,6 +159,8 @@ export function mergeStates(local, remote) {
     // Conditioning block: this device's if it has one, else the account's.
     if (norm(local[KEYS.conditioning])) out[KEYS.conditioning] = local[KEYS.conditioning];
     else if (norm(remote[KEYS.conditioning])) out[KEYS.conditioning] = remote[KEYS.conditioning];
+    if (norm(local[KEYS.goals])) out[KEYS.goals] = local[KEYS.goals];
+    else if (norm(remote[KEYS.goals])) out[KEYS.goals] = remote[KEYS.goals];
 
     // What was open: this device's wins; otherwise the account's, pointed at the merged ids.
     if (norm(local[KEYS.board])) { out[KEYS.board] = local[KEYS.board]; if (norm(local[KEYS.boardId])) out[KEYS.boardId] = local[KEYS.boardId]; }

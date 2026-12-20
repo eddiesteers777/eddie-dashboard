@@ -191,3 +191,43 @@ export function summaryText(list) {
     }
     return lines.join("\n");
 }
+
+// ---- coach's goals (2026-12-20): optional, the coach's own numbers for the team ----
+// { mile: seconds | null, beep: { level, shuttle } | null }. A mile goal counts only if run without
+// stopping. The page shows goals met and a count, never a list of who missed.
+export function parseGoals(text) {
+    try {
+        const o = JSON.parse(text || "null");
+        if (!o || o.app !== "playbook-goals") return { mile: null, beep: null };
+        const sec = Math.round(Number(o.mile));
+        const lv = Math.round(Number(o.beep?.level)), sh = Math.round(Number(o.beep?.shuttle));
+        return { mile: sec > 0 && sec <= 3600 ? sec : null, beep: lv >= 1 && lv <= MAX_LEVEL && sh >= 0 && sh <= 30 ? { level: lv, shuttle: sh } : null };
+    } catch { return { mile: null, beep: null }; }
+}
+export const serializeGoals = g => JSON.stringify({ app: "playbook-goals", v: 1, mile: g.mile || null, beep: g.beep || null });
+// "8:00" -> 480; "6.4" -> { level: 6, shuttle: 4 }; "" -> null.
+export function parseBeepScore(text) {
+    const m = /^\s*(\d{1,2})(?:[.:\s](\d{1,2}))?\s*$/.exec(String(text || ""));
+    if (!m) return null;
+    const level = Number(m[1]), shuttle = Number(m[2] || 0);
+    return level >= 1 && level <= MAX_LEVEL && shuttle <= 30 ? { level, shuttle } : null;
+}
+const beepValue = b => (b && b.level ? b.level * 100 + (b.shuttle || 0) : 0);
+export function goalMet(day, goals) {
+    const out = { mile: null, beep: null };
+    if (goals.mile && day.mile) out.mile = !day.mile.dnf && !!day.mile.nonstop && !!day.mile.seconds && day.mile.seconds <= goals.mile;
+    if (goals.beep && day.beep) out.beep = beepValue(day.beep) >= beepValue(goals.beep);
+    return out;
+}
+// How many players met each goal on any test so far, out of how many tested.
+export function goalCounts(list, goals) {
+    const out = { mile: { met: 0, tested: 0 }, beep: { met: 0, tested: 0 } };
+    for (const p of byPlayer(list)) for (const k of ["mile", "beep"]) {
+        if (!goals[k]) continue;
+        const days = p.days.filter(d => d[k]);
+        if (!days.length) continue;
+        out[k].tested++;
+        if (days.some(d => goalMet(d, goals)[k])) out[k].met++;
+    }
+    return out;
+}

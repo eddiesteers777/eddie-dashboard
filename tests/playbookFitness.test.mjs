@@ -131,3 +131,20 @@ test("results by player: newest first, own earlier test only, no ranking", () =>
     const t = F.summaryText(l);
     assert.match(t, /Sam/); assert.match(t, /mile 8:15/); assert.ok(!/rank|best|worst|pass|fail/i.test(t));
 });
+
+// Coach's team goals (2026-12-20)
+test("team goals: a mile goal needs a nonstop run at or under the time; counts are met of tested", async () => {
+    const F = await import("../js/playbook/fitnessModel.js");
+    const goals = F.parseGoals(F.serializeGoals({ mile: 480, beep: F.parseBeepScore("6.4") }));
+    assert.deepEqual(goals, { mile: 480, beep: { level: 6, shuttle: 4 } });
+    assert.equal(F.goalMet({ mile: { seconds: 470, nonstop: true } }, goals).mile, true);
+    assert.equal(F.goalMet({ mile: { seconds: 470, nonstop: false } }, goals).mile, false);
+    assert.equal(F.goalMet({ beep: { level: 7, shuttle: 1 } }, goals).beep, true);
+    assert.equal(F.goalMet({ beep: { level: 6, shuttle: 3 } }, goals).beep, false);
+    let list = F.setResult([], { name: "Eli", date: "2027-01-05", test: "mile", value: { seconds: 500, nonstop: true } });
+    list = F.setResult(list, { name: "Eli", date: "2027-02-01", test: "mile", value: { seconds: 470, nonstop: true } });
+    list = F.setResult(list, { name: "Sam", date: "2027-01-05", test: "mile", value: { seconds: 560, nonstop: true } });
+    assert.deepEqual(F.goalCounts(list, goals).mile, { met: 1, tested: 2 });
+    assert.deepEqual(F.parseGoals("junk"), { mile: null, beep: null });
+    assert.equal(F.parseBeepScore("22"), null);
+});
