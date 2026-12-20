@@ -43,10 +43,11 @@
     <div class="pb-head-text">
       <div class="pub-hero-kicker" id="rnKick">Run practice</div>
       <h1 id="rnTitle">Practice</h1>
-      <span class="pb-sub" id="rnMeta"></span>
+      <span class="pb-sub" id="rnMeta"></span> <span class="pb-sub rn-ends" id="rnEnds" hidden></span>
     </div>
     <div class="pb-actions">
       <a class="pb-btn" href="playbook-practice.html">Edit plan</a>
+      <button class="pb-btn" id="rnSound" type="button" aria-pressed="true" hidden>Sound on</button>
       <button class="pb-btn" id="rnReset" type="button" hidden>Start over</button>
     </div>
   </header>
@@ -55,8 +56,18 @@
   <section class="rn-empty" id="rnEmpty" hidden>
     <h2>No plan for today</h2>
     <p>Build one in the Practice planner, then come back here to run it.</p>
-    <div class="rn-empty-btns"><a class="pb-btn pb-primary" href="playbook-practice.html">Open planner</a><button class="pb-btn" id="rnMine" type="button">Pick a saved practice</button></div>
+    <div class="rn-empty-btns"><a class="pb-btn pb-primary" href="playbook-practice.html">Open planner</a></div>
+    <div class="rn-saved">
+      <div class="rn-saved-h"><span>Saved practices</span><span id="rnSavedN"></span></div>
+      <ul class="pb-list" id="rnSavedList"></ul>
+      <p class="pb-hint" id="rnSavedEmpty">Nothing saved yet. Plans you save in the planner show here, ready to run with one tap.</p>
+    </div>
   </section>
+
+  <div class="rn-back" id="rnBack" role="status" hidden>
+    <div><b id="rnBackTitle"></b><span>Your screen was off. The timer kept counting.</span></div>
+    <div class="rn-back-btns"><button class="pb-btn pb-primary" id="rnBackDone" type="button">Done, start next</button><button class="pb-btn" id="rnBackMore" type="button">+5 min</button></div>
+  </div>
 
   <section class="rn-run" id="rnRun" hidden>
     <ol class="rn-list" id="rnList" aria-label="Activities"></ol>
@@ -65,6 +76,7 @@
       <div class="rn-clock" id="rnClock" role="timer" aria-live="off">0:00</div>
       <div class="rn-bar" aria-hidden="true"><i id="rnFill"></i></div>
       <div class="rn-btns" id="rnBtns"></div>
+      <div class="rn-next" id="rnNext" hidden></div>
     </div>
   </section>
 
@@ -74,12 +86,6 @@
     <div class="pb-dlg-foot"><button class="pb-btn" id="rnDgClose" type="button">Close</button></div>
   </dialog>
 
-  <dialog id="rnDlg" class="pb-dlg pb-dlg-wide">
-    <h2>Saved practices</h2>
-    <ul class="pb-list" id="rnMineList"></ul>
-    <p class="pb-hint" id="rnMineEmpty">No saved practices yet.</p>
-    <div class="pb-dlg-foot"><button class="pb-btn" id="rnMineClose" type="button">Close</button></div>
-  </dialog>
   <div id="toast" class="pb-toast" role="status" aria-live="polite"></div>
   </div>
     </main>

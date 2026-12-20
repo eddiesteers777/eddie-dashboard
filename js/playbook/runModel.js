@@ -14,7 +14,7 @@ export function newRun(items, title = "Practice", now = 0) {
         if (Array.isArray(i.points)) { const p = i.points.filter(x => typeof x === "string" && x.trim()).slice(0, 3).map(x => x.trim().slice(0, 100)); if (p.length) it.points = p; }
         return it;
     });
-    return { v: 1, title: String(title || "Practice").slice(0, 60), items: list, done: list.map(() => false), skipped: list.map(() => false), extra: list.map(() => 0), active: firstOpen(list.map(() => false), list.map(() => false)), status: "ready", endAt: 0, leftMs: list[0] ? list[0].minutes * MIN : 0, startedAt: now };
+    return { v: 1, title: String(title || "Practice").slice(0, 60), items: list, done: list.map(() => false), skipped: list.map(() => false), extra: list.map(() => 0), active: firstOpen(list.map(() => false), list.map(() => false)), status: "ready", endAt: 0, leftMs: list[0] ? list[0].minutes * MIN : 0, startedAt: now, sound: true };
 }
 
 function firstOpen(done, skipped, from = 0) {
@@ -80,6 +80,39 @@ export function addMinute(r, now, minutes = 1) {
 }
 export function restartActive(r, now) { return r.active < 0 ? r : setActive({ ...r, extra: r.extra.map((e, i) => (i === r.active ? 0 : e)) }, r.active, now, false); }
 
+// Drag to reorder (2026-12-20): move an open activity to another place among the ones still to come.
+// Done activities and the one running now stay put; a drop above them lands just after them.
+const firstMovable = r => {
+    let i = 0;
+    while (i < r.items.length && (r.done[i] || i === r.active)) i++;
+    return Math.max(i, r.active >= 0 ? r.active + 1 : 0);
+};
+export function canMove(r, i) { return i >= 0 && i < r.items.length && !r.done[i] && i !== r.active; }
+export function move(r, from, to) {
+    if (!canMove(r, from)) return r;
+    const lo = firstMovable(r);
+    to = clamp(Math.round(Number(to)) || 0, lo, r.items.length - 1);
+    if (to === from) return r;
+    const shift = a => { const out = a.slice(); const [x] = out.splice(from, 1); out.splice(to, 0, x); return out; };
+    let active = r.active;
+    if (active >= 0) { if (from < active && to >= active) active--; else if (from > active && to <= active) active++; }
+    return { ...r, items: shift(r.items), done: shift(r.done), skipped: shift(r.skipped), extra: shift(r.extra), active };
+}
+// The next open activity after the one that is up, or -1.
+export function upNext(r) {
+    if (r.active < 0) return -1;
+    for (let i = r.active + 1; i < r.items.length; i++) if (!r.done[i] && !r.skipped[i]) return i;
+    return -1;
+}
+// When the whole practice ends if every open activity runs its time from now (ms), or 0.
+export function endsAt(r, now) {
+    if (r.active < 0) return 0;
+    const rest = r.items.reduce((a, it, i) => (r.done[i] || r.skipped[i] || i === r.active ? a : a + (it.minutes + r.extra[i]) * MIN), 0);
+    return now + Math.max(0, remaining(r, now)) + rest;
+}
+// How long the running activity has been over its time (ms), 0 when it isn't.
+export function overBy(r, now) { return r.status === "running" && r.active >= 0 ? Math.max(0, now - r.endAt) : 0; }
+
 // "9:42", "15:00", "-0:20" (over time).
 export function clock(ms) {
     const over = ms < 0, s = Math.ceil(Math.abs(ms) / 1000);
@@ -108,6 +141,8 @@ export function fillDetails(r, drills) {
     });
     return changed ? { ...r, items } : r;
 }
+// The chime at the end of each activity (on by default; the setting lives with the run on this device).
+export const setSound = (r, on) => ({ ...r, sound: Boolean(on) });
 export function serializeRun(r) { return JSON.stringify(r); }
 export function parseRun(text) {
     let o; try { o = JSON.parse(text); } catch { return null; }
@@ -118,7 +153,7 @@ export function parseRun(text) {
     const status = ["ready", "running", "paused", "finished"].includes(o.status) ? o.status : "ready";
     let active = isNum(o.active) ? Math.round(Number(o.active)) : base.active;
     if (active >= n || active < -1 || (active >= 0 && done[active])) active = firstOpen(done, skipped);
-    const r = { ...base, done, skipped, extra, active, status: active < 0 ? "finished" : status === "finished" ? "ready" : status, endAt: Number(o.endAt) || 0, leftMs: Number(o.leftMs) || 0 };
+    const r = { ...base, sound: o.sound !== false, done, skipped, extra, active, status: active < 0 ? "finished" : status === "finished" ? "ready" : status, endAt: Number(o.endAt) || 0, leftMs: Number(o.leftMs) || 0 };
     if (r.active >= 0 && r.status === "ready") r.leftMs = lengthMs(r, r.active);
     if (r.active >= 0 && r.status === "paused" && !(r.leftMs > -1e9)) r.leftMs = lengthMs(r, r.active);
     return r;

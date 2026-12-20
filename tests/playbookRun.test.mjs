@@ -112,3 +112,56 @@ test("fillDetails: a run saved before setup/points gets them from the drill libr
     assert.equal(R.fillDetails(r, drills), r, "nothing to fill returns the same run");
     assert.deepEqual(R.parseRun(R.serializeRun(r)).items[0].points, ["Open body", "Pass to the far foot"]);
 });
+
+// ---- drag to reorder, up next, end time, came back (2026-12-20) ----
+const five = [{ name: "A", minutes: 10 }, { name: "B", minutes: 15 }, { name: "C", minutes: 15 }, { name: "D", minutes: 20 }, { name: "E", minutes: 5 }];
+test("moving a later activity keeps the one running now and its checks in place", () => {
+    let r = R.start(R.newRun(five, "t", 0), 0);
+    r = R.complete(r, 10 * M); // A done, B running
+    const m = R.move(r, 3, 2); // D above C
+    assert.deepEqual(m.items.map(i => i.name), ["A", "B", "D", "C", "E"]);
+    assert.equal(m.active, 1); assert.equal(m.done[0], true); assert.equal(m.endAt, r.endAt);
+    assert.equal(R.upNext(m), 2);
+});
+test("a drop above the running activity or done ones lands just after them", () => {
+    let r = R.complete(R.start(R.newRun(five, "t", 0), 0), 10 * M);
+    const m = R.move(r, 4, 0);
+    assert.deepEqual(m.items.map(i => i.name), ["A", "B", "E", "C", "D"]);
+    assert.equal(m.active, 1);
+});
+test("done and running activities can't be dragged", () => {
+    const r = R.complete(R.start(R.newRun(five, "t", 0), 0), 10 * M);
+    assert.equal(R.move(r, 0, 3), r); assert.equal(R.move(r, 1, 3), r);
+    assert.equal(R.canMove(r, 2), true); assert.equal(R.canMove(r, 1), false);
+});
+test("extra minutes travel with the activity that was moved", () => {
+    let r = R.start(R.newRun(five, "t", 0), 0);
+    r = R.goTo(r, 3, 0); r = R.addMinute(r, 0, 2); r = R.goTo(r, 0, 0);
+    const m = R.move(r, 3, 1);
+    assert.equal(m.items[1].name, "D"); assert.equal(m.extra[1], 2);
+});
+test("before the start, every open activity can move except the one that is up", () => {
+    const r = R.newRun(five, "t", 0);
+    const m = R.move(r, 4, 1);
+    assert.deepEqual(m.items.map(i => i.name), ["A", "E", "B", "C", "D"]);
+    assert.equal(m.active, 0);
+});
+test("end time counts what is left of this activity plus every open one after it", () => {
+    let r = R.start(R.newRun(five, "t", 0), 0);
+    assert.equal(R.endsAt(r, 4 * M), 65 * M);
+    r = R.skip(r, 4 * M); // A skipped at 4 min, B starts
+    assert.equal(R.endsAt(r, 4 * M), 4 * M + 55 * M);
+    assert.equal(R.endsAt(R.complete(R.complete(R.complete(R.complete(r, 0), 0), 0), 0), 0), 0);
+});
+test("over by: how long the running activity has gone past its time", () => {
+    const r = R.start(R.newRun(five, "t", 0), 0);
+    assert.equal(R.overBy(r, 5 * M), 0);
+    assert.equal(R.overBy(r, 11 * M + 20000), M + 20000);
+    assert.equal(R.overBy(R.pause(r, 2 * M), 30 * M), 0);
+});
+test("the chime setting is on by default and survives a reload", () => {
+    const r = R.newRun(five, "t", 0);
+    assert.equal(r.sound, true);
+    assert.equal(R.parseRun(R.serializeRun(R.setSound(r, false))).sound, false);
+    assert.equal(R.parseRun(R.serializeRun(r)).sound, true);
+});

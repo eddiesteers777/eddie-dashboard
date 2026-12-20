@@ -7,10 +7,37 @@ import { SEED_DRILLS } from "./drillSeed.js";
 import { diagramFor } from "./drillDiagramData.js";
 import { diagramPanel } from "./drillDiagram.js";
 import { KEYS } from "./store.js";
+import { unlockAudio } from "./audioUnlock.js";
 
 const $ = id => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-let run = null, lock = null, buzzed = -1;
+let run = null, lock = null, buzzed = -1, missed = -1, audio = null, sorter = null;
+const timeOf = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+// The chime at the end of each activity. iPhone Safari can't vibrate, so this is the only cue there.
+// Audio has to be started from a tap, so every timer button calls ensureAudio first.
+async function ensureAudio() {
+    if (audio || !run || !run.sound) return;
+    try { const u = await unlockAudio(); audio = u.ctx; } catch {}
+}
+function tone(at, freq, len) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.6, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + len + 0.02);
+}
+function chime() {
+    try {
+        if (!run.sound || !audio) return;
+        if (audio.state === "suspended") audio.resume();
+        const t = audio.currentTime + 0.05;
+        tone(t, 880, 0.18); tone(t + 0.25, 880, 0.18); tone(t + 0.5, 1320, 0.45);
+    } catch {}
+}
+// Time ran out while the screen was off (a web page can't sound then): show the "came back" card.
+function checkMissed() {
+    if (run && R.overBy(run, now()) > 1500 && buzzed !== run.active) { missed = run.active; buzzed = run.active; }
+}
 
 function loadDrills() {
     try { const l = D.parseDrills(localStorage.getItem(KEYS.drills) || ""); if (l) return l; } catch {}
@@ -36,10 +63,7 @@ async function keepAwake(on) {
 const apply = next => { run = next; save(); render(); };
 
 function endClock(r) {
-    if (r.status !== "running") return "";
-    const left = R.remaining(r, now()), rest = r.items.reduce((a, it, i) => (r.done[i] || r.skipped[i] || i === r.active ? a : a + it.minutes + r.extra[i]), 0);
-    const d = new Date(now() + Math.max(0, left) + rest * 60000);
-    return "Ends " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return r.status === "running" ? "Ends " + timeOf(R.endsAt(r, now())) : "";
 }
 
 function renderList() {
@@ -58,6 +82,23 @@ function renderList() {
         const sub = done ? "Done" : run.skipped[i] ? "Skipped" : isNow ? (run.status === "ready" ? "Up now" : "Running now") : i === nextOpen ? "Up next" : "Later";
         body.append(h("b", "", it.name), h("span", "", sub + (it.note && isNow && !it.points ? " · " + it.note : "")));
         li.append(ck, body, h("em", "", `${it.minutes + run.extra[i]}m`));
+        // Drag to reorder (SortableJS) by the handle; arrow keys move it one place for keyboards.
+        if (R.canMove(run, i) && !R.isFinished(run)) {
+            const g = h("button", "rn-grip"); g.type = "button";
+            g.setAttribute("aria-label", `Move ${it.name}: drag, or use the up and down arrow keys`);
+            g.innerHTML = '<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></g></svg>';
+            g.onkeydown = e => {
+                const dir = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+                if (!dir) return;
+                e.preventDefault();
+                const next = R.move(run, i, i + dir);
+                if (next === run) return;
+                const to = next.items.indexOf(it);
+                apply(next);
+                const again = $("rnList").children[to]?.querySelector(".rn-grip"); if (again) again.focus();
+            };
+            li.append(g);
+        }
         // The activity that is up shows how to set it up, its coaching points and its diagram.
         if (isNow && (it.setup || it.points || diagramFor({ name: it.name }))) {
             const more = h("div", "rn-more");
@@ -69,19 +110,31 @@ function renderList() {
         }
         list.append(li);
     });
+    if (!sorter && list.querySelector(".rn-grip")) {
+        sorter = "loading";
+        import("../../vendor/sortable/sortable.core.esm.js").then(m => {
+            const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+            sorter = m.default.create(list, {
+                handle: ".rn-grip", draggable: ".rn-item", animation: calm ? 0 : 160, forceFallback: true,
+                ghostClass: "rn-ghost", chosenClass: "rn-chosen", fallbackClass: "rn-drag",
+                onEnd: e => { if (run && e.oldIndex !== e.newIndex) apply(R.move(run, e.oldIndex, e.newIndex)); else render(); }
+            });
+        }).catch(() => { sorter = null; });
+    }
 }
 
 function renderDock() {
     const dock = $("rnDock"), finished = R.isFinished(run), n = now();
     dock.classList.toggle("fin", finished);
     const btns = $("rnBtns"); btns.replaceChildren();
-    const b = (label, fn, cls = "") => { const x = h("button", "pb-btn " + cls, label); x.type = "button"; x.onclick = fn; btns.append(x); return x; };
+    const b = (label, fn, cls = "") => { const x = h("button", "pb-btn " + cls, label); x.type = "button"; x.onclick = () => { ensureAudio(); fn(); }; btns.append(x); return x; };
     if (finished) {
         $("rnName").textContent = "Practice done";
         $("rnState").textContent = `${R.doneCount(run)} of ${run.items.length} checked off`;
         $("rnClock").textContent = "Nice work";
         $("rnFill").style.width = "100%";
         b("Start over", () => apply(R.newRun(run.items, run.title, now())), "pb-primary");
+        $("rnNext").hidden = true;
         return;
     }
     $("rnName").textContent = run.items[run.active].name;
@@ -96,6 +149,9 @@ function renderDock() {
         b("Done ✓", () => apply(R.complete(run, now())), "pb-primary");
         b("▶", () => apply(R.step(run, 1, now())), "rn-sq").setAttribute("aria-label", "Next activity");
     }
+    const nx = R.upNext(run), next = $("rnNext");
+    next.hidden = nx < 0;
+    if (nx >= 0) next.replaceChildren(h("span", "", "Up next"), h("b", "", run.items[nx].name), h("em", "", `${run.items[nx].minutes + run.extra[nx]}m`));
     paintTime(n);
 }
 function paintTime(n) {
@@ -104,29 +160,43 @@ function paintTime(n) {
     $("rnClock").textContent = R.clock(left);
     $("rnDock").classList.toggle("over", left < 0);
     $("rnFill").style.width = Math.round(R.used(run, n) * 100) + "%";
-    if (left <= 0 && run.status === "running" && buzzed !== run.active) { buzzed = run.active; try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch {} }
+    if (left > 0 && buzzed === run.active) buzzed = -1; // +1 min after zero: chime again at the new zero
+    if (left > 0 && missed === run.active) missed = -1;
+    if (left <= 0 && run.status === "running" && buzzed !== run.active) { buzzed = run.active; chime(); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch {} }
+    paintBack(n);
     document.title = (run.status === "running" ? R.clock(left) + " · " : "") + "Run practice | Southbound Playbook";
 }
 
+function paintBack(n) {
+    const box = $("rnBack"), over = run ? R.overBy(run, n) : 0, show = Boolean(run) && missed === run.active && over > 0;
+    box.hidden = !show;
+    if (show) $("rnBackTitle").textContent = `${run.items[run.active].name} ended ${R.clock(over)} ago`;
+    const ends = $("rnEnds"), on = Boolean(run) && run.status === "running";
+    ends.hidden = !on;
+    if (on) ends.textContent = endClock(run);
+}
+
 function render() {
-    $("rnEmpty").hidden = Boolean(run); $("rnRun").hidden = !run; $("rnReset").hidden = !run;
-    if (!run) { $("rnTitle").textContent = "Run practice"; $("rnMeta").textContent = ""; keepAwake(false); return; }
+    $("rnEmpty").hidden = Boolean(run); $("rnRun").hidden = !run; $("rnReset").hidden = !run; $("rnSound").hidden = !run;
+    if (!run) { $("rnTitle").textContent = "Run practice"; $("rnMeta").textContent = ""; $("rnBack").hidden = true; $("rnEnds").hidden = true; fillMine($("rnSavedList"), $("rnSavedEmpty")); keepAwake(false); return; }
     $("rnTitle").textContent = run.title;
     $("rnMeta").textContent = `${run.items.length} activities · ${R.plannedMinutes(run)} min · ${R.doneCount(run)} done`;
-    renderList(); renderDock();
+    $("rnSound").textContent = run.sound ? "Sound on" : "Sound off";
+    $("rnSound").setAttribute("aria-pressed", String(run.sound));
+    renderList(); renderDock(); paintBack(now());
     keepAwake(run.status === "running");
 }
 
-function openMine() {
+// Saved practices, listed right on the empty page (2026-12-20; was behind a button).
+function fillMine(box, emptyEl) {
     let list = []; try { list = P.parsePracticeList(localStorage.getItem(KEYS.practices) || ""); } catch {}
-    const box = $("rnMineList"); box.replaceChildren(); $("rnMineEmpty").hidden = list.length > 0;
+    box.replaceChildren(); emptyEl.hidden = list.length > 0; $("rnSavedN").textContent = list.length ? String(list.length) : "";
     for (const it of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
         const li = h("li", "pb-item"); li.append(h("b", "", it.name), h("small", "", `${it.practice.items.length} drills · ${it.practice.total} min`));
         const row = h("div", "pb-row"), b = h("button", "pb-btn pb-primary", "Run this"); b.type = "button";
-        b.onclick = () => { const r = planFrom(it.practice, loadDrills()); if (!r.items.length) return toast("That plan has no drills"); $("rnDlg").close(); buzzed = -1; apply(r); };
+        b.onclick = () => { const r = planFrom(it.practice, loadDrills()); if (!r.items.length) return toast("That plan has no drills"); buzzed = -1; missed = -1; apply(r); window.scrollTo(0, 0); };
         row.append(b); li.append(row); box.append(li);
     }
-    $("rnDlg").showModal();
 }
 
 function init() {
@@ -150,17 +220,20 @@ function init() {
         if (run) save();
     }
     $("rnDgClose").onclick = () => $("rnDgDlg").close();
-    $("rnMine").onclick = openMine; $("rnMineClose").onclick = () => $("rnDlg").close();
+    $("rnSound").onclick = () => { if (!run) return; const on = !run.sound; apply(R.setSound(run, on)); if (on) { ensureAudio().then(chime); } toast(on ? "Chime on at the end of each activity" : "Chime off"); };
+    $("rnBackDone").onclick = () => { ensureAudio(); missed = -1; apply(R.complete(run, now())); };
+    $("rnBackMore").onclick = () => { ensureAudio(); missed = -1; apply(R.addMinute(run, now(), 5)); };
     $("rnReset").onclick = () => {
         const b = $("rnReset");
         if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Tap again to start over"; setTimeout(() => { b.dataset.arm = ""; b.textContent = "Start over"; }, 3000); return; }
         b.dataset.arm = ""; b.textContent = "Start over";
         let pr = null; try { pr = P.parsePractice(JSON.parse(localStorage.getItem(KEYS.practice) || "null")); } catch {}
         const r = pr ? planFrom(pr, loadDrills()) : null;
-        buzzed = -1; apply(r && r.items.length ? r : null);
+        buzzed = -1; missed = -1; apply(r && r.items.length ? r : null);
     };
+    checkMissed();
     render();
     setInterval(() => { if (run && run.status === "running") { paintTime(now()); const l = $("rnState"); if (l && !R.isFinished(run)) l.textContent = endClock(run); } }, 500);
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && run) { paintTime(now()); keepAwake(run.status === "running"); } });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && run) { checkMissed(); render(); keepAwake(run.status === "running"); } });
 }
 init();
