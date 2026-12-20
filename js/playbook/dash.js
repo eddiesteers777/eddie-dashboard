@@ -4,6 +4,8 @@
 import "./shell.js";
 import * as P from "./profileModel.js";
 import { loadAll, h, profileHref } from "./pfData.js";
+import { timeText } from "./weekModel.js";
+import { icon } from "../icons.js";
 
 const box = document.getElementById("pfDash");
 const link = (href, cls, text) => { const a = h("a", cls, text); a.href = href; return a; };
@@ -26,7 +28,7 @@ function draw() {
         strip.append(
             cell("Record", s.games ? `${s.w}–${s.l}–${s.t}` : "–", s.games ? "won, lost, tied" : "no games saved"),
             cell("Goals", s.games ? `${s.gf}–${s.ga}` : "–", "for, against"),
-            s.next ? cell("Next game", dayWord(s.next), [s.next.opp ? (s.next.away ? "at " : "vs ") + s.next.opp : "", s.next.time].filter(Boolean).join(", ") || P.shortDate(s.next.date), "pd-gold") : cell("Next game", "–", "none on the schedule")
+            s.next ? cell("Next game", dayWord(s.next), [s.next.opp ? (s.next.away ? "at " : "vs ") + s.next.opp : "", timeText(s.next.time)].filter(Boolean).join(", ") || P.shortDate(s.next.date), "pd-gold") : cell("Next game", "–", "none on the schedule")
         );
         out.push(strip);
     }
@@ -39,8 +41,9 @@ function draw() {
             const href = it.rid ? profileHref(it.rid) : it.kind === "goals" ? "playbook-players.html#games" : it.kind === "test" ? "playbook-fitness.html" : "playbook-players.html";
             const a = link(href, "pd-item pd-" + it.kind, null);
             const t = h("span", "pd-item-t"); t.append(h("b", "", it.text), h("small", "", it.sub));
-            a.append(h("span", "pd-ic", it.kind === "attend" ? "!" : it.kind === "goals" ? "?" : it.kind === "minutes" ? "⏱" : "↻"), t);
-            a.querySelector(".pd-ic").setAttribute("aria-hidden", "true");
+            const ic = h("span", "pd-ic"); ic.setAttribute("aria-hidden", "true");
+            ic.innerHTML = icon({ attend: "alertTriangle", goals: "flag", minutes: "clock", test: "activity" }[it.kind] || "activity");
+            a.append(ic, t);
             list.append(a);
         }
         s2.append(list); out.push(s2);
@@ -79,7 +82,7 @@ function draw() {
     const nb = P.recentBests(data);
     if (nb.length) {
         const s5 = sec("New bests this week"), chips = h("div", "pd-bests");
-        for (const b of nb) { const a = link(profileHref(b.rid), "pd-best", null); a.append(h("b", "", `${b.name} · ${b.what} ${b.now}`), h("span", "", ` (was ${b.was})`)); chips.append(a); }
+        for (const b of nb.slice(0, 4)) { const a = link(profileHref(b.rid), "pd-best", null); a.append(h("b", "", `${b.name} · ${b.what} ${b.now}`), h("span", "", ` (was ${b.was})`)); chips.append(a); }
         s5.append(chips); out.push(s5);
     }
 

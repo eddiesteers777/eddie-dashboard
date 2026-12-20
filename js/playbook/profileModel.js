@@ -16,6 +16,7 @@ const RECENT = 8;
 
 const lc = s => String(s || "").trim().toLowerCase();
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+const lowMid = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[(s.length - 1) >> 1]; };
 const beepVal = b => (b && b.level ? b.level * 100 + (b.shuttle || 0) : 0);
 const beepOf = v => ({ level: Math.floor(v / 100), shuttle: v % 100 });
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -163,7 +164,7 @@ export function worthALook(data) {
     out.sort((a, b) => b.n - a.n);
     const items = out.slice(0, 2);
     const unnamed = data.log.games.reduce((n, g) => n + g.goals.filter(x => !x.by).length, 0);
-    if (unnamed) items.push({ kind: "goals", text: `${unnamed} goal${unnamed === 1 ? " has" : "s have"} no scorer yet`, sub: "Fill them in on the game recap" });
+    if (unnamed) items.push({ kind: "goals", text: `${unnamed} goal${unnamed === 1 ? " has" : "s have"} no scorer yet`, sub: "Pick the scorer on Players, under Games" });
     const per = data.roster.map(p => ({ p, t: gameTotals(data.log, p.id) })).filter(x => x.t.perGame !== null);
     const timedGames = data.log.games.filter(g => Object.keys(g.mins).length).length;
     if (timedGames >= 2 && per.length >= 3) {
@@ -214,7 +215,9 @@ export function fitnessSince(data) {
     for (const k of ["mile", "beep"]) {
         if (!tests[k]) { out[k] = null; continue; }
         const f = data.roster.map(p => fitnessOf(data.results, p.name, data.goals)[k]).filter(Boolean);
-        const first = median(f.map(x => x.first)), best = median(f.map(x => x.best));
+        // A beep score is a level and a shuttle, so its middle is a real player's score, never an average.
+        const mid = k === "mile" ? median : lowMid;
+        const first = mid(f.map(x => x.first)), best = mid(f.map(x => x.best));
         out[k] = { first, best, firstText: k === "mile" ? mileText(first) : beepText(first), bestText: k === "mile" ? mileText(best) : beepText(best), goal: data.goals[k], met: counts[k].met, tested: counts[k].tested, since: tests[k === "mile" ? "firstMile" : "firstBeep"] };
     }
     return out.mile || out.beep ? out : null;

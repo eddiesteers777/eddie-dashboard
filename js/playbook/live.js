@@ -68,7 +68,7 @@ function render() {
     $("lvPeriod").textContent = fin ? "Full time" : G.periodName(game, live.period);
     $("lvState").textContent = fin ? "" : over ? "Period over" : live.status === "running" ? "Live" : live.status === "paused" ? "Paused" : "Ready";
     $("lvState").dataset.s = over ? "over" : live.status;
-    $("lvUs").textContent = live.us; $("lvThem").textContent = live.them;
+    $("lvUs").textContent = String(live.us); $("lvThem").textContent = String(live.them);
     const main = $("lvMain"), minute = $("lvMinute");
     minute.hidden = fin;
     const last = live.period + 1 >= game.periods;
