@@ -15,7 +15,11 @@ function write(list) { roster = list; try { localStorage.setItem(KEY, R.serializ
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
 
 const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)); } catch { return T.emptyTeam(); } };
+// With a team on the list, the add boxes fold away under "Add more players" so the roster comes first (2026-12-20).
+let addOpen = false;
 function render() {
+    $("addArea").hidden = roster.length > 0 && !addOpen;
+    $("addMore").hidden = !(roster.length > 0 && !addOpen);
     const sampled = S.hasSample(roster, readTeam());
     $("sampleBar").hidden = !sampled; $("sampleTry").hidden = roster.length > 0;
     const here = R.available(roster).length;
@@ -67,6 +71,7 @@ function wire() {
         try { localStorage.setItem(KEYS.team, T.serializeTeam(r.team)); } catch {}
         write(r.roster); toast("Sample team removed");
     };
+    $("addMore").onclick = () => { addOpen = true; render(); $("qName").focus(); };
     $("quick").onsubmit = e => {
         e.preventDefault();
         const box = $("qName");

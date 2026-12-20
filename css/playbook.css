@@ -1140,3 +1140,7 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .rn-points{margin:0;padding-left:18px;display:grid;gap:3px;font-size:14px;color:var(--pb-muted)}
 .rn-dgbtn{justify-self:start;min-height:44px}
 @media(max-width:420px){.rn-more{padding-left:6px}}
+
+/* ---- Roster: the list first once there is a team (2026-12-20) ---- */
+#addArea[hidden]{display:none!important}
+.ro-addmore{margin:0 0 12px;min-height:44px}

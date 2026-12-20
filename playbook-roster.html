@@ -52,6 +52,8 @@
   </header>
   <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-board.html" class="pb-tab">Board</a><a href="playbook-drills.html" class="pb-tab">Drills</a><a href="playbook-practice.html" class="pb-tab">Practice</a><a href="playbook-season.html" class="pb-tab">Season</a><a href="playbook-roster.html" class="pb-tab" aria-current="page">Roster</a><a href="playbook-team.html" class="pb-tab">Team</a><a href="playbook-game.html" class="pb-tab">Game</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Switch between light and dark">Light</button></nav>
   <p class="pb-hint ro-privacy">First names only (add a last initial if two share one). Saved on this device; signed in, it also follows you to your other devices.</p>
+  <button type="button" class="pb-btn ro-addmore" id="addMore" hidden>+ Add more players</button>
+  <div id="addArea">
   <form class="ro-quick" id="quick" autocomplete="off">
     <label class="ro-quick-field"><span class="sr-only">Add players</span>
       <input id="qName" maxlength="400" placeholder="Type a name and press Enter. Add a number or position too: Marcus 10 MID" enterkeyhint="done" autocapitalize="words" autocorrect="off" spellcheck="false"></label>
@@ -63,6 +65,7 @@
     <textarea id="pasteText" rows="6" placeholder="One player per line, or copy a column from a spreadsheet&#10;Marcus 10 MID&#10;Eli 7 FWD&#10;Sam 1 GK"></textarea>
     <div class="ro-paste-foot"><span class="pb-hint" id="pasteCount"></span><button type="button" class="pb-btn pb-primary" id="pasteAdd">Add these players</button></div>
   </details>
+  </div>
   <ul class="ro-list" id="list"></ul>
   <p class="pb-hint" id="empty">No players yet. Type a name above, or paste your whole team.</p>
   <div class="pb-sample" id="sampleTry" hidden><span>Just looking? See every tool filled in with a made-up team.</span><button type="button" class="pb-btn" id="sampleLoad">Try a sample team</button></div>

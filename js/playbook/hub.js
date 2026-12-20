@@ -92,7 +92,7 @@ if (box && g.players) {
         tile("playbook-roster.html", String(g.players), "Players"),
         tile("playbook-team.html", g.lastDay ? `${g.lastDay.came}/${g.players}` : "–", g.lastDay ? `Came · ${KIND_LABELS[g.lastDay.kind]} ${dayLabel(g.lastDay.date)}` : "No days yet"),
         tile("playbook-team.html", String(g.owed), g.owed === 1 ? "Run owed" : "Runs owed"),
-        tile("playbook-team.html", String(g.flagged), "Worth a word")
+        tile("playbook-team.html", String(g.flagged), g.flagged === 1 ? "Player missing practice" : "Players missing practice")
     );
     box.hidden = false;
 }
