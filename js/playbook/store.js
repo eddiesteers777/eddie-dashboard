@@ -76,7 +76,7 @@ export function toggleTheme() {
     try { if (next === "auto") localStorage.removeItem(KEYS.theme); else localStorage.setItem(KEYS.theme, next); } catch {}
     return applyTheme();
 }
-export const THEME_LABELS = Object.freeze({ auto: "Auto", day: "Day", night: "Night" });
+export const THEME_LABELS = Object.freeze({ auto: "Colors: Auto", day: "Colors: Day", night: "Colors: Night" });
 
 // Every key the Playbook keeps, for "Clear everything on this device".
 export function clearAll() {

@@ -1341,3 +1341,4 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .lv-chip.gk .lv-dot{background:#F2C75C}
 .lv-chip.off .lv-dot{box-shadow:0 0 0 3px #F2C75C}
 .lv-chip:focus-visible{outline-color:#F2C75C}
+:root.pb-light .lv-them b{color:#2C5D80}
