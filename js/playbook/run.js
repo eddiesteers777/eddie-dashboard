@@ -4,6 +4,8 @@ import * as D from "./drillModel.js";
 import * as P from "./practiceModel.js";
 import * as R from "./runModel.js";
 import { SEED_DRILLS } from "./drillSeed.js";
+import { diagramFor } from "./drillDiagramData.js";
+import { diagramPanel } from "./drillDiagram.js";
 import { KEYS } from "./store.js";
 
 const $ = id => document.getElementById(id);
@@ -18,7 +20,7 @@ function planFrom(practice, drills) {
     const by = new Map(drills.map(d => [d.id, d]));
     return R.newRun(practice.items.filter(i => by.has(i.drillId)).map(i => {
         const d = by.get(i.drillId);
-        return { name: d.name, minutes: i.minutes, note: d.points && d.points[0] ? d.points[0] : "" };
+        return { name: d.name, minutes: i.minutes, note: d.points && d.points[0] ? d.points[0] : "", setup: d.setup || "", points: d.points || [] };
     }), practice.title, Date.now());
 }
 const save = () => { try { run ? localStorage.setItem(KEYS.run, R.serializeRun(run)) : localStorage.removeItem(KEYS.run); } catch {} };
@@ -42,6 +44,7 @@ function endClock(r) {
 
 function renderList() {
     const list = $("rnList"); list.replaceChildren();
+    const nextOpen = run.items.findIndex((_, k) => k > run.active && !run.done[k] && !run.skipped[k]);
     run.items.forEach((it, i) => {
         const isNow = i === run.active, done = run.done[i];
         const li = h("li", "rn-item" + (isNow ? " now" : "") + (done ? " done" : "") + (run.skipped[i] ? " skipped" : ""));
@@ -52,9 +55,18 @@ function renderList() {
         ck.onclick = () => apply(done ? R.undo(run, i, now()) : (i === run.active ? R.complete(run, now()) : { ...run, done: run.done.map((d, k) => (k === i ? true : d)), skipped: run.skipped.map((d, k) => (k === i ? false : d)) }));
         const body = h("button", "rn-body"); body.type = "button";
         body.onclick = () => { if (!done) apply(R.goTo(run, i, now())); };
-        const sub = done ? "Done" : run.skipped[i] ? "Skipped" : isNow ? (run.status === "ready" ? "Up now" : "Running now") : "Up next";
-        body.append(h("b", "", it.name), h("span", "", sub + (it.note && isNow ? " · " + it.note : "")));
+        const sub = done ? "Done" : run.skipped[i] ? "Skipped" : isNow ? (run.status === "ready" ? "Up now" : "Running now") : i === nextOpen ? "Up next" : "Later";
+        body.append(h("b", "", it.name), h("span", "", sub + (it.note && isNow && !it.points ? " · " + it.note : "")));
         li.append(ck, body, h("em", "", `${it.minutes + run.extra[i]}m`));
+        // The activity that is up shows how to set it up, its coaching points and its diagram.
+        if (isNow && (it.setup || it.points || diagramFor({ name: it.name }))) {
+            const more = h("div", "rn-more");
+            if (it.setup) more.append(h("p", "rn-setup", it.setup));
+            if (it.points) { const ul = h("ul", "rn-points"); it.points.forEach(p => ul.append(h("li", "", p))); more.append(ul); }
+            const dg = diagramFor({ name: it.name });
+            if (dg) { const b = h("button", "pb-btn rn-dgbtn", "See the drill diagram"); b.type = "button"; b.onclick = () => { $("rnDgBody").replaceChildren(diagramPanel(dg, it.name)); $("rnDgTitle").textContent = it.name; $("rnDgDlg").showModal(); }; more.append(b); }
+            li.append(more);
+        }
         list.append(li);
     });
 }
@@ -137,6 +149,7 @@ function init() {
         run = r && r.items.length ? r : null;
         if (run) save();
     }
+    $("rnDgClose").onclick = () => $("rnDgDlg").close();
     $("rnMine").onclick = openMine; $("rnMineClose").onclick = () => $("rnDlg").close();
     $("rnReset").onclick = () => {
         const b = $("rnReset");

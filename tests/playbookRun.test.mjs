@@ -84,3 +84,14 @@ test("empty plan makes an empty run that is not 'finished'", () => {
     const r = R.newRun([], "t", 0);
     assert.equal(R.isFinished(r), false); assert.equal(r.active, -1);
 });
+
+// Setup and coaching points ride along with each activity (2026-12-20)
+test("a run keeps each drill's setup and up to three coaching points, and they survive a reload", async () => {
+    const R = await import("../js/playbook/runModel.js");
+    const r = R.newRun([{ name: "Rondo", minutes: 12, setup: "10x10 yd box, 4 outside, 1 in.", points: ["Open body", "Two touches", "Move after the pass", "extra"] }, { name: "Scrimmage", minutes: 20 }], "Tue", 0);
+    assert.equal(r.items[0].setup, "10x10 yd box, 4 outside, 1 in.");
+    assert.deepEqual(r.items[0].points, ["Open body", "Two touches", "Move after the pass"]);
+    assert.equal(r.items[1].setup, undefined);
+    const back = R.parseRun(R.serializeRun(r));
+    assert.deepEqual(back.items[0].points, r.items[0].points);
+});

@@ -1132,3 +1132,11 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .ss-paste li b{font:600 12px var(--font-mono)}
 .ss-paste li small{color:var(--pb-muted);font-size:12px}
 .ss-paste li.skip{opacity:.7;border-style:dashed}
+
+/* ---- Run practice: setup and coaching points on the activity that is up (2026-12-20) ---- */
+.rn-item{flex-wrap:wrap}
+.rn-more{flex:0 0 100%;display:grid;gap:8px;padding:4px 4px 6px 52px}
+.rn-setup{margin:0;font-size:14px;line-height:1.45;color:var(--pb-text)}
+.rn-points{margin:0;padding-left:18px;display:grid;gap:3px;font-size:14px;color:var(--pb-muted)}
+.rn-dgbtn{justify-self:start;min-height:44px}
+@media(max-width:420px){.rn-more{padding-left:6px}}

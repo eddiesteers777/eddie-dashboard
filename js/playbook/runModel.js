@@ -5,11 +5,15 @@ const MIN = 60000, MAX_ITEMS = 20;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const isNum = v => Number.isFinite(Number(v));
 
-// items: [{ name, minutes, note? }] copied from the plan when the run starts.
+// items: [{ name, minutes, note?, setup?, points? }] copied from the plan when the run starts.
+// setup and points (2026-12-20) show on the activity that is up, so the coach sees how to set it up.
 export function newRun(items, title = "Practice", now = 0) {
-    const list = (items || []).slice(0, MAX_ITEMS).filter(i => i && typeof i.name === "string").map(i => ({
-        name: i.name.slice(0, 80), minutes: clamp(Math.round(Number(i.minutes)) || 10, 1, 90), note: typeof i.note === "string" ? i.note.slice(0, 160) : ""
-    }));
+    const list = (items || []).slice(0, MAX_ITEMS).filter(i => i && typeof i.name === "string").map(i => {
+        const it = { name: i.name.slice(0, 80), minutes: clamp(Math.round(Number(i.minutes)) || 10, 1, 90), note: typeof i.note === "string" ? i.note.slice(0, 160) : "" };
+        if (typeof i.setup === "string" && i.setup.trim()) it.setup = i.setup.trim().slice(0, 240);
+        if (Array.isArray(i.points)) { const p = i.points.filter(x => typeof x === "string" && x.trim()).slice(0, 3).map(x => x.trim().slice(0, 100)); if (p.length) it.points = p; }
+        return it;
+    });
     return { v: 1, title: String(title || "Practice").slice(0, 60), items: list, done: list.map(() => false), skipped: list.map(() => false), extra: list.map(() => 0), active: firstOpen(list.map(() => false), list.map(() => false)), status: "ready", endAt: 0, leftMs: list[0] ? list[0].minutes * MIN : 0, startedAt: now };
 }
 
