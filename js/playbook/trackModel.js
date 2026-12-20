@@ -1,0 +1,92 @@
+// Southbound Playbook game-day tracking (2026-12-20, Eddie: "When I click a players name, it lets me sub them
+// out ... or I select goal, assist, injury"). Pure; tests/playbookProfiles.test.mjs. It sits on the game clock
+// (liveModel.js) and adds to its saved state, which stays on this device:
+//   scorers: [{ by, ast }]  one per goal we scored, in order (gameLogModel reads it at full time)
+//   events:  [{ m, k, ... }] what happened, with the game minute: k "goal" (by, ast), "them", "sub" (off, on), "hurt" (rid, how)
+//   hurt:    { <roster id>: "limited" | "out" }  status only, never a reason
+//   past:    the last few states before each tap, for Undo
+// Like Anchor Board's class tracker (js/trackCore.js there), every tap can be taken back.
+import * as L from "./liveModel.js";
+
+export const UNDO_MAX = 20;
+const KEEP = ["us", "them", "scorers", "events", "hurt", "onField"];
+const DEF = { us: 0, them: 0, scorers: [], events: [], hurt: {}, onField: [] };
+const snap = l => Object.fromEntries(KEEP.map(k => [k, l[k] === undefined ? DEF[k] : l[k]]));
+const push = (l, before) => ({ ...l, past: [...(l.past || []), before].slice(-UNDO_MAX) });
+
+// The game minute now, counting from 1 (a goal 20 seconds in is in the 1st minute).
+export function minuteOf(l, game, now) {
+    const len = game.minutes * 60000;
+    const left = L.remaining(l, now);
+    const into = Math.max(0, Math.min(len, len - left));
+    return l.period * game.minutes + Math.max(1, Math.ceil(into / 60000));
+}
+const add = (l, ev) => [...(l.events || []), ev].slice(-200);
+const ok = (l, rid) => !!rid && (l.onField || []).includes(rid);
+
+// A goal for us by a player on the field, with an assist from another one (or none).
+export function goal(l, game, now, by, ast = "") {
+    if (!ok(l, by)) return l;
+    const a = ast && ast !== by && ok(l, ast) ? ast : "";
+    const before = snap(l);
+    const next = { ...l, us: Math.min(99, (l.us || 0) + 1), scorers: [...(l.scorers || []), { by, ast: a }], events: add(l, { m: minuteOf(l, game, now), k: "goal", by, ast: a }) };
+    return push(next, before);
+}
+// Started from the assist: the scorer is picked second. Same result.
+export const assist = (l, game, now, ast, by) => goal(l, game, now, by, ast);
+export function goalAgainst(l, game, now) {
+    const before = snap(l);
+    return push({ ...l, them: Math.min(99, (l.them || 0) + 1), events: add(l, { m: minuteOf(l, game, now), k: "them" }) }, before);
+}
+export function subOut(l, game, now, off, on) {
+    if (!ok(l, off) || !on || (l.onField || []).includes(on) || (l.hurt || {})[on] === "out") return l;
+    const before = snap(l);
+    const moved = L.sub(l, now, off, on);
+    return push({ ...moved, events: add(l, { m: minuteOf(l, game, now), k: "sub", off, on }) }, before);
+}
+// Hurt: mark Limited or Out, then the coach picks who comes on (`on`), or nobody when the bench is empty.
+export function hurt(l, game, now, rid, how, on = "") {
+    if (!ok(l, rid) || !["limited", "out"].includes(how)) return l;
+    const before = snap(l);
+    let next = { ...l, hurt: { ...(l.hurt || {}), [rid]: how }, events: add(l, { m: minuteOf(l, game, now), k: "hurt", rid, how }) };
+    if (on && !(next.onField || []).includes(on) && next.hurt[on] !== "out") {
+        next = L.sub(next, now, rid, on);
+    } else {
+        // Nobody to bring on: the spot stays empty and the player's minutes stop.
+        const c = L.credit(next, now);
+        next = { ...c, onField: c.onField.map(x => (x === rid ? "" : x)) };
+    }
+    return push(next, before);
+}
+// Take back the last tap. Minutes already counted stay counted (the clock kept running).
+export function undo(l, now) {
+    const past = l.past || [];
+    if (!past.length) return l;
+    const before = past[past.length - 1];
+    const c = L.credit(l, now);
+    const back = Object.fromEntries(KEEP.map(k => [k, before[k] === undefined || before[k] === null ? DEF[k] : before[k]]));
+    return { ...c, ...back, past: past.slice(0, -1) };
+}
+export const lastEvent = l => (l.events || [])[(l.events || []).length - 1] || null;
+// The bench: the squad not on the field and not out, fewest minutes first.
+export function bench(l, squad, now) {
+    const on = new Set(l.onField || []);
+    return squad.filter(r => !on.has(r) && (l.hurt || {})[r] !== "out").sort((a, b) => L.playedMs(l, now, a) - L.playedMs(l, now, b));
+}
+// Plain words for an event, given a name lookup.
+export function eventText(ev, name, opp = "") {
+    if (ev.k === "goal") return ev.ast ? `Goal ${name(ev.by)}, assist ${name(ev.ast)}` : `Goal ${name(ev.by)}`;
+    if (ev.k === "them") return `${opp || "Their"} goal`;
+    if (ev.k === "sub") return `${name(ev.off)} off, ${name(ev.on)} on`;
+    if (ev.k === "hurt") return `${name(ev.rid)} hurt, ${ev.how === "out" ? "out for today" : "limited"}`;
+    return "";
+}
+// When the clock's saved state is read back, keep only well-formed tracking fields.
+export function cleanTrack(o) {
+    const id = v => (typeof v === "string" && /^[A-Za-z0-9_-]{0,20}$/.test(v) ? v : "");
+    const scorers = Array.isArray(o.scorers) ? o.scorers.slice(0, 99).map(x => ({ by: x && x.by === "own" ? "own" : id(x && x.by), ast: id(x && x.ast) })) : [];
+    const events = Array.isArray(o.events) ? o.events.filter(e => e && typeof e.k === "string").slice(-200) : [];
+    const hurtMap = {};
+    for (const [k, v] of Object.entries(o.hurt && typeof o.hurt === "object" ? o.hurt : {})) if (id(k) && (v === "limited" || v === "out")) hurtMap[k] = v;
+    return { scorers, events, hurt: hurtMap, past: Array.isArray(o.past) ? o.past.slice(-UNDO_MAX) : [] };
+}

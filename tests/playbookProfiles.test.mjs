@@ -185,3 +185,48 @@ test("saved games and skill tests sync, and a first link points the account's pl
     assert.equal(g.goals[0].ast, "r2", "the account's Eli got a new id");
     assert.equal(K.parseSkills(out[KEYS.skills]).entries[0].r, "r1");
 });
+
+// ---------- game-day tracking ----------
+import * as TR from "../js/playbook/trackModel.js";
+import * as LV from "../js/playbook/liveModel.js";
+
+test("tap a player: goal with assist, their goal, sub, hurt, and every tap can be undone", () => {
+    const game = { minutes: 30, periods: 2, formation: "4-4-2", lineups: [["a", "b", "c"]], squad: ["a", "b", "c", "d", "e"] };
+    const T0 = 1_000_000, min = 60000;
+    let l = LV.start({ ...LV.newLive(game, "2027-03-09"), onField: ["a", "b", "c"] }, T0);
+    l = TR.goal(l, game, T0 + 7.5 * min, "a", "b");
+    assert.equal(l.us, 1);
+    assert.deepEqual(l.scorers, [{ by: "a", ast: "b" }]);
+    assert.deepEqual(TR.lastEvent(l), { m: 8, k: "goal", by: "a", ast: "b" });
+    assert.equal(TR.goal(l, game, T0, "d").us, 1, "only a player on the field can score");
+    l = TR.goalAgainst(l, game, T0 + 10 * min);
+    assert.equal(l.them, 1);
+    l = TR.subOut(l, game, T0 + 15 * min, "c", "e");
+    assert.deepEqual(l.onField, ["a", "b", "e"]);
+    assert.equal(Math.round(LV.playedMs(l, T0 + 15 * min, "c") / min), 15);
+    assert.deepEqual(TR.bench(l, game.squad, T0 + 15 * min), ["d", "c"], "fewest minutes first");
+    l = TR.hurt(l, game, T0 + 20 * min, "b", "out", "d");
+    assert.deepEqual(l.onField, ["a", "d", "e"]);
+    assert.equal(l.hurt.b, "out");
+    assert.ok(!TR.bench(l, game.squad, T0 + 20 * min).includes("b"), "out players leave the bench");
+    assert.equal(TR.subOut(l, game, T0 + 21 * min, "a", "b"), l, "an out player can't come back on");
+    l = TR.undo(l, T0 + 21 * min);
+    assert.deepEqual(l.onField, ["a", "b", "e"]);
+    assert.equal(l.hurt.b, undefined);
+    l = TR.undo(TR.undo(TR.undo(l, T0 + 21 * min), T0 + 21 * min), T0 + 21 * min);
+    assert.equal(l.us, 0); assert.equal(l.them, 0); assert.deepEqual(l.scorers, []);
+    assert.equal(TR.undo(l, T0 + 22 * min), l, "nothing left to undo");
+});
+
+test("hurt with nobody to bring on leaves the spot empty; the second half counts from minute 31", () => {
+    const game = { minutes: 30, periods: 2, formation: "4-4-2", lineups: [["a", "b"]], squad: ["a", "b"] };
+    const T0 = 0, min = 60000;
+    let l = LV.start({ ...LV.newLive(game, "d"), onField: ["a", "b"] }, T0);
+    l = TR.hurt(l, game, T0 + 5 * min, "a", "limited");
+    assert.deepEqual(l.onField, ["", "b"]);
+    assert.equal(Math.round(LV.playedMs(l, T0 + 25 * min, "a") / min), 5);
+    l = LV.nextPeriod(LV.pause(l, 30 * min), game, 30 * min);
+    l = LV.start(l, 40 * min);
+    assert.equal(TR.minuteOf(l, game, 40 * min + 30000), 31);
+    assert.equal(TR.eventText({ k: "hurt", rid: "a", how: "limited" }, x => x.toUpperCase()), "A hurt, limited");
+});
