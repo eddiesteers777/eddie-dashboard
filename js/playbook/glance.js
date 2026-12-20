@@ -6,7 +6,9 @@ import * as R from "./rosterModel.js";
 export function glance(read = k => { try { return localStorage.getItem(k); } catch { return null; } }) {
     const roster = R.parseRoster(read(KEYS.roster) || "") || [];
     const team = T.loadTeam(read(KEYS.team));
-    const last = T.sortedSessions(team)[0] || null;
+    // The latest day that has already happened and has marks (a scheduled game ahead has none yet).
+    const today = T.todayKey();
+    const last = T.sortedSessions(team).find(s => s.date <= today && Object.keys(s.marks || {}).length) || null;
     let lastDay = null;
     if (last) {
         const c = T.counts(team, last.id);

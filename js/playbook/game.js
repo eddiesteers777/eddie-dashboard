@@ -3,6 +3,7 @@ import * as G from "./gameModel.js";
 import * as T from "./teamModel.js";
 import * as R from "./rosterModel.js";
 import * as S from "./sampleModel.js";
+import * as S2 from "./seasonModel.js";
 import * as Art from "./pitchArt.js";
 import { formationSlots, FORMATIONS } from "./boardModel.js";
 import { gamePayload, encodePayload } from "./shareModel.js";
@@ -17,7 +18,9 @@ const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.
 
 let team = readTeam(), roster = readRoster();
 let date = T.todayKey(), period = 0, spot = -1; // spot: the field spot tapped, waiting for a name or a second spot
-{ const d = new URLSearchParams(location.search).get("date"); if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) date = d; }
+{ const d = new URLSearchParams(location.search).get("date"); if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) date = d;
+  // No date asked for (2026-12-20): a game today, else the next game on the Season calendar, like the Game clock.
+  else if (!T.findSession(team, date, "game")) { const n = S2.nextGame(team, date); if (n) date = n.session.date; } }
 const nameOf = rid => roster.find(p => p.id === rid)?.name || "";
 const numOf = rid => roster.find(p => p.id === rid)?.num;
 

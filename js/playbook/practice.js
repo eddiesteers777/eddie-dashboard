@@ -164,5 +164,5 @@ function wire() {
     migrateOldKeys(); applyTheme();
     drills = loadDrills(); byId = new Map(drills.map(d => [d.id, d]));
     try { const c = P.parsePractice(JSON.parse(localStorage.getItem(CUR_KEY) || "null")); if (c) pr = c; const id = localStorage.getItem(ID_KEY); if (id && readList().some(p => p.id === id)) currentId = id; } catch {}
-    wire(); if (!pr.items.length) fromSeason(); renderSetup(); renderSheet();
+    wire(); fromSeason(); renderSetup(); renderSheet();
 })();
