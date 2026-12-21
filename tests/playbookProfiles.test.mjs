@@ -230,3 +230,55 @@ test("hurt with nobody to bring on leaves the spot empty; the second half counts
     assert.equal(TR.minuteOf(l, game, 40 * min + 30000), 31);
     assert.equal(TR.eventText({ k: "hurt", rid: "a", how: "limited" }, x => x.toUpperCase()), "A hurt, limited");
 });
+
+// ---- season minutes, kept timeline, cards (2026-12-20) ----
+test("season minutes add up earlier saved games only", () => {
+    let log = GL.emptyLog();
+    log = GL.saveGame(log, GL.cleanGame({ date: "2026-12-08", us: 1, them: 0, mins: { r1: 50, r2: 20 }, goals: [] }));
+    log = GL.saveGame(log, GL.cleanGame({ date: "2026-12-12", us: 0, them: 0, mins: { r1: 40, r3: 30 }, goals: [] }));
+    log = GL.saveGame(log, GL.cleanGame({ date: "2026-12-22", us: 0, them: 0, mins: { r2: 60 }, goals: [] }));
+    assert.deepEqual(GL.seasonMinutes(log, "2026-12-22"), { r1: 90, r2: 20, r3: 30 });
+    assert.equal(GL.gamesBefore(log, "2026-12-22"), 2);
+    assert.deepEqual(GL.behind({ r1: 90, r2: 20, r3: 30 }, ["r1", "r2", "r3", "r4"]), ["r4", "r2", "r3"]);
+});
+test("a saved game keeps its timeline, cleaned", () => {
+    const g = GL.cleanGame({ date: "2026-12-22", us: 1, them: 0, mins: {}, goals: [{ by: "r1", ast: "" }], events: [
+        { m: 12, k: "goal", by: "r1", ast: "r2" }, { m: 20, k: "card", rid: "r3", c: "y" }, { m: 30, k: "sub", off: "r3", on: "r4" },
+        { m: 31, k: "note", text: "anything" }, { m: 33, k: "hurt", rid: "r5", how: "out", why: "knee" }, { m: 40, k: "card", rid: "r1", c: "blue" }] });
+    assert.deepEqual(g.events, [{ m: 12, k: "goal", by: "r1", ast: "r2" }, { m: 20, k: "card", rid: "r3", c: "y" }, { m: 30, k: "sub", off: "r3", on: "r4" }, { m: 33, k: "hurt", rid: "r5", how: "out" }]);
+    assert.equal(GL.parseLog(GL.serializeLog({ games: [g] })).games[0].events.length, 4);
+    assert.equal("events" in GL.cleanGame({ date: "2026-12-22", mins: {}, goals: [] }), false, "old games stay as they were");
+});
+test("cards: yellow is noted, red sends the player off with the spot left empty, and Undo takes it back", () => {
+    const game = { minutes: 30, periods: 2, formation: "4-4-2", lineups: [["a", "b", "c"]], squad: ["a", "b", "c", "d", "e"] };
+    const T0 = 1_000_000, min = 60000;
+    let l = LV.start({ ...LV.newLive(game, "2027-03-09"), onField: ["a", "b", "c"] }, T0);
+    l = TR.card(l, game, T0 + 5 * min, "a", "y");
+    assert.deepEqual(l.onField, ["a", "b", "c"]);
+    assert.deepEqual(TR.lastEvent(l), { m: 5, k: "card", rid: "a", c: "y" });
+    assert.equal(TR.eventText(TR.lastEvent(l), x => x.toUpperCase()), "Yellow card, A");
+    l = TR.card(l, game, T0 + 10 * min, "b", "r");
+    assert.deepEqual(l.onField, ["a", "", "c"]);
+    assert.equal(Math.round(LV.playedMs(l, T0 + 20 * min, "b") / min), 10, "minutes stop at the red card");
+    assert.ok(!TR.bench(l, game.squad, T0 + 10 * min).includes("b"), "sent off: not on the bench");
+    assert.equal(TR.subOut(l, game, T0 + 11 * min, "c", "b"), l, "a sent-off player can't come back on");
+    assert.deepEqual(TR.cardsOf(l, "a"), { y: 1, r: 0 });
+    assert.equal(TR.card(l, game, T0, "d", "y"), l, "only players on the field");
+    const back = TR.undo(l, T0 + 12 * min);
+    assert.deepEqual(back.onField, ["a", "b", "c"]);
+});
+test("after a red card the next period stays one short and the sent-off player never comes back", () => {
+    const ids = ["k", "a", "b", "c", "e", "f", "g", "h", "i", "j", "l", "d"];
+    const first = ids.slice(0, 11), second = [...ids.slice(0, 3), "d", ...ids.slice(4, 11)]; // c off, d on at half time
+    const game = { minutes: 30, periods: 2, formation: "4-4-2", lineups: [first, second], squad: ids };
+    const T0 = 1_000_000, min = 60000, t = T0 + 30 * min;
+    const begin = () => LV.start({ ...LV.newLive(game, "2027-03-09"), onField: first }, T0);
+    // b is planned for the 2nd half too: their spot stays empty
+    let row = TR.nextLineup(LV.nextPeriod(TR.card(begin(), game, T0 + 5 * min, "b", "r"), game, t), t);
+    assert.equal(row[2], ""); assert.equal(row.filter(Boolean).length, 10);
+    // c was not planned for the 2nd half: the plan would field 11, so one field player sits
+    row = TR.nextLineup(LV.nextPeriod(TR.card(begin(), game, T0 + 5 * min, "c", "r"), game, t), t);
+    assert.equal(row.filter(Boolean).length, 10, "still one short");
+    assert.equal(row[0], "k", "the keeper stays");
+    assert.ok(!row.includes("c"));
+});

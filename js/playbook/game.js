@@ -1,5 +1,6 @@
 import "./shell.js";
 import * as G from "./gameModel.js";
+import * as GL from "./gameLogModel.js";
 import * as T from "./teamModel.js";
 import * as R from "./rosterModel.js";
 import * as S from "./sampleModel.js";
@@ -21,6 +22,9 @@ let date = T.todayKey(), period = 0, spot = -1; // spot: the field spot tapped, 
 { const d = new URLSearchParams(location.search).get("date"); if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) date = d;
   // No date asked for (2026-12-20): a game today, else the next game on the Season calendar, like the Game clock.
   else if (!T.findSession(team, date, "game")) { const n = S2.nextGame(team, date); if (n) date = n.session.date; } }
+// Season minutes from saved games before this game's date (2026-12-20, option A): the fair lineup evens out the season.
+const readLog = () => { try { return GL.parseLog(localStorage.getItem(KEYS.games) || ""); } catch { return GL.emptyLog(); } };
+const season = () => { const log = readLog(); return { mins: GL.seasonMinutes(log, date), games: GL.gamesBefore(log, date) }; };
 const nameOf = rid => roster.find(p => p.id === rid)?.name || "";
 const numOf = rid => roster.find(p => p.id === rid)?.num;
 
@@ -73,6 +77,7 @@ function render() {
     const has = roster.length > 0;
     $("noRoster").hidden = has; $("body").hidden = !has;
     $("print").hidden = $("auto").hidden = $("share").hidden = !has;
+    $("seasonNote").hidden = !has;
     if (!has) { $("sub").textContent = ""; return; }
     const g = game();
     if (period >= g.periods) period = 0;
@@ -81,11 +86,22 @@ function render() {
     $("formation").value = g.formation; $("periods").value = String(g.periods);
     if (document.activeElement !== $("mins")) $("mins").value = g.minutes;
     $("squadCount").textContent = `${g.squad.length} of ${roster.length}`;
+    const sea = season();
+    {
+        const note = $("seasonNote");
+        note.replaceChildren();
+        if (!sea.games) note.append("No saved games yet, so ", h("b", "", "Fair lineup"), " evens out this game only. After your first game it evens out the season.");
+        else {
+            const low = GL.behind(sea.mins, g.squad).map(nameOf).filter(Boolean);
+            note.append("Fair lineup counts ", h("b", "", `${sea.games} saved game${sea.games === 1 ? "" : "s"}`), low.length ? `. Behind on the season: ${low.join(", ")}, so they get the most time today.` : ". Everyone is even on the season.");
+        }
+    }
 
     const squad = $("squad"); squad.replaceChildren();
     for (const p of roster) {
         const on = g.squad.includes(p.id);
         const b = h("button", "gm-chip" + (on ? " on" : ""), p.name); b.type = "button"; b.setAttribute("aria-pressed", String(on));
+        if (sea.games) { b.append(h("small", "gm-chip-m", `${sea.mins[p.id] || 0} min`)); b.setAttribute("aria-label", `${p.name}, ${sea.mins[p.id] || 0} minutes this season`); }
         b.onclick = () => save(G.toggleSquad(g, p.id));
         squad.append(b);
     }
@@ -160,7 +176,9 @@ function render() {
     for (const r of [...g.squad].sort((a, b) => m[b] - m[a] || nameOf(a).localeCompare(nameOf(b)))) {
         const li = h("li", "gm-min");
         const bar = h("i"); bar.style.width = (full ? (m[r] / full) * 100 : 0) + "%";
-        li.append(h("span", "gm-min-n", nameOf(r)), h("span", "gm-bar").appendChild(bar).parentNode, h("span", "gm-min-v", m[r] + " min"));
+        const v = h("span", "gm-min-v", m[r] + " min");
+        if (sea.games) v.append(h("small", "", `season ${sea.mins[r] || 0}`));
+        li.append(h("span", "gm-min-n", nameOf(r)), h("span", "gm-bar").appendChild(bar).parentNode, v);
         mins.append(li);
     }
     const sp = G.spread(g);
@@ -197,7 +215,8 @@ function wire() {
     $("auto").onclick = () => {
         const g = game();
         if (!g.squad.length) return toast("Pick who's playing first");
-        save(G.autoPlan(g, roster)); toast("Lineup filled. Everyone gets a fair share of minutes.");
+        const sea = season();
+        save(G.autoPlan(g, roster, sea.mins)); toast(sea.games ? "Lineup filled. Fair across the season." : "Lineup filled. Everyone gets a fair share of minutes.");
     };
     $("print").onclick = () => window.print();
     $("share").onclick = async () => {

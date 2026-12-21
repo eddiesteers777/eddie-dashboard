@@ -6,6 +6,8 @@
 //   { app: "playbook-games", v: 1, games: [GAME] }
 //   GAME = { date, opp, us, them, done, at, mins: { <roster id>: minutes }, goals: [GOAL] }
 //   GOAL = { by: <roster id> | "own" | "", ast: <roster id> | "" }   (one per goal we scored)
+//   events (2026-12-20, optional): what happened with the game minute, the same shape as trackModel's
+//   events (goal, them, sub, hurt, card), kept so the game's timeline can be read after the game.
 //
 // Players are roster ids, so first names live only in the roster. An empty `by` is a goal whose
 // scorer the coach left for later. `done` is true once the clock reached full time (or the coach
@@ -30,7 +32,39 @@ export function cleanGame(g) {
     for (const [k, v] of Object.entries(g.mins || {})) { const id = rid(k); const m = int(v, 0, 300); if (id && m > 0) mins[id] = m; }
     const us = int(g.us, 0, 99);
     const goals = (Array.isArray(g.goals) ? g.goals : []).slice(0, 99).map(cleanGoal);
-    return { date: g.date, opp: str(g.opp, 40), us: Math.max(us, goals.length), them: int(g.them, 0, 99), done: !!g.done, at: Number(g.at) || 0, mins, goals };
+    const out = { date: g.date, opp: str(g.opp, 40), us: Math.max(us, goals.length), them: int(g.them, 0, 99), done: !!g.done, at: Number(g.at) || 0, mins, goals };
+    const events = cleanEvents(g.events);
+    if (events.length) out.events = events;
+    return out;
+}
+export const MAX_EVENTS = 80;
+// Only known kinds and roster ids survive, so nothing but first-name ids reaches the synced copy.
+export function cleanEvents(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    for (const e of list.slice(-MAX_EVENTS)) {
+        if (!e || typeof e.k !== "string") continue;
+        const m = int(e.m, 0, 300);
+        if (e.k === "goal") out.push({ m, k: "goal", by: e.by === "own" ? "own" : rid(e.by), ast: rid(e.ast) });
+        else if (e.k === "them") out.push({ m, k: "them" });
+        else if (e.k === "sub" && rid(e.off) && rid(e.on)) out.push({ m, k: "sub", off: rid(e.off), on: rid(e.on) });
+        else if (e.k === "hurt" && rid(e.rid) && (e.how === "limited" || e.how === "out")) out.push({ m, k: "hurt", rid: e.rid, how: e.how });
+        else if (e.k === "card" && rid(e.rid) && (e.c === "y" || e.c === "r")) out.push({ m, k: "card", rid: e.rid, c: e.c });
+    }
+    return out;
+}
+// Minutes each player has from saved games before `date` (today's own game never counts toward its plan).
+export function seasonMinutes(log, date = "9999-12-31") {
+    const out = {};
+    for (const g of log.games) if (g.date < date) for (const [id, m] of Object.entries(g.mins)) out[id] = (out[id] || 0) + m;
+    return out;
+}
+export const gamesBefore = (log, date = "9999-12-31") => log.games.filter(g => g.date < date).length;
+// The squad players furthest behind on the season: below the squad's average, fewest first (at most `n`).
+export function behind(season, squad, n = 4) {
+    if (!squad.length) return [];
+    const avg = squad.reduce((a, r) => a + (season[r] || 0), 0) / squad.length;
+    return squad.filter(r => (season[r] || 0) < avg).sort((a, b) => (season[a] || 0) - (season[b] || 0)).slice(0, n);
 }
 
 export const emptyLog = () => ({ games: [] });
@@ -63,7 +97,7 @@ export function fromLive(live, { opp = "", ids = [], played, keep = null }) {
     const goals = Array.isArray(live.scorers) ? live.scorers : [];
     // A coach who fixed a scorer after the game keeps that fix while the clock is not running again.
     const fixed = keep && keep.goals ? goals.map((g, i) => (g.by || !keep.goals[i] ? g : keep.goals[i])) : goals;
-    return cleanGame({ date: live.date, opp, us: live.us, them: live.them, done: live.status === "final", at: Date.now(), mins, goals: fixed });
+    return cleanGame({ date: live.date, opp, us: live.us, them: live.them, done: live.status === "final", at: Date.now(), mins, goals: fixed, events: live.events });
 }
 
 // ---- goals, for the recap ----

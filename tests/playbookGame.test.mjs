@@ -67,3 +67,19 @@ test("a game plan survives save and load on the team, bad data is cleaned", () =
     prac.sessions[0].game = bad.sessions[0].game;
     assert.equal(T.loadTeam(JSON.stringify(prac)).sessions[0].game, undefined);
 });
+
+// ---- season-fair plan (2026-12-20, option A) ----
+test("the fair plan evens out the season: players behind on earlier games play the most today", () => {
+    const g = mk(2), ids = g.squad;
+    // the last three squad players (not the keeper) are far behind on the season
+    const low = ids.filter(r => roster.find(p => p.id === r).pos !== "GK").slice(-3);
+    const prior = Object.fromEntries(ids.map(r => [r, low.includes(r) ? 0 : 150]));
+    const plan = G.autoPlan(g, roster, prior), m = G.minutes(plan);
+    for (const r of low) assert.equal(m[r], 60, `${r} plays both halves`);
+    const today = G.minutes(G.autoPlan(g, roster));
+    assert.ok(low.some(r => today[r] < 60), "without the season the same players don't all play both halves");
+});
+test("no saved games: the plan is the same as before", () => {
+    const g = mk(4);
+    assert.deepEqual(G.autoPlan(g, roster, {}).lineups, G.autoPlan(g, roster).lineups);
+});

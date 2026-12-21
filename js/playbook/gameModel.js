@@ -80,16 +80,18 @@ export function changes(game) {
     return out;
 }
 
-// Fair plan: each period the players with the fewest minutes so far play. A player who stays on keeps their slot,
+// Fair plan: each period the players with the fewest minutes so far play. `prior` (2026-12-20, Eddie picked
+// option A) is each player's minutes from earlier saved games, so the plan evens out the season, not just today. A player who stays on keeps their slot,
 // newcomers take the freed slots by best position match. One goalkeeper plays the whole game when the squad has one.
-export function autoPlan(game, roster) {
+export function autoPlan(game, roster, prior = {}) {
     const n = slotCount(game.formation), pos = slotPositions(game.formation);
     const byId = new Map(roster.map(p => [p.id, p]));
     const squad = game.squad.filter(r => byId.has(r));
     const lineups = blank(game.formation, game.periods);
     if (!squad.length) return { ...game, lineups };
     const gk = squad.find(r => byId.get(r).pos === "GK") || "";
-    const played = new Map(squad.map(r => [r, 0]));
+    // Minutes are counted in periods; earlier games count by their real minutes.
+    const played = new Map(squad.map(r => [r, Math.max(0, Number(prior[r]) || 0) / game.minutes]));
     const score = (rid, want) => { const p = byId.get(rid).pos; return p === want ? 0 : p === "Any" ? 1 : want === "GK" || p === "GK" ? 3 : 2; };
     let prev = [];
     for (let p = 0; p < game.periods; p++) {

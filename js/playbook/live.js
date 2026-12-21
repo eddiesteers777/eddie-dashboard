@@ -115,9 +115,11 @@ function drawField() {
         b.type = "button"; b.disabled = fin;
         b.style.left = (sl.x * 100) + "%";
         b.style.top = (10 + ((sl.y - 0.58) / 0.35) * 72) + "%";
-        b.setAttribute("aria-label", rid ? `${label(rid)}, ${pos[i] || ""}, ${mins(rid)} minutes${st ? ", " + st : ""}. Tap for sub, goal, assist or hurt.` : `Empty ${pos[i] || "spot"}. Tap to put a player in.`);
+        const yc = rid ? TR.cardsOf(live, rid).y : 0;
+        b.setAttribute("aria-label", rid ? `${label(rid)}, ${pos[i] || ""}, ${mins(rid)} minutes${st ? ", " + st : ""}${yc ? ", yellow card" : ""}. Tap for sub, goal, assist, hurt or card.` : `Empty ${pos[i] || "spot"}. Tap to put a player in.`);
         const num = numOf(rid);
         b.append(h("span", "lv-dot", rid ? (num == null ? label(rid).slice(0, 1) : String(num)) : "+"), h("span", "lv-pn", rid ? label(rid) : pos[i] || "Open"), h("span", "lv-min", rid ? `${mins(rid)}′${st === "limited" ? " · limited" : ""}` : "tap to fill"));
+        if (yc) b.append(h("span", "lv-ycard"));
         b.onclick = () => (rid ? openMenu(rid) : openFill(i));
         field.append(b);
     });
@@ -160,13 +162,17 @@ function pickBtn(text, small, fn, cls = "") {
     b.onclick = fn; return b;
 }
 const kick = rid => `${numOf(rid) == null ? "" : "#" + numOf(rid) + " · "}${label(rid)} · ${mins(rid)} min`;
+const CARD_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="16" rx="2"></rect></svg>';
 function openMenu(rid) {
     const big = (text, cls, fn, icon) => { const b = h("button", "lv-act-b " + cls); b.type = "button"; b.innerHTML = icon; b.append(h("span", "", text)); b.onclick = fn; return b; };
     openSheet(kick(rid), "What happened?", "", [grid([
         big("Sub out", "primary", () => openSub(rid), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"></path></svg>'),
         big("Goal", "", () => openAssist(rid), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m12 7 4 3-1.5 5h-5L8 10z"></path></svg>'),
         big("Assist", "", () => openScorer(rid), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 17c4-8 10-10 16-10"></path><path d="m16 4 4 3-3 4"></path></svg>'),
-        big("Hurt", "hurt", () => openHurt(rid), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>')
+        big("Hurt", "hurt", () => openHurt(rid), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>'),
+        // Cards (2026-12-20): yellow is noted; red sends the player off and leaves the spot empty. Undo takes either back.
+        big("Yellow card", "card-y", () => { closeSheet(); track(TR.card(live, game, now(), rid, "y"), `Yellow card, ${label(rid)}`); }, CARD_SVG),
+        big("Red card", "card-r", () => { closeSheet(); track(TR.card(live, game, now(), rid, "r"), `Red card, ${label(rid)}. Spot left empty.`); }, CARD_SVG)
     ])]);
     $("lvSheetBody").querySelector("button")?.focus();
 }
@@ -245,6 +251,11 @@ function saveGame() {
         if (rec) localStorage.setItem(KEYS.games, GL.serializeLog(GL.saveGame(log, rec)));
     } catch { /* the clock still has it on this device */ }
 }
+function timelineItem(e, name, against) {
+    const li = h("li", "lv-tl-" + (e.k === "card" ? "c" + e.c : e.k));
+    li.append(h("span", "lv-log-m", e.m + "′"), h("span", "", TR.eventText(e, x => name(x) || "?", against)));
+    return li;
+}
 function drawRecap() {
     const fin = L.isFinal(live);
     $("lvRecap").hidden = !fin;
@@ -255,6 +266,10 @@ function drawRecap() {
     const evs = (live.events || []).filter(e => e.k === "goal");
     if (!evs.length) goals.append(h("p", "pb-hint", live.us ? "Scorers not picked. Fix them on the Players page under Games." : "No goals for us."));
     for (const e of evs) { const r = h("p", "lv-recap-g"); r.append(h("span", "lv-log-m", e.m + "′"), h("b", "", e.by ? label(e.by) : "Scorer not picked"), h("span", "", e.ast ? ` · assist ${label(e.ast)}` : "")); goals.append(r); }
+    // How it went (2026-12-20): every goal, sub, card and injury with its minute. Saved with the game too.
+    const tl = $("lvRecapTl"); tl.replaceChildren();
+    $("lvRecapTlH").hidden = !(live.events || []).length;
+    for (const e of live.events || []) tl.append(timelineItem(e, label, opp()));
     const bars = $("lvRecapMins"); bars.replaceChildren();
     const total = game.minutes * game.periods;
     const ids = [...new Set([...squad, ...Object.keys(live.played || {})])].filter(id => mins(id) > 0).sort((a, b) => mins(b) - mins(a) || label(a).localeCompare(label(b)));
@@ -283,8 +298,9 @@ function wire() {
         if (L.isFinal(live)) return apply(L.newLive(game, date));
         if (L.isOver(live, now())) {
             let next = L.nextPeriod(live, game, now()); buzzed = -1; keepAwake(false); closeSheet();
-            // The plan's lineup for the next period never puts a player marked Out back on.
-            next = { ...next, onField: next.onField.map(r => ((next.hurt || {})[r] === "out" ? "" : r)) };
+            // The plan's lineup for the next period never puts a player marked Out or sent off back on,
+            // and after a red card the team stays one short (trackModel.nextLineup).
+            next = { ...next, onField: TR.nextLineup(next, now()) };
             return apply(L.isFinal(next) ? next : L.start(next, now()));
         }
         if (live.status === "ready") { keepAwake(true); return apply(L.start(live, now())); }

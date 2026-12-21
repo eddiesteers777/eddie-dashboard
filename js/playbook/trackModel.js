@@ -2,7 +2,8 @@
 // out ... or I select goal, assist, injury"). Pure; tests/playbookProfiles.test.mjs. It sits on the game clock
 // (liveModel.js) and adds to its saved state, which stays on this device:
 //   scorers: [{ by, ast }]  one per goal we scored, in order (gameLogModel reads it at full time)
-//   events:  [{ m, k, ... }] what happened, with the game minute: k "goal" (by, ast), "them", "sub" (off, on), "hurt" (rid, how)
+//   events:  [{ m, k, ... }] what happened, with the game minute: k "goal" (by, ast), "them", "sub" (off, on), "hurt" (rid, how),
+//            "card" (rid, c: "y" yellow | "r" red; 2026-12-20)
 //   hurt:    { <roster id>: "limited" | "out" }  status only, never a reason
 //   past:    the last few states before each tap, for Undo
 // Like Anchor Board's class tracker (js/trackCore.js there), every tap can be taken back.
@@ -39,7 +40,7 @@ export function goalAgainst(l, game, now) {
     return push({ ...l, them: Math.min(99, (l.them || 0) + 1), events: add(l, { m: minuteOf(l, game, now), k: "them" }) }, before);
 }
 export function subOut(l, game, now, off, on) {
-    if (!ok(l, off) || !on || (l.onField || []).includes(on) || (l.hurt || {})[on] === "out") return l;
+    if (!ok(l, off) || !on || (l.onField || []).includes(on) || (l.hurt || {})[on] === "out" || sentOff(l, on)) return l;
     const before = snap(l);
     const moved = L.sub(l, now, off, on);
     return push({ ...moved, events: add(l, { m: minuteOf(l, game, now), k: "sub", off, on }) }, before);
@@ -49,7 +50,7 @@ export function hurt(l, game, now, rid, how, on = "") {
     if (!ok(l, rid) || !["limited", "out"].includes(how)) return l;
     const before = snap(l);
     let next = { ...l, hurt: { ...(l.hurt || {}), [rid]: how }, events: add(l, { m: minuteOf(l, game, now), k: "hurt", rid, how }) };
-    if (on && !(next.onField || []).includes(on) && next.hurt[on] !== "out") {
+    if (on && !(next.onField || []).includes(on) && next.hurt[on] !== "out" && !sentOff(l, on)) {
         next = L.sub(next, now, rid, on);
     } else {
         // Nobody to bring on: the spot stays empty and the player's minutes stop.
@@ -57,6 +58,37 @@ export function hurt(l, game, now, rid, how, on = "") {
         next = { ...c, onField: c.onField.map(x => (x === rid ? "" : x)) };
     }
     return push(next, before);
+}
+// A card (2026-12-20). Yellow: noted, the player stays on. Red: the player is sent off, the spot stays empty
+// (no one replaces a sent-off player) and their minutes stop.
+export function card(l, game, now, rid, c) {
+    if (!ok(l, rid) || !["y", "r"].includes(c)) return l;
+    const before = snap(l);
+    let next = { ...l, events: add(l, { m: minuteOf(l, game, now), k: "card", rid, c }) };
+    if (c === "r") { const cr = L.credit(next, now); next = { ...cr, onField: cr.onField.map(x => (x === rid ? "" : x)) }; }
+    return push(next, before);
+}
+// Cards a player has this game: { y, r }.
+export function cardsOf(l, rid) {
+    const out = { y: 0, r: 0 };
+    for (const e of l.events || []) if (e.k === "card" && e.rid === rid) out[e.c] += 1;
+    return out;
+}
+// Sent off this game: can't come back on.
+export const sentOff = (l, rid) => (l.events || []).some(e => e.k === "card" && e.c === "r" && e.rid === rid);
+// The planned lineup for the next period, made legal: nobody marked Out or sent off goes on, and after
+// a red card the team stays one short for the rest of the game (no one replaces a sent-off player). If the
+// plan still fields too many, the field player (not slot 0, the keeper) with the most minutes sits.
+export function nextLineup(l, now) {
+    const reds = (l.events || []).filter(e => e.k === "card" && e.c === "r").length;
+    let row = (l.onField || []).map(r => (r && ((l.hurt || {})[r] === "out" || sentOff(l, r)) ? "" : r));
+    while (reds && row.filter(r => !r).length < reds) {
+        let best = -1;
+        row.forEach((r, i) => { if (i > 0 && r && (best < 0 || L.playedMs(l, now, r) > L.playedMs(l, now, row[best]))) best = i; });
+        if (best < 0) break;
+        row = row.map((r, i) => (i === best ? "" : r));
+    }
+    return row;
 }
 // Take back the last tap. Minutes already counted stay counted (the clock kept running).
 export function undo(l, now) {
@@ -71,7 +103,7 @@ export const lastEvent = l => (l.events || [])[(l.events || []).length - 1] || n
 // The bench: the squad not on the field and not out, fewest minutes first.
 export function bench(l, squad, now) {
     const on = new Set(l.onField || []);
-    return squad.filter(r => !on.has(r) && (l.hurt || {})[r] !== "out").sort((a, b) => L.playedMs(l, now, a) - L.playedMs(l, now, b));
+    return squad.filter(r => !on.has(r) && (l.hurt || {})[r] !== "out" && !sentOff(l, r)).sort((a, b) => L.playedMs(l, now, a) - L.playedMs(l, now, b));
 }
 // Plain words for an event, given a name lookup.
 export function eventText(ev, name, opp = "") {
@@ -79,6 +111,7 @@ export function eventText(ev, name, opp = "") {
     if (ev.k === "them") return `${opp || "Their"} goal`;
     if (ev.k === "sub") return `${name(ev.off)} off, ${name(ev.on)} on`;
     if (ev.k === "hurt") return `${name(ev.rid)} hurt, ${ev.how === "out" ? "out for today" : "limited"}`;
+    if (ev.k === "card") return `${ev.c === "r" ? "Red" : "Yellow"} card, ${name(ev.rid)}`;
     return "";
 }
 // When the clock's saved state is read back, keep only well-formed tracking fields.

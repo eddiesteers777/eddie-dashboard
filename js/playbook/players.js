@@ -2,6 +2,7 @@
 import "./shell.js";
 import * as P from "./profileModel.js";
 import * as GL from "./gameLogModel.js";
+import * as TR from "./trackModel.js";
 import { loadAll, saveLog, h, toast, profileHref } from "./pfData.js";
 
 const $ = id => document.getElementById(id);
@@ -66,6 +67,12 @@ function drawGames() {
         card.append(h("p", "pb-hint", g.goals.length ? "Goals: " + scorers : "No goals for us."));
         const mins = Object.entries(g.mins).sort((a, b) => b[1] - a[1]);
         if (mins.length) card.append(h("p", "pb-hint", "Minutes: " + mins.map(([id, m]) => `${nameOf(id) || "?"} ${m}`).join(", ")));
+        // How it went (2026-12-20): the timeline saved with the game, read only.
+        if (g.events && g.events.length) {
+            const tl = h("ol", "lv-tl pf-tl");
+            for (const e of g.events) { const li = h("li", "lv-tl-" + (e.k === "card" ? "c" + e.c : e.k)); li.append(h("span", "lv-log-m", e.m + "′"), h("span", "", TR.eventText(e, id => (id === "own" ? "own goal" : nameOf(id) || "?"), g.opp))); tl.append(li); }
+            card.append(h("p", "pf-tl-h", "How it went"), tl);
+        }
         // The score, then one row per goal: who scored, who assisted.
         const score = h("div", "pf-score");
         const us = h("input"); us.type = "number"; us.min = "0"; us.max = "99"; us.value = g.us; us.inputMode = "numeric"; us.setAttribute("aria-label", "Our goals");
