@@ -27,7 +27,7 @@
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
-    <script>try{if(localStorage.getItem("sb-account-storage-owner"))document.documentElement.classList.add("pb-app")}catch(e){}</script>
+    <script>try{var o=localStorage.getItem("sb-account-storage-owner");if(o){document.documentElement.classList.add("pb-app");if(localStorage.getItem("sb-playbook-owner")!==o){document.documentElement.classList.add("pb-wait");setTimeout(function(){document.documentElement.classList.remove("pb-wait")},25000)}}}catch(e){}</script>
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" href="icons/favicon-32.png">
 

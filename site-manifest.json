@@ -588,6 +588,7 @@
     "js/playbook/theme.js",
     "js/playbook/tonightModel.js",
     "js/playbook/trackModel.js",
+    "js/playbook/unsentModel.js",
     "js/playbook/view.js",
     "js/playbook/weekModel.js"
   ],

@@ -82,7 +82,9 @@ test("sign-out and account switches clear Playbook work that is linked to an acc
     const src = readFileSync(new URL("../js/auth.js", import.meta.url), "utf8");
     assert.match(src, /sb-playbook-owner/);
     assert.match(src, /clearLinkedPlaybook\(\);/);
-    assert.match(src, /key !== "sb-playbook-theme"/);
+    assert.match(src, /PLAYBOOK_KEEP = new Set\(\["sb-playbook-theme"/);
+    // Unsent changes are kept aside for the same account, never silently lost (2026-12-21).
+    assert.match(src, /unsentPlaybookKeys\(localStorage\)/);
 });
 
 import * as TM from "../js/playbook/teamModel.js";

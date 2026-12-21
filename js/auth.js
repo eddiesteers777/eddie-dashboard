@@ -17,6 +17,7 @@ import { trail } from "./signInTrail.js";
 import { withTimeout } from "./syncTimeout.js";
 import { retryOnNetworkError } from "./signInRetry.js";
 import { buildAuthUrl, newState, useRedirectSignIn } from "./googleRedirect.js";
+import { unsentPlaybookKeys } from "./playbook/unsentModel.js";
 
 // ?signincheck shows the sign-in steps on screen (js/signInCheck.js).
 try {
@@ -187,12 +188,21 @@ export function clearAccountSensitiveBrowserState() {
 // Southbound Playbook work (js/playbook/cloud.js) belongs to the device until it is linked to an
 // account (sb-playbook-owner). A guest's work survives sign-in and is offered to the account;
 // work already linked leaves with the account on sign-out or an account switch.
+// Changes not yet sent to the account (offline, or in the seconds before the session ended) are
+// kept aside for that same account (sb-playbook-unsent) and go back in when it signs in again
+// (js/playbook/cloud.js). The Playbook pages show a "signed out" notice from sb-playbook-signedout.
+const PLAYBOOK_KEEP = new Set(["sb-playbook-theme", "sb-playbook-unsent", "sb-playbook-signedout"]);
+let explicitSignOut = false;
 function clearLinkedPlaybook() {
     try {
-        if (!localStorage.getItem("sb-playbook-owner")) return;
+        const owner = localStorage.getItem("sb-playbook-owner");
+        if (!owner) return;
+        const unsent = unsentPlaybookKeys(localStorage);
+        if (Object.keys(unsent).length) localStorage.setItem("sb-playbook-unsent", JSON.stringify({ uid: owner, at: Date.now(), keys: unsent }));
+        localStorage.setItem("sb-playbook-signedout", JSON.stringify({ at: Date.now(), intentional: explicitSignOut }));
         for (let i = localStorage.length - 1; i >= 0; i--) {
             const key = localStorage.key(i);
-            if (key?.startsWith("sb-playbook-") && key !== "sb-playbook-theme") localStorage.removeItem(key);
+            if (key?.startsWith("sb-playbook-") && !PLAYBOOK_KEEP.has(key)) localStorage.removeItem(key);
         }
     } catch { /* storage unavailable */ }
 }
@@ -382,6 +392,7 @@ export async function login() {
 
 export async function logout() {
 
+    explicitSignOut = true;
     try {
 
         await signOut(auth);

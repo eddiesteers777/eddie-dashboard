@@ -1433,3 +1433,21 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .tn-shuffle{width:100%;margin-top:8px}
 .pr-setup [hidden]{display:none!important}
 .pr-sheet [hidden]{display:none!important}
+
+/* Sign-in and sync (2026-12-21): loading cover while a device waits for the account's copy,
+   the signed-out notice, and the slow/offline note. js/playbook/cloud.js adds them. */
+html.pb-wait #main > :not(.pb-loading){visibility:hidden}
+.pb-loading{display:flex;align-items:center;gap:10px;margin:18px 0;padding:14px 16px;border-radius:12px;background:var(--pb-card);border:1px solid var(--pb-line,rgba(214,228,240,.18));color:var(--pb-text);font:500 15px var(--font-body)}
+.pb-loading-dot{width:10px;height:10px;border-radius:50%;background:var(--pb-act);animation:pb-pulse 1s ease-in-out infinite;flex:0 0 auto}
+@media (prefers-reduced-motion:reduce){.pb-loading-dot{animation:none}}
+.pb-signedout{margin:14px 0;padding:14px 16px;border-radius:12px;background:var(--pb-card);border:1px solid var(--pb-act);color:var(--pb-text);font:400 15px/1.45 var(--font-body)}
+.pb-signedout p{margin:0 0 10px;color:var(--pb-text)}
+.pb-signedout strong{color:var(--pb-text)}
+.pb-guestnote{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--pb-act);background:var(--pb-card);border-radius:6px;color:var(--pb-text);font:400 14px/1.4 var(--font-body)}
+.pb-guestnote button{min-height:44px;margin-left:4px;padding:0 6px;background:none;border:0;color:var(--pb-act);font:600 14px var(--font-body);text-decoration:underline;cursor:pointer}
+:root.pb-light .pb-guestnote button{color:#0F2019}
+.pb-signedout-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pb-signedout-acts .pb-tab{min-height:44px;color:var(--pb-text)}
+.pb-notice{margin:12px 0}
+.pb-syncstat[data-state="signedout"]{color:var(--pb-act)}
+body.pb-has-dock .pb-refresh{bottom:calc(88px + env(safe-area-inset-bottom))}
