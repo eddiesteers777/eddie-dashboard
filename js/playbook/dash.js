@@ -81,7 +81,7 @@ function draw() {
 
     const nb = P.recentBests(data);
     if (nb.length) {
-        const s5 = sec("New bests this week"), chips = h("div", "pd-bests");
+        const s5 = sec("New bests, last 7 days"), chips = h("div", "pd-bests");
         for (const b of nb.slice(0, 4)) { const a = link(profileHref(b.rid), "pd-best", null); a.append(h("b", "", `${b.name} · ${b.what} ${b.now}`), h("span", "", ` (was ${b.was})`)); chips.append(a); }
         s5.append(chips); out.push(s5);
     }

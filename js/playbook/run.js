@@ -47,8 +47,29 @@ function planFrom(practice, drills) {
     const by = new Map(drills.map(d => [d.id, d]));
     return R.newRun(practice.items.filter(i => by.has(i.drillId)).map(i => {
         const d = by.get(i.drillId);
-        return { name: d.name, minutes: i.minutes, note: d.points && d.points[0] ? d.points[0] : "", setup: d.setup || "", points: d.points || [] };
+        return { drillId: d.id, name: d.name, minutes: i.minutes, note: d.points && d.points[0] ? d.points[0] : "", setup: d.setup || "", points: d.points || [] };
     }), practice.title, Date.now());
+}
+// Which plan a run came from: a saved practice's id, or "draft" (the planner's current practice).
+const withSrc = (r, src) => (r ? { ...r, src } : r);
+// After a drag on the field, the planner shows the same order (the saved practice and the open draft).
+function syncOrderBack() {
+    if (!run || !run.src) return;
+    try {
+        const openId = localStorage.getItem(KEYS.practiceId) || "";
+        const ids = new Set([run.src === "draft" ? openId : run.src].filter(Boolean));
+        if (ids.size) {
+            const list = P.parsePracticeList(localStorage.getItem(KEYS.practices) || "") || [];
+            let changed = false;
+            const next = list.map(it => { if (!ids.has(it.id)) return it; const p = R.reorderPractice(it.practice, run); if (p !== it.practice) { changed = true; return { ...it, practice: p, updatedAt: Date.now() }; } return it; });
+            if (changed) localStorage.setItem(KEYS.practices, P.serializePracticeList(next));
+        }
+        if (run.src === "draft" || run.src === openId) {
+            const cur = P.parsePractice(JSON.parse(localStorage.getItem(KEYS.practice) || "null"));
+            const p = cur && R.reorderPractice(cur, run);
+            if (p && p !== cur) localStorage.setItem(KEYS.practice, JSON.stringify(p));
+        }
+    } catch { /* the run keeps its order; the planner keeps the old one */ }
 }
 const save = () => { try { run ? localStorage.setItem(KEYS.run, R.serializeRun(run)) : localStorage.removeItem(KEYS.run); } catch {} };
 const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); };
@@ -94,7 +115,7 @@ function renderList() {
                 const next = R.move(run, i, i + dir);
                 if (next === run) return;
                 const to = next.items.indexOf(it);
-                apply(next);
+                apply(next); syncOrderBack();
                 const again = $("rnList").children[to]?.querySelector(".rn-grip"); if (again) again.focus();
             };
             li.append(g);
@@ -117,7 +138,7 @@ function renderList() {
             sorter = m.default.create(list, {
                 handle: ".rn-grip", draggable: ".rn-item", animation: calm ? 0 : 160, forceFallback: true,
                 ghostClass: "rn-ghost", chosenClass: "rn-chosen", fallbackClass: "rn-drag",
-                onEnd: e => { if (run && e.oldIndex !== e.newIndex) apply(R.move(run, e.oldIndex, e.newIndex)); else render(); }
+                onEnd: e => { if (run && e.oldIndex !== e.newIndex) { apply(R.move(run, e.oldIndex, e.newIndex)); syncOrderBack(); } else render(); }
             });
         }).catch(() => { sorter = null; });
     }
@@ -194,7 +215,7 @@ function fillMine(box, emptyEl) {
     for (const it of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
         const li = h("li", "pb-item"); li.append(h("b", "", it.name), h("small", "", `${it.practice.items.length} drills · ${it.practice.total} min`));
         const row = h("div", "pb-row"), b = h("button", "pb-btn pb-primary", "Run this"); b.type = "button";
-        b.onclick = () => { const r = planFrom(it.practice, loadDrills()); if (!r.items.length) return toast("That plan has no drills"); buzzed = -1; missed = -1; apply(r); window.scrollTo(0, 0); };
+        b.onclick = () => { const r = withSrc(planFrom(it.practice, loadDrills()), it.id); if (!r.items.length) return toast("That plan has no drills"); buzzed = -1; missed = -1; apply(r); window.scrollTo(0, 0); };
         row.append(b); li.append(row); box.append(li);
     }
 }
@@ -205,7 +226,7 @@ function init() {
     if (want) {
         try {
             const hit = P.parsePracticeList(localStorage.getItem(KEYS.practices) || "").find(p => p.id === want);
-            const r = hit ? planFrom(hit.practice, loadDrills()) : null;
+            const r = hit ? withSrc(planFrom(hit.practice, loadDrills()), hit.id) : null;
             if (r && r.items.length) { run = r; save(); } else toast("That plan has no drills");
         } catch {}
         try { history.replaceState(null, "", "playbook-run.html"); } catch {}
@@ -215,7 +236,7 @@ function init() {
     else if (saved) { run = R.fillDetails(saved, loadDrills()); if (run !== saved) save(); }
     else {
         let pr = null; try { pr = P.parsePractice(JSON.parse(localStorage.getItem(KEYS.practice) || "null")); } catch {}
-        const r = pr ? planFrom(pr, loadDrills()) : null;
+        const r = pr ? withSrc(planFrom(pr, loadDrills()), "draft") : null;
         run = r && r.items.length ? r : null;
         if (run) save();
     }
@@ -228,7 +249,7 @@ function init() {
         if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Tap again to start over"; setTimeout(() => { b.dataset.arm = ""; b.textContent = "Start over"; }, 3000); return; }
         b.dataset.arm = ""; b.textContent = "Start over";
         let pr = null; try { pr = P.parsePractice(JSON.parse(localStorage.getItem(KEYS.practice) || "null")); } catch {}
-        const r = pr ? planFrom(pr, loadDrills()) : null;
+        const r = pr ? withSrc(planFrom(pr, loadDrills()), "draft") : null;
         buzzed = -1; missed = -1; apply(r && r.items.length ? r : null);
     };
     checkMissed();

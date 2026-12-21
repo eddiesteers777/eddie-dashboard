@@ -160,7 +160,7 @@ function fillRosterSelect(b, sel) {
     const box = $("selRoster"), roster = readRoster();
     const placed = new Set(b.home.filter(p => p.rid && p.id !== sel.id).map(p => p.rid));
     box.replaceChildren(new Option(roster.length ? "Not from roster" : "Roster is empty", ""));
-    for (const p of roster) if (p.id === sel.rid || (p.here && !placed.has(p.id))) box.add(new Option(p.name + (p.num != null ? ` #${p.num}` : "") + (p.here ? "" : " (away)"), p.id));
+    for (const p of roster) if (p.id === sel.rid || (R.isAvailable(p) && !placed.has(p.id))) box.add(new Option(p.name + (p.num != null ? ` #${p.num}` : "") + (p.here ? "" : " (away)"), p.id));
     box.value = sel.rid || "";
 }
 

@@ -80,6 +80,7 @@ export function suggestTonight({ drills, players = 16, total = 75, theme = "", p
 }
 
 // Warm-up and cool-down keep their own minutes; the middle blocks take up the rest.
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function finish(items, total, notes) {
     const ends = i => i.slot === "Warm-up" || i.slot === "Cool-down";
     const fixed = items.filter(ends).reduce((a, i) => a + i.minutes, 0);
@@ -90,9 +91,14 @@ function finish(items, total, notes) {
 }
 
 // Repeat last: the newest saved practice, fitted to tonight's minutes and headcount.
-export function repeatLast({ practices, drills, players = 16, total = 75 }) {
-    const last = [...(practices || [])].sort((a, b) =>
-        String(b.practice?.date || "").localeCompare(String(a.practice?.date || "")) || (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+// "Last" is the newest one dated today or before (2026-12-21 audit: a practice planned for a later
+// date was picked as "last"); only when every saved practice is in the future does the newest saved win.
+export function repeatLast({ practices, drills, players = 16, total = 75, today = "" }) {
+    const day = today || localDay();
+    const byDate = (a, b) => String(b.practice?.date || "").localeCompare(String(a.practice?.date || "")) || (b.updatedAt || 0) - (a.updatedAt || 0);
+    const all = [...(practices || [])];
+    const past = all.filter(p => !p.practice?.date || String(p.practice.date) <= day).sort(byDate);
+    const last = past[0] || all.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
     if (!last) return { items: [], notes: ["No saved practice to repeat yet."], activeTotal: 0, from: null };
     const byId = new Map((drills || []).map(d => [d.id, d]));
     const notes = [];

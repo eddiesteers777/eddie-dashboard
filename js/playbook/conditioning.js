@@ -169,7 +169,7 @@ $("cdSound").onclick = async () => {
     const o = u.ctx.createOscillator(), g = u.ctx.createGain(), at = u.ctx.currentTime + 0.05;
     o.frequency.value = 880; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.6, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.4);
     o.connect(g).connect(u.ctx.destination); o.start(at); o.stop(at + 0.45);
-    $("cdDiag").textContent = audioReport(u); $("cdDiag").hidden = false;
+    if (/[?&]soundcheck\b/.test(location.search)) { $("cdDiag").textContent = audioReport(u); $("cdDiag").hidden = false; } // opt-in readout only
     toast(u.running ? "Did you hear it? " + SOUND_HINT : SOUND_HINT);
     setTimeout(() => releaseAudio(u.ctx), 1200);
 };

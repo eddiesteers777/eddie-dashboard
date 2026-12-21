@@ -32,7 +32,7 @@ const hasLineup = !!(session?.game && session.game.lineups.flat().some(Boolean))
 const game = session?.game ? session.game : { ...G.newGame(), squad: roster.map(p => p.id) };
 const squad = (game.squad && game.squad.length ? game.squad : roster.map(p => p.id)).filter(rid => nameOf(rid));
 
-let live = null, lock = null, buzzed = -1, tick = 0, tickCount = 0;
+let live = null, lock = null, buzzed = -1, tick = 0, tickCount = 0, startEarlyOk = false;
 const save = () => { try { live ? localStorage.setItem(KEYS.live, L.serializeLive(live)) : localStorage.removeItem(KEYS.live); } catch { /* clock still runs this visit */ } };
 const apply = next => { live = next; save(); saveGame(); render(); };
 const now = () => Date.now();
@@ -60,7 +60,9 @@ function render() {
         return;
     }
     show(false);
-    $("sub").textContent = opp() ? `${session?.site === "away" ? "at" : "vs"} ${opp()}` : "";
+    // A game on another day says which day (2026-12-21 audit: a Jan 9 game read as today's game).
+    const away = date === today ? "" : `${new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}${date > today ? ` · in ${S.daysBetween(today, date)} days` : ""}`;
+    $("sub").textContent = [opp() ? `${session?.site === "away" ? "at" : "vs"} ${opp()}` : "", away].filter(Boolean).join(" · ");
     $("lvThemName").textContent = opp() || "Them";
     $("lvEdit").href = `playbook-game.html?date=${date}`;
     const over = L.isOver(live, now()), fin = L.isFinal(live);
@@ -303,7 +305,13 @@ function wire() {
             next = { ...next, onField: TR.nextLineup(next, now()) };
             return apply(L.isFinal(next) ? next : L.start(next, now()));
         }
-        if (live.status === "ready") { keepAwake(true); return apply(L.start(live, now())); }
+        if (live.status === "ready") {
+            if (date > today && live.period === 0 && !startEarlyOk) {
+                return sbConfirm(`This game is on ${new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, not today. The minutes will be saved to that game. Start the clock anyway?`, { title: "Not game day yet", confirmLabel: "Start anyway" })
+                    .then(ok => { if (ok) { startEarlyOk = true; $("lvMain").click(); } });
+            }
+            keepAwake(true); return apply(L.start(live, now()));
+        }
         if (live.status === "running") { keepAwake(false); return apply(L.pause(live, now())); }
         keepAwake(true); apply(L.resume(live, now()));
     };

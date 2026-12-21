@@ -80,7 +80,9 @@ function renderMonth() {
     for (const week of S.monthWeeks(team, selected)) for (const d of week) {
         const c = h("button", "ss-cell" + (d.inMonth ? "" : " out") + (d.date === selected ? " sel" : "") + (d.date === today ? " today" : "")); c.type = "button";
         const items = d.items.filter(i => !i.cancelled), game = items.some(S.isGame), prac = items.some(i => i.kind === "practice"), cond = items.some(i => i.kind === "conditioning");
-        c.setAttribute("aria-label", `${fmtDate(d.date, { weekday: "long", month: "long", day: "numeric" })}${game ? ", game" : ""}${prac ? ", practice" : ""}${cond ? ", conditioning" : ""}`);
+        // Cancelled days stay on the calendar, crossed out, and never count (2026-12-21 audit).
+        const off = d.items.filter(i => i.cancelled);
+        c.setAttribute("aria-label", `${fmtDate(d.date, { weekday: "long", month: "long", day: "numeric" })}${game ? ", game" : ""}${prac ? ", practice" : ""}${cond ? ", conditioning" : ""}${off.length ? ", cancelled practice" : ""}`);
         c.append(h("span", "ss-n", String(Number(d.date.slice(8)))));
         const lines = h("span", "ss-lines"), dots = h("span", "ss-dots");
         for (const s of items) {
@@ -88,6 +90,7 @@ function renderMonth() {
             lines.append(h("span", "ss-ev " + cl + (isG && away ? " away" : ""), isG ? `${tm}${away ? "@ " : ""}${S.opponent(s) || "Game"}` : `${tm}${s.kind === "conditioning" ? "Conditioning" : "Practice"}`));
             dots.append(h("span", "ss-dot" + (cl === "p" ? "" : " " + cl)));
         }
+        for (const s of off) lines.append(h("span", "ss-ev x", `${s.time ? fmtTime(s.time).replace(":00", "").replace(" ", "").toLowerCase() + " " : ""}Cancelled`));
         c.append(lines, dots);
         c.onclick = () => { selected = d.date; render(); revealDay(); };
         grid.append(c);
@@ -102,7 +105,7 @@ function renderNext() {
     const big = h("div", "ss-big"); big.append(h("b", "", String(n.days)), h("small", "", n.days === 1 ? "DAY" : "DAYS"));
     const where = [SITE[s.site], s.place].filter(Boolean).join(" · "), arrive = s.arrive ? `Arrive ${fmtTime(s.arrive)}` : "";
     box.append(big, h("div", "ss-k", `Next game · ${fmtDate(s.date, { weekday: "short", month: "short", day: "numeric" })}${s.time ? " · " + fmtTime(s.time) : ""}`),
-        h("h2", "", S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Game"), h("p", "", [where, arrive].filter(Boolean).join(" · ") || "Add kickoff and place with Edit"));
+        h("h2", "", S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Game"), h("p", "", [where, arrive].filter(Boolean).join(" · ") || (s.time ? "Add place with Edit" : "Add kickoff and place with Edit")));
     const chips = h("div", "ss-chips");
     if (count) chips.append(h("span", "ss-chip", `Scheduled practice days before it: ${count.have} of ${count.need}`));
     chips.append(h("span", "ss-chip", s.game && s.game.lineups.some(r => r.some(Boolean)) ? "Lineup set" : "Lineup not set"));
@@ -118,7 +121,9 @@ function renderStrip(monday) {
         const game = d.items.some(S.isGame), prac = d.items.some(i => i.kind === "practice" && !i.cancelled);
         b.setAttribute("aria-label", `${fmtDate(d.date, { weekday: "long", month: "long", day: "numeric" })}${game ? ", game" : ""}${prac ? ", practice" : ""}`);
         if (Rules.forDay(sugs(), d.date).length) b.classList.add("sug");
-        b.append(h("small", "", fmtDate(d.date, { weekday: "narrow" })), h("b", "", String(Number(d.date.slice(8)))), h("em", "", game ? "GAME" : prac ? "•" : ""));
+        const offDay = !game && !prac && d.items.some(i => i.cancelled);
+        if (offDay) b.setAttribute("aria-label", b.getAttribute("aria-label") + ", practice cancelled");
+        b.append(h("small", "", fmtDate(d.date, { weekday: "narrow" })), h("b", "", String(Number(d.date.slice(8)))), h("em", offDay ? "x" : "", game ? "GAME" : prac ? "•" : offDay ? "Off" : ""));
         b.onclick = () => { selected = d.date; render(); };
         strip.append(b);
     }
@@ -181,7 +186,8 @@ function renderDay() {
 
 function render() {
     $("ssEmpty").hidden = true; $("ssBody").hidden = false; // the calendar is always there: an empty season is just an empty calendar
-    const upcoming = team.sessions.filter(s => s.date >= today && s.kind !== "other");
+    // Cancelled days show on the calendar but never count (the same rule as "practice days before it").
+    const upcoming = team.sessions.filter(s => s.date >= today && s.kind !== "other" && !s.cancelled);
     const ng = upcoming.filter(s => s.kind === "game").length, np = upcoming.filter(s => s.kind === "practice").length, nc = upcoming.filter(s => s.kind === "conditioning").length;
     $("ssSub").textContent = upcoming.length ? `${ng} ${ng === 1 ? "game" : "games"} · ${np} ${np === 1 ? "practice" : "practices"}${nc ? ` · ${nc} conditioning` : ""} ahead` : "";
     $("ssBody").classList.toggle("is-month", view === "month");

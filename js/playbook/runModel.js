@@ -11,6 +11,7 @@ export function newRun(items, title = "Practice", now = 0) {
     const list = (items || []).slice(0, MAX_ITEMS).filter(i => i && typeof i.name === "string").map(i => {
         const it = { name: i.name.slice(0, 80), minutes: clamp(Math.round(Number(i.minutes)) || 10, 1, 90), note: typeof i.note === "string" ? i.note.slice(0, 160) : "" };
         if (typeof i.setup === "string" && i.setup.trim()) it.setup = i.setup.trim().slice(0, 240);
+        if (typeof i.drillId === "string" && i.drillId) it.drillId = i.drillId.slice(0, 40);
         if (Array.isArray(i.points)) { const p = i.points.filter(x => typeof x === "string" && x.trim()).slice(0, 3).map(x => x.trim().slice(0, 100)); if (p.length) it.points = p; }
         return it;
     });
@@ -153,8 +154,22 @@ export function parseRun(text) {
     const status = ["ready", "running", "paused", "finished"].includes(o.status) ? o.status : "ready";
     let active = isNum(o.active) ? Math.round(Number(o.active)) : base.active;
     if (active >= n || active < -1 || (active >= 0 && done[active])) active = firstOpen(done, skipped);
-    const r = { ...base, sound: o.sound !== false, done, skipped, extra, active, status: active < 0 ? "finished" : status === "finished" ? "ready" : status, endAt: Number(o.endAt) || 0, leftMs: Number(o.leftMs) || 0 };
+    const r = { ...base, ...(typeof o.src === "string" && o.src ? { src: o.src.slice(0, 60) } : {}), sound: o.sound !== false, done, skipped, extra, active, status: active < 0 ? "finished" : status === "finished" ? "ready" : status, endAt: Number(o.endAt) || 0, leftMs: Number(o.leftMs) || 0 };
     if (r.active >= 0 && r.status === "ready") r.leftMs = lengthMs(r, r.active);
     if (r.active >= 0 && r.status === "paused" && !(r.leftMs > -1e9)) r.leftMs = lengthMs(r, r.active);
     return r;
+}
+
+// A reorder on the field goes back to the plan it came from (2026-12-21 audit). The plan's items take
+// the run's order by drill; any plan item the run doesn't hold keeps its place at the end.
+export function reorderPractice(practice, r) {
+    if (!practice || !Array.isArray(practice.items) || !r) return practice;
+    const pool = practice.items.slice(), out = [];
+    for (const it of r.items) {
+        if (!it.drillId) continue;
+        const k = pool.findIndex(x => x.drillId === it.drillId);
+        if (k >= 0) out.push(pool.splice(k, 1)[0]);
+    }
+    const next = [...out, ...pool];
+    return next.every((x, i) => x === practice.items[i]) ? practice : { ...practice, items: next };
 }

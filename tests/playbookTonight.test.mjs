@@ -83,3 +83,13 @@ test("Repeat last copies the newest practice, refits it and drops drills that do
     assert.deepEqual([...recentDrillIds(practices, 1)].sort(), [small.id, big.id, "d999"].sort());
     assert.equal(repeatLast({ practices: [], drills }).from, null);
 });
+
+test("Repeat last skips a practice planned for a later date", () => {
+    const small = drills.find(d => d.name === "4v2 rondo");
+    const practices = [
+        { id: "p1", name: "Ran Monday", updatedAt: 1, practice: { date: "2026-12-14", items: [{ drillId: small.id, minutes: 10 }] } },
+        { id: "p2", name: "Planned for January", updatedAt: 5, practice: { date: "2027-01-05", items: [{ drillId: small.id, minutes: 10 }] } }
+    ];
+    assert.equal(repeatLast({ practices, drills, players: 10, total: 30, today: "2026-12-21" }).from.name, "Ran Monday");
+    assert.equal(repeatLast({ practices: [practices[1]], drills, players: 10, total: 30, today: "2026-12-21" }).from.name, "Planned for January");
+});

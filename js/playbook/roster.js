@@ -23,7 +23,14 @@ function render() {
     const sampled = S.hasSample(roster, readTeam());
     $("sampleBar").hidden = !sampled; $("sampleTry").hidden = roster.length > 0;
     const here = R.available(roster).length;
-    $("count").textContent = roster.length ? `${here} here of ${roster.length}` : "";
+    const outN = roster.filter(p => p.here !== false && p.status === "out").length;
+    $("count").textContent = roster.length ? `${here} here of ${roster.length}${outN ? ` · ${outN} out` : ""}` : "";
+    // Two players with one shirt number: say so (2026-12-21 audit).
+    const dup = R.duplicateNumbers(roster);
+    let warn = $("dupNums");
+    if (!warn) { warn = h("p", "pb-hint pb-warn"); warn.id = "dupNums"; warn.setAttribute("role", "status"); $("list").before(warn); }
+    warn.hidden = !dup.length;
+    warn.textContent = dup.map(d => `#${d.num} is on ${d.names.join(" and ")}`).join(". ") + (dup.length ? ". Give each player their own number." : "");
     $("empty").hidden = roster.length > 0;
     if (!roster.length && !render.pasted) { render.pasted = true; $("paste").open = true; }
     const list = $("list"); list.replaceChildren();
@@ -97,7 +104,9 @@ function wire() {
         const f = $("form").elements;
         const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, status: f.status.value, back: f.status.value ? f.back.value : "", here: editing ? roster.find(x => x.id === editing).here : true });
         if (!r.id) return toast("Add a name");
-        write(r.list); $("editor").close(); toast("Saved");
+        write(r.list); $("editor").close();
+        const clash = R.duplicateNumbers(r.list).find(d => d.names.includes(f.name.value.trim()));
+        toast(clash ? `Saved. #${clash.num} is also on ${clash.names.filter(n => n !== f.name.value.trim()).join(", ")}` : "Saved");
     };
     $("more").onclick = () => $("moreDlg").showModal();
     $("mClose").onclick = () => $("moreDlg").close();

@@ -165,3 +165,11 @@ test("the chime setting is on by default and survives a reload", () => {
     assert.equal(R.parseRun(R.serializeRun(R.setSound(r, false))).sound, false);
     assert.equal(R.parseRun(R.serializeRun(r)).sound, true);
 });
+
+import { reorderPractice } from "../js/playbook/runModel.js";
+test("a reorder on the field goes back to the plan by drill", () => {
+    const practice = { title: "T", items: [{ drillId: "a", minutes: 10 }, { drillId: "b", minutes: 15 }, { drillId: "c", minutes: 5 }, { drillId: "z", minutes: 5 }] };
+    const run = { items: [{ drillId: "a" }, { drillId: "c" }, { drillId: "b" }] };
+    assert.deepEqual(reorderPractice(practice, run).items.map(i => i.drillId), ["a", "c", "b", "z"]);
+    assert.equal(reorderPractice(practice, { items: practice.items }), practice); // same order: unchanged
+});

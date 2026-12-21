@@ -1473,3 +1473,10 @@ body.pb-has-dock .dr-tray{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root.pb-light #main,:root.pb-light dialog.pb-dlg{--text:#0F2019;--text-secondary:#3E4C43;--text-dim:#3E4C43;--muted:#4A574E;--text-muted:#4A574E;--surface:#FBF8F1;--surface-light:#F2EDE1}
 .ss-cell.today.sel .ss-n{color:var(--on-primary,#13202B)}
 :root:not(.pb-light) .cm-chip-empty:not([aria-pressed="true"]){color:var(--pb-text)}
+
+/* Season: a cancelled practice stays on the calendar, crossed out (2026-12-21 audit). */
+.ss-ev.x{background:transparent;border:1px dashed var(--pb-line);color:var(--pb-muted);text-decoration:line-through}
+.ss-tile em.x{color:var(--pb-muted);text-decoration:line-through}
+.wk-none{margin:0 0 4px;color:var(--pb-muted);font:500 15px var(--font-body)}
+.pb-warn{color:var(--pb-text);border-left:3px solid var(--orange,#C98A5A);padding-left:10px}
+.pb-warn[hidden]{display:none}

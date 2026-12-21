@@ -58,8 +58,8 @@ function drawWeek() {
     }
     if (v.game) {
         const g = v.game, c = h("section", "wk-card game");
-        c.append(h("div", "wk-k", g.when || "Next game"), h("h2", "", g.title), h("div", "wk-count", g.count),
-            h("div", "wk-meta", [g.arrive && `Arrive ${g.arrive}`, g.where].filter(Boolean).join(" · ") || "Add kickoff and arrive time in Season"));
+        c.append(h("div", "wk-k", (g.thisWeek ? "" : "Coming up · ") + (g.when || "Next game")), h("h2", "", g.title), h("div", "wk-count", g.count),
+            h("div", "wk-meta", [g.arrive && `Arrive ${g.arrive}`, g.where].filter(Boolean).join(" · ") || (g.when.includes("·") ? "Add arrive time and place in Season" : "Add kickoff and arrive time in Season")));
         const act = h("div", "wk-act");
         act.append(g.hasLineup ? link(`playbook-live.html?date=${g.date}`, "pb-btn pb-primary", "Game clock") : link(`playbook-game.html?date=${g.date}`, "pb-btn pb-primary", "Set lineup"), g.hasLineup ? link(`playbook-game.html?date=${g.date}`, "pb-btn", "Game plan") : link("playbook-season.html", "pb-btn", "Details"));
         c.append(act); cards.push(c);
@@ -67,7 +67,7 @@ function drawWeek() {
     if (v.practice && !(t && t.kind === "practice" && v.practice.id === t.sid)) {
         const p = v.practice, plan = p.planId ? parsePracticeList(read(KEYS.practices) || "").find(x => x.id === p.planId) : null;
         const c = h("section", "wk-card prac");
-        c.append(h("div", "wk-k", "Next practice"), h("h2", "", p.when), h("div", "wk-meta", plan ? `${plan.name} · ${plan.practice.total} min` : "No plan yet"));
+        c.append(h("div", "wk-k", p.thisWeek ? "Next practice" : "Coming up · next practice"), h("h2", "", p.when), h("div", "wk-meta", plan ? `${plan.name} · ${plan.practice.total} min` : "No plan yet"));
         const act = h("div", "wk-act");
         act.append(plan ? link(`playbook-run.html?plan=${encodeURIComponent(plan.id)}`, "pb-btn pb-primary", "Run practice") : link("playbook-practice.html", "pb-btn pb-primary", "Plan it"), link("playbook-season.html", "pb-btn", "Edit"));
         c.append(act); cards.push(c);
@@ -79,6 +79,11 @@ function drawWeek() {
         cards.push(c);
         const all = document.getElementById("phAll");
         if (all) all.open = true; // first visit: show what the tools are
+    }
+    // Nothing left this week but something later: say so first, so a game weeks away never reads as this week's.
+    if (!t && !v.empty && !(v.game && v.game.thisWeek) && !(v.practice && v.practice.thisWeek)) {
+        const n = h("p", "wk-none", "Nothing else scheduled this week.");
+        cards.unshift(n);
     }
     box.replaceChildren(...cards);
 }

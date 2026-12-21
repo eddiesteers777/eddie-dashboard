@@ -1,7 +1,7 @@
 // Southbound Playbook home ("This week"): what is next, from the team schedule (pure; tests/playbookWeek.test.mjs).
 // Dates are "YYYY-MM-DD" and times "HH:MM" in the coach's own time.
 import { todayKey } from "./teamModel.js";
-import { nextGame, opponent, daysBetween } from "./seasonModel.js";
+import { nextGame, opponent, daysBetween, addDays } from "./seasonModel.js";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -32,17 +32,24 @@ export function countdown(date, time, now = new Date()) {
 
 const where = s => [s.site === "home" ? "Home" : s.site === "away" ? "Away" : s.site === "neutral" ? "Neutral" : "", s.place].filter(Boolean).join(" · ");
 
+// The last day (Sunday) of the week that holds this date, weeks running Monday to Sunday.
+export function weekEnd(date) {
+    const d = new Date(date + "T12:00:00");
+    return addDays(date, (7 - d.getDay()) % 7);
+}
+
 // The next scheduled game and the next practice, plus whether there is anything to show.
+// Each says whether it falls in this week (Monday to Sunday), so "This week" means this week.
 export function weekView(team, now = new Date()) {
     const today = todayKey(now);
     const ng = nextGame(team, today);
     let game = null;
     if (ng) {
         const s = ng.session, opp = opponent(s);
-        game = { id: s.id, date: s.date, title: opp ? `${s.site === "away" ? "at" : "vs"} ${opp}` : "Game", when: [dayText(s.date), timeText(s.time)].filter(Boolean).join(" · "), count: countdown(s.date, s.time, now), arrive: s.arrive ? timeText(s.arrive) : "", where: where(s), hasLineup: !!s.game && s.game.lineups.flat().some(Boolean) };
+        game = { id: s.id, date: s.date, title: opp ? `${s.site === "away" ? "at" : "vs"} ${opp}` : "Game", when: [dayText(s.date), timeText(s.time)].filter(Boolean).join(" · "), count: countdown(s.date, s.time, now), arrive: s.arrive ? timeText(s.arrive) : "", where: where(s), hasLineup: !!s.game && s.game.lineups.flat().some(Boolean), thisWeek: s.date <= weekEnd(today) };
     }
     const p = team.sessions.filter(s => s.kind === "practice" && !s.cancelled && s.date >= today).sort((a, b) => a.date.localeCompare(b.date) || (a.time || "99").localeCompare(b.time || "99"))[0];
-    const practice = p ? { id: p.id, date: p.date, planId: p.planId || "", when: [dayText(p.date), timeText(p.time)].filter(Boolean).join(" · "), count: countdown(p.date, p.time, now) } : null;
+    const practice = p ? { id: p.id, date: p.date, planId: p.planId || "", when: [dayText(p.date), timeText(p.time)].filter(Boolean).join(" · "), count: countdown(p.date, p.time, now), thisWeek: p.date <= weekEnd(today) } : null;
     return { game, practice, empty: !game && !practice };
 }
 

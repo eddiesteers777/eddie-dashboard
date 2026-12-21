@@ -34,7 +34,15 @@ export function savePlayer(list, player) {
 }
 export const deletePlayer = (list, id) => list.filter(p => p.id !== id);
 export const setHere = (list, id, here) => list.map(p => (p.id === id ? { ...p, here: Boolean(here) } : p));
-export const available = list => list.filter(p => p.here);
+// Here today and not marked Out (2026-12-21 audit: an injured player marked Out was counted as here).
+export const isAvailable = p => !!p && p.here !== false && p.status !== "out";
+export const available = list => list.filter(isAvailable);
+// Shirt numbers used by more than one player: [{ num, names }].
+export function duplicateNumbers(list) {
+    const by = new Map();
+    for (const p of list) if (p.num != null && p.num !== "") { const k = String(p.num); by.set(k, [...(by.get(k) || []), p.name]); }
+    return [...by].filter(([, n]) => n.length > 1).map(([num, names]) => ({ num, names }));
+}
 
 // "Marcus 10 MID" lines -> players. Number and position are optional, in any order after the name.
 // Several players can share a line when separated by commas or semicolons ("Marcus, Eli 7, Sam GK").
