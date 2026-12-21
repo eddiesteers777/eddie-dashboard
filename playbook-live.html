@@ -26,8 +26,8 @@
     <link rel="stylesheet" href="css/playbook.css">
 
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1c2834">
-    <script>try{var o=localStorage.getItem("sb-account-storage-owner");if(o){document.documentElement.classList.add("pb-app");if(localStorage.getItem("sb-playbook-owner")!==o){document.documentElement.classList.add("pb-wait");setTimeout(function(){document.documentElement.classList.remove("pb-wait")},25000)}}}catch(e){}</script>
+    <meta name="theme-color" content="#0F3220">
+    <script>try{var pbLook=localStorage.getItem("sb-playbook-theme");if(pbLook==="day"||(pbLook!=="night"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("pb-light");var o=localStorage.getItem("sb-account-storage-owner");if(o){document.documentElement.classList.add("pb-app");if(localStorage.getItem("sb-playbook-owner")!==o){document.documentElement.classList.add("pb-wait");setTimeout(function(){document.documentElement.classList.remove("pb-wait")},25000)}}}catch(e){}</script>
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" href="icons/favicon-32.png">
 
@@ -46,7 +46,7 @@
       <span class="pb-sub" id="sub"></span>
     </div>
   </header>
-  <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-live.html" class="pb-tab" aria-current="page">Game clock</a><a href="playbook-game.html" class="pb-tab">Game plan</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Switch between light and dark">Light</button></nav>
+  <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-live.html" class="pb-tab" aria-current="page">Game clock</a><a href="playbook-game.html" class="pb-tab">Game plan</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Colors: Auto, follows your phone. Tap for Day." title="Colors: Auto, follows your phone. Tap for Day.">Colors: Auto</button></nav>
 
   <div id="lvEmpty" class="lv-card lv-empty" hidden>
     <h2 id="lvEmptyH">No game to run</h2>

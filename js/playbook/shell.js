@@ -1,17 +1,19 @@
 // Southbound Playbook: shared page bits (theme switch, sync, clear button).
 // Each tool page imports this first, so signed-in work is pulled before the tool reads it.
-import { migrateOldKeys, applyTheme, toggleTheme, clearAll } from "./store.js";
+import { migrateOldKeys, applyTheme, toggleTheme, clearAll, themeChoice, THEME_LABELS } from "./store.js";
 import { startSync, afterClear, isSignedIn } from "./cloud.js";
 import { buildNav } from "./nav.js";
 
 migrateOldKeys();
 applyTheme();
 const label = () => {
-    const light = document.documentElement.classList.contains("pb-light");
-    document.querySelectorAll("[data-pb-theme]").forEach(b => { b.textContent = light ? "Dark" : "Light"; });
+    const c = themeChoice();
+    const say = { auto: "Colors: Auto, follows your phone. Tap for Day.", day: "Colors: Day. Tap for Night.", night: "Colors: Night. Tap for Auto." }[c];
+    document.querySelectorAll("[data-pb-theme]").forEach(b => { b.textContent = THEME_LABELS[c]; b.setAttribute("aria-label", say); b.title = say; });
 };
 label();
 document.querySelectorAll("[data-pb-theme]").forEach(b => b.addEventListener("click", () => { toggleTheme(); label(); }));
+document.addEventListener("pb-theme", label);
 
 // Sync status in the tab row: a plain label when signed in, a Sign in button for guests.
 const tabs = document.querySelector(".pb-tabs");
