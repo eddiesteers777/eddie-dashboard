@@ -65,10 +65,13 @@ export function fitnessOf(results, name, goals) {
     const bestMile = pool.reduce((b, d) => (!b || d.mile.seconds < b.mile.seconds ? d : b), null);
     const beeps = days.filter(d => d.beep && d.beep.level);
     const bestBeep = beeps.reduce((b, d) => (!b || beepVal(d.beep) > beepVal(b.beep) ? d : b), null);
+    const ags = days.filter(d => F.agilityBest(d.agility) !== null);
+    const bestAg = ags.reduce((b, d) => (!b || F.agilityBest(d.agility) < F.agilityBest(b.agility) ? d : b), null);
     const met = { mile: days.some(d => F.goalMet(d, goals).mile === true), beep: days.some(d => F.goalMet(d, goals).beep === true) };
     return {
         mile: miles.length ? { first: miles[0].mile.seconds, firstDate: miles[0].date, best: bestMile.mile.seconds, bestDate: bestMile.date, nonstop: !!bestMile.mile.nonstop, tests: miles.length, lastDate: miles[miles.length - 1].date } : null,
         beep: beeps.length ? { first: beepVal(beeps[0].beep), firstDate: beeps[0].date, best: beepVal(bestBeep.beep), bestDate: bestBeep.date, tests: beeps.length, lastDate: beeps[beeps.length - 1].date } : null,
+        agility: ags.length ? { first: F.agilityBest(ags[0].agility), firstDate: ags[0].date, best: F.agilityBest(bestAg.agility), bestDate: bestAg.date, tests: ags.length, lastDate: ags[ags.length - 1].date } : null,
         met, goals
     };
 }
@@ -79,6 +82,12 @@ export function mileChange(m) {
     if (!m || m.tests < 2) return "";
     const d = m.first - m.best;
     return d > 0 ? `${d >= 60 ? F.clockText(d) : d + " sec"} faster` : d < 0 ? "No faster yet" : "Same as Day 1";
+}
+export const agilityText = v => (v ? F.secText(v) : "");
+export function agilityChange(a) {
+    if (!a || a.tests < 2) return "";
+    const d = Math.round((a.first - a.best) * 100) / 100;
+    return d > 0 ? `${F.secText(d)} sec faster` : "Same as Day 1";
 }
 export function beepChange(b) {
     if (!b || b.tests < 2) return "";

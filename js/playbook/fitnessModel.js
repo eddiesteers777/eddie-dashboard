@@ -59,7 +59,7 @@ export const clockText = sec => Number.isFinite(sec) && sec >= 0 ? `${Math.floor
 const cleanName = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 40);
 export function setResult(list, { name, date, test, value }) {
     const n = cleanName(name);
-    if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !["mile", "beep"].includes(test)) return list;
+    if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !["mile", "beep", "agility"].includes(test)) return list;
     const key = x => x.name.toLowerCase() === n.toLowerCase() && x.date === date;
     const row = list.find(key) || { name: n, date };
     const next = { ...row };
@@ -67,6 +67,11 @@ export function setResult(list, { name, date, test, value }) {
         const sec = Number(value?.seconds);
         next.mile = { seconds: Number.isFinite(sec) && sec > 0 && sec <= 3600 ? Math.round(sec) : null, nonstop: !!value?.nonstop };
         if (value?.dnf) next.mile = { seconds: null, nonstop: false, dnf: true };
+    } else if (test === "agility") {
+        const tries = (Array.isArray(value?.tries) ? value.tries : []).slice(0, AGILITY_MAX_TRIES).map(cleanTry);
+        while (tries.length && tries[tries.length - 1] === null) tries.pop();
+        if (!tries.length) { delete next.agility; return [...list.filter(x => !key(x)), ...(next.mile || next.beep ? [next] : [])].slice(-400); }
+        next.agility = { tries };
     } else {
         const level = Math.round(Number(value?.level)), shuttle = Math.round(Number(value?.shuttle));
         next.beep = { level: level >= 0 && level <= MAX_LEVEL ? level : 0, shuttle: shuttle >= 0 && shuttle <= 30 ? shuttle : 0 };
@@ -83,7 +88,7 @@ export function mergeResults(mine, theirs) {
         const i = out.findIndex(x => x.name.toLowerCase() === t.name.toLowerCase() && x.date === t.date);
         if (i < 0) { out.push(t); continue; }
         const m = out[i];
-        out[i] = { ...m, ...(m.mile ? {} : t.mile ? { mile: t.mile } : {}), ...(m.beep ? {} : t.beep ? { beep: t.beep } : {}) };
+        out[i] = { ...m, ...(m.mile ? {} : t.mile ? { mile: t.mile } : {}), ...(m.beep ? {} : t.beep ? { beep: t.beep } : {}), ...(m.agility ? {} : t.agility ? { agility: t.agility } : {}) };
     }
     return out.slice(-400);
 }
@@ -145,19 +150,20 @@ export function addName(m, name) {
 // Remove one test from a player's day without touching the other test.
 export function clearTest(list, name, date, test) {
     return list.map(x => (x.name.toLowerCase() === String(name).toLowerCase() && x.date === date ? (({ [test]: _gone, ...rest }) => rest)(x) : x))
-        .filter(x => x.mile || x.beep);
+        .filter(x => x.mile || x.beep || x.agility);
 }
 
 // ---- results across days (no ranking, no standards): each player's own tests, newest first ----
 export const mileText = m => !m ? "" : m.dnf ? "didn't finish" : `${m.seconds ? clockText(m.seconds) : "no time"}${m.nonstop ? "" : ", walked"}`;
 export const beepText = b => !b ? "" : b.level ? scoreText(b.level, b.shuttle) : "out in level 1";
+export const agilityText = a => { const b = agilityBest(a); return b === null ? "" : `${secText(b)}${a.tries.filter(t => t !== null).length > 1 ? ` (${a.tries.map(t => (t === null ? "–" : secText(t))).join(", ")})` : ""}`; };
 
 export function byPlayer(list) {
     const map = new Map();
     for (const r of list) {
         const k = r.name.toLowerCase();
         if (!map.has(k)) map.set(k, { name: r.name, days: [] });
-        map.get(k).days.push({ date: r.date, mile: r.mile || null, beep: r.beep || null });
+        map.get(k).days.push({ date: r.date, mile: r.mile || null, beep: r.beep || null, agility: r.agility || null });
     }
     return [...map.values()].map(p => {
         p.days.sort((a, b) => b.date.localeCompare(a.date));
@@ -179,6 +185,11 @@ export function changeSince(daysNewestFirst) {
         const a = first.level * 100 + first.shuttle, b = last.level * 100 + last.shuttle;
         out.beep = a === b ? "Beep: same as the first test" : `Beep: ${scoreText(last.level, last.shuttle)} now, ${scoreText(first.level, first.shuttle)} the first time`;
     }
+    const ags = days.filter(d => agilityBest(d.agility) !== null);
+    if (ags.length >= 2) {
+        const diff = Math.round((agilityBest(ags[ags.length - 1].agility) - agilityBest(ags[0].agility)) * 100) / 100;
+        out.agility = diff === 0 ? "5-10-5: same as the first test" : `5-10-5: ${secText(Math.abs(diff))} s ${diff > 0 ? "faster" : "slower"} than the first test`;
+    }
     return out;
 }
 
@@ -186,7 +197,7 @@ export function summaryText(list) {
     const lines = ["Fitness check results (each player's own tests)"];
     for (const p of byPlayer(list)) {
         lines.push("", p.name);
-        for (const d of p.days) lines.push(`  ${d.date}: ${[d.mile ? "mile " + mileText(d.mile) : "", d.beep ? "beep " + beepText(d.beep) : ""].filter(Boolean).join(", ")}`);
+        for (const d of p.days) lines.push(`  ${d.date}: ${[d.mile ? "mile " + mileText(d.mile) : "", d.beep ? "beep " + beepText(d.beep) : "", d.agility ? "5-10-5 " + agilityText(d.agility) : ""].filter(Boolean).join(", ")}`);
         for (const c of Object.values(p.change)) lines.push(`  ${c}`);
     }
     return lines.join("\n");
@@ -230,4 +241,48 @@ export function goalCounts(list, goals) {
         if (days.some(d => goalMet(d, goals)[k])) out[k].met++;
     }
     return out;
+}
+
+// ---- 5-10-5 shuttle (pro-agility), 2026-12-21: the coach picked it; no standards here ----
+// Three cones 5 yards apart: start at the middle, 5 yards one way, 10 back, 5 to the middle.
+// Each player gets AGILITY_TRIES tries on a test day and the best (lowest) time counts. One
+// runner at a time, in roster order, try 1 for everyone, then try 2. Times in seconds, 2 decimals.
+export const AGILITY_TRIES = 2, AGILITY_MAX_TRIES = 3;
+export function cleanTry(v) {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Math.round(Number(v) * 100) / 100;
+    return n >= 2 && n <= 30 ? n : null;
+}
+export const secText = s => (Number.isFinite(s) ? s.toFixed(2) : "");
+export function agilityBest(a) {
+    const t = (a?.tries || []).filter(x => typeof x === "number");
+    return t.length ? Math.min(...t) : null;
+}
+// "5.62" or "5,62" -> 5.62; anything else -> null.
+export function parseSeconds(text) {
+    const m = /^\s*(\d{1,2})(?:[.,](\d{1,2}))?\s*$/.exec(String(text || ""));
+    return m ? cleanTry(Number(m[1]) + Number((m[2] || "0").padEnd(2, "0")) / 100) : null;
+}
+// The tries saved so far for one player and day: [t1, t2] (null = not run yet).
+export function triesOf(list, name, date) {
+    const r = list.find(x => x.name.toLowerCase() === String(name).toLowerCase() && x.date === date);
+    const t = r?.agility?.tries || [];
+    return Array.from({ length: AGILITY_TRIES }, (_, i) => (typeof t[i] === "number" ? t[i] : null));
+}
+// Record one try (1-based) for a player, keeping the others.
+export function setTry(list, name, date, n, seconds) {
+    const t = triesOf(list, name, date);
+    t[n - 1] = seconds === null ? null : cleanTry(seconds);
+    return setResult(list, { name, date, test: "agility", value: { tries: t } });
+}
+// Who runs next: try 1 for everyone in order, then try 2. skipped: names passed over this session
+// (they come back after the others). -> { name, n } or null when everyone has run every try.
+export function nextRunner(names, list, date, skipped = []) {
+    const sk = new Set(skipped.map(x => x.toLowerCase()));
+    for (let n = 1; n <= AGILITY_TRIES; n++) {
+        const open = names.filter(x => triesOf(list, x, date)[n - 1] === null);
+        const first = open.find(x => !sk.has(x.toLowerCase())) || open[0];
+        if (first) return { name: first, n };
+    }
+    return null;
 }

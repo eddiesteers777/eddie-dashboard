@@ -712,6 +712,26 @@ html.sb-typing .rn-dock{display:none}
 .cd-row>.pb-btn{grid-column:1/-1;min-height:44px}
 .cd-phase{font:700 28px/1 var(--font-display);text-transform:uppercase;letter-spacing:.04em}
 .cd-phase[data-kind="rest"]{color:var(--sage,#A0BB9C)}
+/* 5-10-5 shuttle (2026-12-21) */
+.ag-runner{text-align:center;display:grid;gap:8px;justify-items:center}
+.ag-runner>.ft-btns,.ag-runner>.ft-row{width:100%}
+.ag-who{font:800 clamp(40px,12vw,56px)/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.ag-try{font:600 13px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--pb-muted)}
+.ag-clock{font:700 clamp(48px,15vw,64px)/1 var(--font-mono);font-variant-numeric:tabular-nums;margin:4px 0}
+.ag-go{width:160px;height:160px;border-radius:50%;border:0;background:var(--pb-act);color:var(--pb-on-act);font:800 32px var(--font-display);letter-spacing:.04em;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.ag-go.stop{background:transparent;border:6px solid var(--gold,#D2AD62);color:var(--pb-text)}
+.ag-go:focus-visible{outline:3px solid var(--pb-act);outline-offset:4px}
+.ag-next{margin:0;font-size:15px;color:var(--pb-muted)}.ag-next b{color:var(--pb-text)}
+.ag-table-wrap{overflow-x:auto}
+.ag-tbl{width:100%;border-collapse:collapse;font-size:15px}
+.ag-tbl th{font:600 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--pb-muted);text-align:right;padding:6px 4px;border-bottom:1px solid var(--pb-line)}
+.ag-tbl th:first-child,.ag-tbl td:first-child{text-align:left}
+.ag-tbl td{padding:2px 4px;border-bottom:1px solid var(--pb-line);text-align:right;font-family:var(--font-mono)}
+.ag-tbl td:first-child{font-family:var(--font-body);font-weight:600}
+.ag-tbl tr.now td{color:var(--gold,#D2AD62)}
+:root.pb-light .ag-tbl tr.now td{color:var(--pb-text);font-weight:700}
+.ag-tbl button{min-height:44px;min-width:52px;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0 4px}
+.ag-tbl button:focus-visible{outline:2px solid var(--pb-act);outline-offset:-2px}
 /* Conditioning by day + team effort (2026-12-21) */
 .cm-row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .cm-row .pb-chip{min-width:0;padding:0 4px}

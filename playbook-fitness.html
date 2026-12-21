@@ -92,6 +92,24 @@
     <label class="ft-field"><span>Someone not on your roster</span><span class="ft-row"><input id="ftOutName" type="text" maxlength="40" placeholder="First name" autocomplete="off"><button class="pb-btn" id="ftOutAdd" type="button">Out</button></span></label>
   </section>
 
+  <section class="ft-card" id="agility" aria-labelledby="agH">
+    <h2 id="agH">5-10-5 shuttle</h2>
+    <p class="pb-hint">Three cones 5 yards apart. Start at the middle cone: 5 yards one way, 10 back, 5 to the middle. One runner at a time, in roster order. Two tries each; the best counts.</p>
+    <div class="ag-runner" id="agRunner">
+      <div class="ag-who" id="agWho"></div>
+      <div class="ag-try" id="agTry"></div>
+      <div class="ag-clock" id="agClock" role="timer" aria-live="off">0.00</div>
+      <button class="ag-go" id="agGo" type="button">GO</button>
+      <p class="ag-next" id="agNext"></p>
+      <div class="ft-btns"><button class="pb-btn" id="agRedo" type="button" disabled>Redo last</button><button class="pb-btn" id="agSkip" type="button">Skip</button><button class="pb-btn" id="agType" type="button">Type a time</button></div>
+      <div class="ft-row" id="agTypeRow" hidden><input id="agTypeIn" type="text" inputmode="decimal" placeholder="5.62" maxlength="5" autocomplete="off" aria-label="Time in seconds"><button class="pb-btn pb-primary" id="agTypeSave" type="button">Save</button></div>
+    </div>
+    <div class="cm-empty" id="agDone" hidden><b>Everyone has run both tries</b>Tap a time in the table to change it.</div>
+    <p class="pb-hint" id="agNone" hidden>No players found on this device. <a href="playbook-roster.html">Build your roster</a> first (a roster saved in Safari is not shared with the home-screen app).</p>
+    <div class="ag-table-wrap"><table class="ag-tbl" id="agTbl" hidden><thead><tr><th scope="col">Player</th><th scope="col">Try 1</th><th scope="col">Try 2</th><th scope="col">Best</th></tr></thead><tbody id="agBody"></tbody></table></div>
+    <p class="pb-hint" id="agNote" hidden>Seconds. Roster order, never ranked.</p>
+  </section>
+
   <section class="ft-card" aria-labelledby="ftResH">
     <h2 id="ftResH">Results for this day</h2>
     <ul class="ft-list" id="ftList"></ul>

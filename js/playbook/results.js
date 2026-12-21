@@ -39,7 +39,7 @@ function drawList() {
         if (met.mile || met.beep) { const b = h("div", "rs-badges"); if (met.mile) b.append(h("span", "rs-badge", "Mile goal met")); if (met.beep) b.append(h("span", "rs-badge", "Beep goal met")); card.append(b); }
         for (const d of p.days) {
             const row = h("div", "rs-day");
-            row.append(h("span", "", d.date), h("span", "", [d.mile ? "Mile " + F.mileText(d.mile) : "", d.beep ? "Beep " + F.beepText(d.beep) : ""].filter(Boolean).join(" · ")));
+            row.append(h("span", "", d.date), h("span", "", [d.mile ? "Mile " + F.mileText(d.mile) : "", d.beep ? "Beep " + F.beepText(d.beep) : "", d.agility ? "5-10-5 " + F.agilityText(d.agility) : ""].filter(Boolean).join(" · ")));
             card.append(row);
         }
         for (const c of Object.values(p.change)) card.append(h("p", "rs-change", c));

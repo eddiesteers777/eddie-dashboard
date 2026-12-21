@@ -282,3 +282,17 @@ test("after a red card the next period stays one short and the sent-off player n
     assert.equal(row[0], "k", "the keeper stays");
     assert.ok(!row.includes("c"));
 });
+
+// 2026-12-21: the 5-10-5 shows on each player's page: best (lowest) and change since Day 1.
+test("player page reads the 5-10-5", async () => {
+    const P = await import("../js/playbook/profileModel.js");
+    const F = await import("../js/playbook/fitnessModel.js");
+    let l = F.setTry([], "Maya", "2027-01-05", 1, 5.62);
+    l = F.setTry(l, "Maya", "2027-01-05", 2, 5.48);
+    l = F.setTry(l, "Maya", "2027-01-15", 1, 5.41);
+    const f = P.fitnessOf(l, "maya", { mile: null, beep: null });
+    assert.deepEqual([f.agility.first, f.agility.best, f.agility.tests, f.agility.bestDate], [5.48, 5.41, 2, "2027-01-15"]);
+    assert.equal(P.agilityChange(f.agility), "0.07 sec faster");
+    assert.equal(P.agilityText(5.4), "5.40");
+    assert.equal(P.fitnessOf([], "Maya", { mile: null, beep: null }).agility, null);
+});

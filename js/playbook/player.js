@@ -46,7 +46,11 @@ function draw() {
         const sub = [f.beep.tests > 1 ? `Day 1 was ${P.beepText(f.beep.first)}` : `Tested ${P.shortDate(f.beep.firstDate)}`, f.goals.beep && f.met.beep ? `goal ${P.beepText(f.goals.beep.level * 100 + f.goals.beep.shuttle)} met` : ""].filter(Boolean).join(" · ");
         fit.append(row("Beep test", sub, P.beepText(f.beep.best), "pf-num", P.beepChange(f.beep)));
     }
-    if (!f.mile && !f.beep) fit.append(h("p", "pb-hint", "No fitness tests yet. They come from the Fitness page."));
+    if (f.agility) {
+        const sub = f.agility.tests > 1 ? `Day 1 was ${P.agilityText(f.agility.first)}` : `Tested ${P.shortDate(f.agility.firstDate)}`;
+        fit.append(row("5-10-5", sub, P.agilityText(f.agility.best), "pf-num", P.agilityChange(f.agility)));
+    }
+    if (!f.mile && !f.beep && !f.agility) fit.append(h("p", "pb-hint", "No fitness tests yet. They come from the Fitness page."));
 
     const sk = $("pfSkills"); sk.replaceChildren();
     const tested = m.skills.filter(s => s.best !== null);

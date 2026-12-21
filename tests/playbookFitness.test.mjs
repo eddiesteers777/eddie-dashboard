@@ -148,3 +148,52 @@ test("team goals: a mile goal needs a nonstop run at or under the time; counts a
     assert.deepEqual(F.parseGoals("junk"), { mile: null, beep: null });
     assert.equal(F.parseBeepScore("22"), null);
 });
+
+// 2026-12-21: the 5-10-5 shuttle (Eddie's pick). Two tries, best counts, one runner at a time.
+test("5-10-5: tries are saved per player and day, best is the lowest", async () => {
+    const F = await import("../js/playbook/fitnessModel.js");
+    let l = F.setResult([], { name: "Maya", date: "2027-01-05", test: "mile", value: { seconds: 480, nonstop: true } });
+    l = F.setTry(l, "maya", "2027-01-05", 1, 5.624);
+    l = F.setTry(l, "Maya", "2027-01-05", 2, 5.48);
+    assert.equal(l.length, 1);
+    assert.equal(l[0].mile.seconds, 480, "the mile is kept");
+    assert.deepEqual(l[0].agility.tries, [5.62, 5.48]);
+    assert.equal(F.agilityBest(l[0].agility), 5.48);
+    assert.equal(F.agilityText(l[0].agility), "5.48 (5.62, 5.48)");
+    assert.equal(F.agilityText({ tries: [6.1] }), "6.10");
+    assert.equal(F.cleanTry(1.5), null); assert.equal(F.cleanTry(45), null); assert.equal(F.cleanTry(""), null);
+    assert.equal(F.parseSeconds("5.6"), 5.6); assert.equal(F.parseSeconds("5,62"), 5.62); assert.equal(F.parseSeconds("5"), 5); assert.equal(F.parseSeconds("abc"), null);
+    l = F.setTry(l, "Maya", "2027-01-05", 1, null); l = F.setTry(l, "Maya", "2027-01-05", 2, null);
+    assert.equal(l[0].agility, undefined, "no tries left removes the test");
+    assert.equal(l[0].mile.seconds, 480);
+    const only = F.setTry([], "Eli", "2027-01-05", 1, 6.2);
+    assert.deepEqual(F.setTry(only, "Eli", "2027-01-05", 1, null), [], "a row with nothing left goes");
+    assert.equal(F.clearTest(only, "Eli", "2027-01-05", "mile").length, 1, "clearing another test keeps a 5-10-5 row");
+    assert.deepEqual(F.parse(F.serialize(only)), only);
+});
+
+test("5-10-5: try 1 for everyone in order, then try 2; skipped players come back last", async () => {
+    const F = await import("../js/playbook/fitnessModel.js");
+    const names = ["Ava", "Eli", "Sam"], d = "2027-01-05";
+    let l = [];
+    assert.deepEqual(F.nextRunner(names, l, d), { name: "Ava", n: 1 });
+    l = F.setTry(l, "Ava", d, 1, 5.9);
+    assert.deepEqual(F.nextRunner(names, l, d, ["Eli"]), { name: "Sam", n: 1 });
+    l = F.setTry(l, "Sam", d, 1, 6.0);
+    assert.deepEqual(F.nextRunner(names, l, d, ["Eli"]), { name: "Eli", n: 1 }, "the skipped player is not lost");
+    l = F.setTry(l, "Eli", d, 1, 5.7);
+    assert.deepEqual(F.nextRunner(names, l, d), { name: "Ava", n: 2 });
+    for (const n of names) l = F.setTry(l, n, d, 2, 5.5);
+    assert.equal(F.nextRunner(names, l, d), null);
+});
+
+test("5-10-5: merges on first sync and reads in each player's change", async () => {
+    const F = await import("../js/playbook/fitnessModel.js");
+    const mine = F.setResult([], { name: "Eli", date: "2027-01-05", test: "mile", value: { seconds: 480, nonstop: true } });
+    const theirs = F.setTry([], "Eli", "2027-01-05", 1, 5.8);
+    assert.deepEqual(F.mergeResults(mine, theirs)[0].agility.tries, [5.8]);
+    let l = F.setTry([], "Eli", "2027-01-05", 1, 5.8);
+    l = F.setTry(l, "Eli", "2027-01-15", 1, 5.6);
+    assert.equal(F.byPlayer(l)[0].change.agility, "5-10-5: 0.20 s faster than the first test");
+    assert.match(F.summaryText(l), /5-10-5 5\.60/);
+});

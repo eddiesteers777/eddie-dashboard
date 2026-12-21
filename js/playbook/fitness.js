@@ -28,6 +28,7 @@ function renderList() {
         const bits = [];
         if (r.mile) bits.push(`Mile ${F.mileText(r.mile)}`);
         if (r.beep) bits.push(`Beep ${F.beepText(r.beep)}`);
+        if (r.agility) bits.push(`5-10-5 ${F.agilityText(r.agility)}`);
         const del = h("button", "pb-btn", "Remove"); del.type = "button";
         del.setAttribute("aria-label", `Remove ${r.name}'s results`);
         del.onclick = () => { results = F.removeResult(results, r.name, r.date); save(); renderList(); };
@@ -129,7 +130,7 @@ $("ftOutAdd").onclick = () => { markOut($("ftOutName").value); $("ftOutName").va
 document.addEventListener("visibilitychange", () => { if (running && !document.hidden) keepAwake(true); });
 
 $("ftDate").value = todayIso();
-$("ftDate").onchange = renderList;
+$("ftDate").onchange = () => { renderList(); agForced = null; agSkipped = []; agRender(); };
 $("ftNames").replaceChildren(...names.map(n => { const o = document.createElement("option"); o.value = n; return o; }));
 renderOut(); renderList();
 
@@ -227,3 +228,80 @@ $("mlAdd").onclick = () => {
 };
 if (mile) { $("ftDate").value = mile.date; keepAwake(true); mileTick(); }
 renderMile();
+
+// ---- 5-10-5 shuttle (2026-12-21): one runner at a time, GO then STOP, two tries, best counts ----
+let agStart = 0, agRaf = 0, agForced = null, agLast = null, agSkipped = [];
+const agDate = () => $("ftDate").value;
+// Roster order, then anyone with a 5-10-5 time on this day who is not on the roster.
+function agNames() {
+    const d = agDate(), seen = new Set(names.map(n => n.toLowerCase()));
+    const extra = results.filter(r => r.date === d && r.agility && !seen.has(r.name.toLowerCase())).map(r => r.name);
+    return [...names, ...extra];
+}
+const agCurrent = () => agForced || F.nextRunner(agNames(), results, agDate(), agSkipped);
+function agRender() {
+    const list = agNames(), cur = agCurrent(), d = agDate();
+    $("agNone").hidden = list.length > 0;
+    $("agRunner").hidden = !list.length || !cur;
+    $("agDone").hidden = !list.length || !!cur;
+    if (cur) {
+        $("agWho").textContent = cur.name;
+        $("agTry").textContent = `Try ${cur.n} of ${F.AGILITY_TRIES}`;
+        const after = F.nextRunner(list, F.setTry(results, cur.name, d, cur.n, 9.99), d, agSkipped);
+        $("agNext").replaceChildren(...(after ? [document.createTextNode("Up next: "), h("b", "", after.name), document.createTextNode(`, try ${after.n}`)] : [document.createTextNode("Last run of the day")]));
+    }
+    if (!agStart) { $("agClock").textContent = "0.00"; $("agGo").textContent = "GO"; $("agGo").classList.remove("stop"); }
+    $("agGo").setAttribute("aria-label", agStart ? `Stop ${cur ? cur.name : ""}` : `Go ${cur ? cur.name + ", try " + cur.n : ""}`);
+    $("agRedo").disabled = !agLast || !!agStart;
+    $("agRedo").textContent = agLast ? `Redo ${agLast.name}` : "Redo last";
+    $("agSkip").disabled = !!agStart;
+    const rows = list.map(n => ({ n, t: F.triesOf(results, n, d) }));
+    const any = rows.some(r => r.t.some(x => x !== null));
+    $("agTbl").hidden = !list.length; $("agNote").hidden = !any;
+    const body = $("agBody"); body.replaceChildren();
+    for (const r of rows) {
+        const tr = h("tr", cur && cur.name.toLowerCase() === r.n.toLowerCase() ? "now" : "");
+        tr.append(h("td", "", r.n));
+        r.t.forEach((t, i) => {
+            const td = h("td"), b = h("button", "", t === null ? "–" : F.secText(t)); b.type = "button";
+            b.setAttribute("aria-label", `${r.n}, try ${i + 1}: ${t === null ? "not run" : F.secText(t) + " seconds"}. Run or type it again`);
+            b.onclick = () => { if (agStart) return; agForced = { name: r.n, n: i + 1 }; $("agTypeRow").hidden = true; agRender(); $("agRunner").scrollIntoView({ behavior: "smooth", block: "center" }); };
+            td.append(b); tr.append(td);
+        });
+        const best = F.agilityBest({ tries: r.t });
+        tr.append(h("td", "", best === null ? "–" : F.secText(best)));
+        body.append(tr);
+    }
+}
+function agTick() { $("agClock").textContent = ((performance.now() - agStart) / 1000).toFixed(2); agRaf = requestAnimationFrame(agTick); }
+function agRecord(cur, seconds) {
+    const next = F.setTry(results, cur.name, agDate(), cur.n, seconds);
+    if (next === results || F.triesOf(next, cur.name, agDate())[cur.n - 1] === null) { toast("Times run from 2 to 30 seconds"); return false; }
+    results = next; save(); agLast = cur; agForced = null;
+    agSkipped = agSkipped.filter(x => x.toLowerCase() !== cur.name.toLowerCase());
+    renderList(); return true;
+}
+$("agGo").onclick = () => {
+    const cur = agCurrent(); if (!cur) return;
+    if (!agStart) {
+        agStart = performance.now(); $("agGo").textContent = "STOP"; $("agGo").classList.add("stop"); $("agTypeRow").hidden = true;
+        try { navigator.vibrate && navigator.vibrate(60); } catch {}
+        agRender(); agTick(); return;
+    }
+    const secs = (performance.now() - agStart) / 1000;
+    cancelAnimationFrame(agRaf); agStart = 0;
+    $("agClock").textContent = secs.toFixed(2);
+    if (agRecord(cur, secs)) toast(`${cur.name}: ${F.secText(F.cleanTry(secs))}`);
+    agRender(); $("agClock").textContent = secs.toFixed(2);
+};
+$("agSkip").onclick = () => { const cur = agCurrent(); if (!cur) return; agForced = null; agSkipped = [...agSkipped.filter(x => x.toLowerCase() !== cur.name.toLowerCase()), cur.name]; agRender(); };
+$("agRedo").onclick = () => { if (!agLast) return; agForced = agLast; agRender(); };
+$("agType").onclick = () => { $("agTypeRow").hidden = !$("agTypeRow").hidden; if (!$("agTypeRow").hidden) $("agTypeIn").focus(); };
+$("agTypeSave").onclick = () => {
+    const cur = agCurrent(), secs = F.parseSeconds($("agTypeIn").value);
+    if (!cur) return;
+    if (secs === null) return toast("Time looks like 5.62");
+    if (agRecord(cur, secs)) { toast(`${cur.name}: ${F.secText(secs)}`); $("agTypeIn").value = ""; $("agTypeRow").hidden = true; agRender(); }
+};
+$("agTypeIn").onkeydown = e => { if (e.key === "Enter") $("agTypeSave").click(); };
+agRender();
