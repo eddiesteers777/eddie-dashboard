@@ -586,6 +586,7 @@
     "js/playbook/team.js",
     "js/playbook/teamModel.js",
     "js/playbook/theme.js",
+    "js/playbook/tonightModel.js",
     "js/playbook/trackModel.js",
     "js/playbook/view.js",
     "js/playbook/weekModel.js"
