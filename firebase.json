@@ -3,7 +3,10 @@
     "public": ".",
     "ignore": [
       "firebase.json",
+      "gha-creds-*.json",
+      "**/*.log",
       "**/.*",
+      "**/.*/**",
       "**/node_modules/**",
       "firestore.rules",
       "package.json",
