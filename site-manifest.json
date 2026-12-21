@@ -544,6 +544,7 @@
     "js/playbook/drillSeed.js",
     "js/playbook/drillSeedMore.js",
     "js/playbook/drillSeedSolo.js",
+    "js/playbook/drillTags.js",
     "js/playbook/drills.js",
     "js/playbook/fitness.js",
     "js/playbook/fitnessModel.js",
