@@ -4,7 +4,7 @@ import { cachedRole } from "../role.js";
 // owner-only sync area the app already uses (firestore.rules: match /users/{uid}/sync/{docId}).
 // Rules are in js/playbook/syncModel.js; this file is the browser side (storage, Firestore, status).
 import { KEYS } from "./store.js";
-import { SYNC_KEYS, planSync, mergeStates, hasWork, docBytes, MAX_DOC_BYTES } from "./syncModel.js";
+import { SYNC_KEYS, planSync, mergeStates, hasWork, docBytes, MAX_DOC_BYTES, linkRoom, syncRoom } from "./syncModel.js";
 
 const OWNER = "sb-playbook-owner";    // the account this device's work is linked to
 const SNAP = "sb-playbook-synced";    // what the cloud held after the last sync
@@ -15,15 +15,20 @@ const STASH_DAYS = 30;
 const FS = "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
+// True when it was written. A full browser refuses a write, and sync must never carry on as if it hadn't.
+const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
+// Is there space for this many more characters? Tried for real, then removed.
+const PROBE = "sb-playbook-room";
+const hasRoom = n => { const ok = put(PROBE, "x".repeat(Math.max(0, n))); put(PROBE, null); return ok; };
+class StorageFull extends Error {}
 const readJson = k => { try { return JSON.parse(get(k) || "{}") || {}; } catch { return {}; } };
 const readLocal = () => Object.fromEntries(SYNC_KEYS.map(k => [k, get(k)]));
 
 let uid = null, fs = null, ref = null, busy = null, pageStarted = false, paused = false;
 let lastRead = null, lastRemote = {}; // for the opt-in check (?pbcheck): how the last account read went
-let state = "checking"; // checking | guest | syncing | synced | offline | toobig | paused | signedout
-const LABELS = { checking: "", guest: "This device only · Sign in", syncing: "Syncing…", synced: "Saved", offline: "Offline — will sync", toobig: "Too big to sync", paused: "Sync paused", signedout: "Signed out · Sign in" };
-const TITLES = { guest: "Your Playbook is kept on this device only. Sign in with Google to keep it on every device.", synced: "Saved to your account", offline: "Changes stay on this device and sync when you're back online", signedout: "Your session ended. Sign in to keep syncing." };
+let state = "checking"; // checking | guest | syncing | synced | offline | toobig | paused | full | signedout
+const LABELS = { checking: "", guest: "This device only · Sign in", syncing: "Syncing…", synced: "Saved", offline: "Offline — will sync", toobig: "Too big to sync", paused: "Sync paused", full: "Browser storage full", signedout: "Signed out · Sign in" };
+const TITLES = { guest: "Your Playbook is kept on this device only. Sign in with Google to keep it on every device.", synced: "Saved to your account", offline: "Changes stay on this device and sync when you're back online", full: "This browser has no space left, so nothing was sent or changed", signedout: "Your session ended. Sign in to keep syncing." };
 
 function show() {
     const guestLike = state === "guest" || state === "signedout";
@@ -73,7 +78,7 @@ function banner() {
 
 function applyKeys(map) {
     let n = 0;
-    for (const [k, v] of Object.entries(map)) { put(k, v); n++; }
+    for (const [k, v] of Object.entries(map)) { if (!put(k, v)) throw new StorageFull(k); n++; }
     if (n && pageStarted) newerWork();
 }
 
@@ -90,9 +95,10 @@ function restoreStash() {
     const st = readStash();
     if (!st || st.uid !== uid) return false;
     const times = readJson(TIMES);
-    for (const [k, v] of Object.entries(st.keys)) if (SYNC_KEYS.includes(k)) { put(k, v); times[k] = st.at; }
-    put(TIMES, JSON.stringify(times));
-    put(STASH, null);
+    let all = true;
+    for (const [k, v] of Object.entries(st.keys)) if (SYNC_KEYS.includes(k)) { if (put(k, v)) times[k] = st.at; else all = false; }
+    all = put(TIMES, JSON.stringify(times)) && all;
+    if (all) put(STASH, null); // anything that didn't fit stays kept for the next try
     return true;
 }
 
@@ -144,6 +150,8 @@ async function pushKeys(changes, remote) {
 
 async function firstLink(local, remote) {
     const remoteVals = Object.fromEntries(SYNC_KEYS.map(k => [k, remote[k] ? remote[k].v : null]));
+    // Checked before asking: a choice that can't be saved would only be asked again on every page.
+    if (!hasRoom(linkRoom(local, remoteVals))) throw new StorageFull("link");
     const both = hasWork(local) && hasWork(remoteVals);
     let result;
     if (!both) result = hasWork(remoteVals) ? remoteVals : local;
@@ -160,6 +168,8 @@ async function firstLink(local, remote) {
             cancelLabel: "Decide later"
         });
         if (!pick) { paused = true; setState("paused"); return false; }
+        // Answered in another tab while this one was still asking: that answer stands.
+        if (get(OWNER) === uid && get(SNAP)) { location.reload(); return false; }
         result = pick === "merge" ? mergeStates(local, remoteVals) : pick === "account" ? remoteVals : local;
     }
     const changes = {}, apply = {};
@@ -168,11 +178,22 @@ async function firstLink(local, remote) {
         if (want !== (local[k] ?? null)) apply[k] = want;
         if (want !== (remoteVals[k] ?? null)) changes[k] = want;
     }
-    applyKeys(apply);
-    if (Object.keys(changes).length && !(await pushKeys(changes, remote))) { setState("toobig"); return false; }
-    put(OWNER, uid);
-    put(SNAP, JSON.stringify(readLocal()));
-    put(TIMES, "{}");
+    // Everything is written on the device first, and undone if any of it doesn't fit, so the account
+    // is only ever changed by a device that really holds the chosen copy.
+    const before = Object.fromEntries(Object.keys(apply).map(k => [k, get(k)]));
+    const written = Object.entries(apply).every(([k, v]) => put(k, v))
+        && put(SNAP, JSON.stringify(readLocal())) && put(TIMES, "{}");
+    const undo = () => {
+        put(SNAP, null); put(TIMES, null);
+        for (const k of Object.keys(before)) put(k, null);
+        for (const [k, v] of Object.entries(before)) put(k, v);
+    };
+    if (!written) { undo(); throw new StorageFull("link"); }
+    let sent = true;
+    try { if (Object.keys(changes).length) sent = await pushKeys(changes, remote); } catch (e) { undo(); throw e; }
+    if (!sent) { undo(); setState("toobig"); return false; }
+    if (!put(OWNER, uid)) { undo(); throw new StorageFull("link"); }
+    if (Object.keys(apply).length && pageStarted) newerWork();
     return true;
 }
 
@@ -183,7 +204,8 @@ async function runSync() {
     try {
         const remote = await readRemote();
         const local = readLocal();
-        if (get(OWNER) !== uid) {
+        // No record of the last sync means no way to tell what changed here, so it counts as a first link.
+        if (get(OWNER) !== uid || !get(SNAP)) {
             if (!(await firstLink(local, remote))) return;
             put(SIGNEDOUT, null);
             if (!restoreStash()) { setState("synced"); return; }
@@ -193,6 +215,7 @@ async function runSync() {
         const now = Date.now();
         for (const k of SYNC_KEYS) if ((local[k] ?? null) !== (snapshot[k] ?? null) && !times[k]) times[k] = now;
         const plan = planSync({ local, snapshot, remote, localTimes: times });
+        if (!hasRoom(syncRoom({ local, apply: plan.apply, oldSnap: get(SNAP) }))) throw new StorageFull("sync");
         applyKeys(plan.apply);
         let ok = !plan.tooBig.length;
         if (Object.keys(plan.push).length) ok = (await pushKeys(plan.push, remote)) && ok;
@@ -204,6 +227,11 @@ async function runSync() {
         put(TIMES, JSON.stringify(Object.fromEntries(Object.entries(times).filter(([k]) => (next[k] ?? null) !== (readLocal()[k] ?? null)))));
         setState(stillBig ? "toobig" : "synced");
     } catch (e) {
+        if (e instanceof StorageFull) {
+            setState("full");
+            notice("This browser's storage is full, so the Playbook can't sync here. Your account's copy hasn't been changed. Use another browser or device for now.");
+            return;
+        }
         console.warn("Southbound Playbook: sync did not finish.", e);
         setState("offline");
     }
@@ -300,7 +328,7 @@ export async function startSync({ waitMs = 20000, quickMs = 2500 } = {}) {
     setInterval(() => { if (!document.hidden) syncNow(); }, 20000);
     // A change made on this page goes up within a few seconds, and the label stays honest meanwhile.
     setInterval(() => {
-        if (!uid || paused || busy || state === "offline" || state === "toobig") return;
+        if (!uid || paused || busy || state === "offline" || state === "toobig" || state === "full") return;
         if (SYNC_KEYS.some(k => (get(k) ?? null) !== (readJson(SNAP)[k] ?? null))) syncNow();
     }, 2000);
     document.addEventListener("visibilitychange", () => {

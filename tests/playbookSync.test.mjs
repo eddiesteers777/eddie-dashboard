@@ -178,3 +178,28 @@ test("offline list holds every Playbook script", async () => {
     const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
     for (const f of readdirSync(new URL("../js/playbook/", import.meta.url)).filter(f => f.endsWith(".js"))) assert.ok(sw.includes(`"js/playbook/${f}"`), f);
 });
+
+// ---- 2026-12-21 re-audit: real players folded into sample or same-name players; full storage ----
+import { linkRoom, syncRoom } from "../js/playbook/syncModel.js";
+const team = (...ps) => RO.serializeRoster(ps.map(([name, num, note = ""], i) => ({ id: "r" + (i + 1), name, num, pos: "Any", here: true, note })));
+const merged = (a, b) => RO.parseRoster(mergeStates({ [KEYS.roster]: a }, { [KEYS.roster]: b })[KEYS.roster]).map(p => `${p.name} ${p.num ?? "-"}${p.note ? " " + p.note : ""}`);
+
+test("combining keeps a real player apart from a sample player with the same name", () => {
+    assert.deepEqual(merged(team(["Sam", 3, "Sample"]), team(["Sam", 13])), ["Sam 3 Sample", "Sam 13"]);
+});
+test("combining keeps two players who share a first name", () => {
+    assert.deepEqual(merged(team(["Martin", 11]), team(["Martin", 11], ["Martin", 15])), ["Martin 11", "Martin 15"]);
+    assert.deepEqual(merged(team(["Martin", null]), team(["Martin", null], ["Martin", null])), ["Martin -", "Martin -"]);
+    assert.deepEqual(merged(team(["Martin", 15]), team(["Martin", 11], ["Martin", 15])), ["Martin 15", "Martin 11"]);
+});
+test("combining still joins the same player when only one side has a number", () => {
+    assert.deepEqual(merged(team(["Ian", null]), team(["Ian", 25])), ["Ian 25"]);
+    assert.deepEqual(merged(team(["Ian", 25]), team(["Ian", 25])), ["Ian 25"]);
+});
+test("room needed covers the copy, the record of the last sync and any growth", () => {
+    const a = { [KEYS.roster]: "x".repeat(100) }, b = { [KEYS.roster]: "y".repeat(500) };
+    assert.ok(linkRoom(a, b) >= 500 + 600);
+    const snap = JSON.stringify(Object.fromEntries(SYNC_KEYS.map(k => [k, a[k] ?? null])));
+    assert.ok(syncRoom({ local: a, apply: b, oldSnap: snap }) >= 400 + 400);
+    assert.ok(syncRoom({ local: a, oldSnap: snap }) < 1000, "nothing changed: only a little spare");
+});

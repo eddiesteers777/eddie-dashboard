@@ -14,6 +14,7 @@ import * as GL from "./gameLogModel.js";
 import * as SK from "./skillModel.js";
 import * as CM from "./conditioningModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
+import { SAMPLE } from "./sampleModel.js";
 
 export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals, KEYS.games, KEYS.skills, KEYS.effort]);
 export const MAX_VALUE_BYTES = 200 * 1024; // one key; the whole document stays well under Firestore's 1 MB
@@ -54,6 +55,33 @@ export function docBytes(keys) {
     return n;
 }
 
+// ---- space on the device (characters), checked before anything is written or sent ----
+const len = v => (typeof v === "string" ? v.length : 0);
+const snapLen = vals => JSON.stringify(Object.fromEntries(SYNC_KEYS.map(k => [k, norm(vals[k])]))).length;
+const SPARE = 600; // the owner mark, change times and key names
+// First link: whichever answer is given, the result is at most both sides together, held twice (the work and the record of the last sync).
+export function linkRoom(local, remote) {
+    const added = SYNC_KEYS.reduce((n, k) => n + len(remote[k]), 0);
+    return added + snapLen(local) + snapLen(remote) + SPARE;
+}
+export function syncRoom({ local, apply = {}, oldSnap = "" }) {
+    const grow = Object.entries(apply).reduce((n, [k, v]) => n + Math.max(0, len(v) - len(local[k])), 0);
+    return grow + Math.max(0, snapLen({ ...local, ...apply }) - len(oldSnap)) + SPARE;
+}
+
+// Which player on this device is this account player? A sample player is never a real one, each
+// player is matched once, and two with the same name but different numbers stay two (a team can
+// have two Martins).
+export function matchPlayer(p, list, used, incoming) {
+    const key = x => x.name.toLowerCase() + (x.note === SAMPLE ? "|sample" : "");
+    const same = list.filter(x => key(x) === key(p) && !used.has(x.id));
+    const exact = same.find(x => x.num === p.num);
+    if (exact) return exact;
+    // A number this side already gave to another account player with the same name isn't free to take.
+    const open = same.filter(x => !incoming.some(q => q !== p && key(q) === key(p) && q.num === x.num));
+    return open.find(x => x.num == null || p.num == null) || null;
+}
+
 // ---- combining two sets of work (first sync of a device that already has work) ----
 function freshId(prefix, taken) {
     let n = 1 + Math.max(0, ...[...taken].map(i => Number(String(i).slice(1)) || 0));
@@ -63,14 +91,21 @@ function freshId(prefix, taken) {
 
 export function mergeStates(local, remote) {
     const out = {};
-    // Roster: same first name = same player.
+    // Roster: matchPlayer decides who is the same player.
     const lr = RO.parseRoster(norm(local[KEYS.roster]) || "") || [];
     const rr = RO.parseRoster(norm(remote[KEYS.roster]) || "") || [];
     const players = [...lr];
     const rosterMap = new Map();
+    const used = new Set();
     for (const p of rr) {
-        const same = players.find(x => x.name.toLowerCase() === p.name.toLowerCase());
-        if (same) { rosterMap.set(p.id, same.id); continue; }
+        const same = matchPlayer(p, lr, used, rr);
+        if (same) {
+            used.add(same.id); rosterMap.set(p.id, same.id);
+            // This device's details win; the account fills in a number or position it doesn't have.
+            const i = players.indexOf(same);
+            players[i] = { ...same, num: same.num ?? p.num, pos: same.pos === "Any" ? p.pos : same.pos };
+            continue;
+        }
         const id = players.some(x => x.id === p.id) ? RO.nextId(players) : p.id;
         rosterMap.set(p.id, id);
         players.push({ ...p, id });
