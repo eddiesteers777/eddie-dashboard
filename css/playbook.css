@@ -1451,3 +1451,13 @@ html.pb-wait #main > :not(.pb-loading){visibility:hidden}
 .pb-notice{margin:12px 0}
 .pb-syncstat[data-state="signedout"]{color:var(--pb-act)}
 body.pb-has-dock .pb-refresh{bottom:calc(88px + env(safe-area-inset-bottom))}
+
+/* Layout (2026-12-21 audit): the page reset left every Playbook dialog at margin 0, so on a computer
+   they opened in the top-left corner. Centre them; the Game clock sheet keeps its bottom-sheet margin. */
+dialog.pb-dlg:not(.lv-sheet){margin:auto}
+/* The floating bottom bar: keyboard focus and in-page jumps stop clear of it, the board's pitch
+   (which takes touches, so it can't be scrolled by dragging) fits between the top bar and the bar,
+   and the drills tray sits above it. */
+html:has(body.pb-has-dock){scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+body.pb-has-dock #pitch{max-height:calc(100svh - 210px - env(safe-area-inset-bottom))}
+body.pb-has-dock .dr-tray{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
