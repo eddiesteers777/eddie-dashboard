@@ -1,0 +1,50 @@
+name: Firebase Hosting
+
+# GitHub stays the source of truth. Every push to main deploys the site to Firebase Hosting
+# (project eddie-s-dashboard, the same project as sign-in and Firestore); every pull request gets
+# a preview address that expires after 7 days. Previews use the REAL database and sign-in, so only
+# test with test data there. Google sign-in does not work on preview addresses (they are not
+# authorized domains). Firestore rules are NOT deployed here: Eddie still publishes them by hand.
+#
+# Dormant until the secret FIREBASE_SERVICE_ACCOUNT_EDDIE_S_DASHBOARD exists (a service account
+# with Firebase Hosting Admin). GitHub Pages keeps serving southboundcoaching.com until the domain
+# is moved in the Firebase console.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EDDIE_S_DASHBOARD != '' }}
+    # Pull requests from forks never see the secret.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - name: Live site (main)
+        if: env.HAS_KEY == 'true' && github.event_name == 'push'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EDDIE_S_DASHBOARD }}
+          projectId: eddie-s-dashboard
+          channelId: live
+      - name: Preview (pull request)
+        if: env.HAS_KEY == 'true' && github.event_name == 'pull_request'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EDDIE_S_DASHBOARD }}
+          projectId: eddie-s-dashboard
+          expires: 7d
+      - name: Not set up yet
+        if: env.HAS_KEY != 'true'
+        run: echo "No Firebase service account secret yet, so nothing was deployed. GitHub Pages still serves the site."
