@@ -42,21 +42,28 @@
   <header class="pb-head">
     <div class="pb-head-text">
       <div class="pub-hero-kicker">Conditioning</div>
-      <h1>Conditioning block</h1>
-      <span class="pb-sub">You set every number. Timed work and rest only, no soccer skill drills. Conditioning starts Jan 5.</span>
+      <h1>Conditioning</h1>
+      <span class="pb-sub">You set every number. Timed work and rest only, no soccer skill drills.</span>
     </div>
   </header>
   <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-board.html" class="pb-tab">Board</a><a href="playbook-drills.html" class="pb-tab">Drills</a><a href="playbook-practice.html" class="pb-tab">Practice</a><a href="playbook-season.html" class="pb-tab">Season</a><a href="playbook-roster.html" class="pb-tab">Roster</a><a href="playbook-team.html" class="pb-tab">Team</a><a href="playbook-game.html" class="pb-tab">Game</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Switch between light and dark">Light</button></nav>
 
   <section class="ft-card" id="cdEdit" aria-labelledby="cdH">
-    <h2 id="cdH">Your block</h2>
-    <p class="pb-hint">Each exercise: a name, how many rounds, seconds of work and seconds of rest. Rows with no name or no work time are left out.</p>
-    <div id="cdRows" class="cd-rows"></div>
-    <button class="pb-btn" id="cdAdd" type="button">Add exercise</button>
+    <h2 id="cdH">Today</h2>
+    <p class="cm-sublabel" id="cdForL">Block for</p>
+    <div class="cm-row" id="cdDays" role="group" aria-labelledby="cdForL"></div>
+    <h3 class="cm-h3" id="cdDayH"></h3>
+    <ul class="cm-ex" id="cdList"></ul>
+    <div id="cdEditor" hidden>
+      <p class="pb-hint">Each exercise: a name, how many rounds, seconds of work and seconds of rest. Rows with no name or no work time are left out.</p>
+      <div id="cdRows" class="cd-rows"></div>
+      <button class="pb-btn" id="cdAdd" type="button">Add exercise</button>
+      <div class="cm-copy"><label class="cd-f"><span>Copy another day's block</span><select id="cdCopyFrom"></select></label><button class="pb-btn" id="cdCopy" type="button">Copy</button></div>
+    </div>
     <p class="pb-hint" id="cdTotal"></p>
-    <button class="pb-btn ft-wide" id="cdSound" type="button">Test sound</button>
+    <div class="ft-btns"><button class="pb-btn" id="cdEditBtn" type="button">Edit block</button><button class="pb-btn" id="cdSound" type="button">Test sound</button></div>
     <p class="pb-hint" id="cdDiag" hidden></p>
-    <button class="pb-btn pb-primary ft-wide" id="cdStart" type="button" disabled>Start block</button>
+    <button class="pb-btn pb-primary ft-wide cm-go" id="cdStart" type="button" disabled>Start block</button>
   </section>
 
   <section class="ft-card" id="cdRun" hidden aria-label="Timer">
@@ -66,7 +73,25 @@
       <div class="ft-meta" id="cdMeta"></div>
       <div class="ft-meta" id="cdNext"></div>
     </div>
-    <div class="ft-btns"><button class="pb-btn" id="cdPause" type="button">Pause</button><button class="pb-btn" id="cdStop" type="button">Stop</button></div>
+    <button class="pb-btn pb-primary ft-wide" id="cdBeeps" type="button" hidden>Turn the beeps back on</button>
+    <div class="ft-btns"><button class="pb-btn" id="cdPause" type="button">Pause</button><button class="pb-btn" id="cdStop" type="button">End block</button></div>
+  </section>
+
+  <section class="ft-card" id="cdEffort" aria-labelledby="efH">
+    <h2 id="efH">After the block</h2>
+    <p class="cm-sublabel" id="efQ">How hard was it for the team?</p>
+    <div class="cm-scale" id="efScale" role="group" aria-labelledby="efQ"></div>
+    <div class="cm-words" aria-hidden="true"><span>0 Rest</span><span>5 Medium</span><span>10 Hardest ever</span></div>
+    <p class="cm-picked" id="efPicked">Tap a number.</p>
+    <div class="cm-fields">
+      <div><p class="cm-sublabel" id="efMinL">Minutes</p>
+        <div class="cm-step"><button type="button" id="efMinus" aria-label="One minute less">−</button><input id="efMin" type="number" inputmode="numeric" min="1" max="240" aria-labelledby="efMinL"><button type="button" id="efPlus" aria-label="One minute more">+</button></div></div>
+      <label class="cd-f cm-date"><span>Day</span><input id="efDate" type="date"></label>
+    </div>
+    <button class="pb-btn pb-primary ft-wide cm-go" id="efSave" type="button" disabled>Save</button>
+    <div class="cm-saved" id="efSaved" hidden><span id="efSavedText"></span><button class="pb-btn" id="efRemove" type="button">Remove</button></div>
+    <h3 class="cm-h3">This week</h3>
+    <div id="efWeek"></div>
   </section>
   <div id="toast" class="pb-toast" role="status" aria-live="polite"></div>
   </div>

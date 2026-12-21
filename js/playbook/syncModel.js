@@ -12,9 +12,10 @@ import * as TM from "./teamModel.js";
 import * as FM from "./fitnessModel.js";
 import * as GL from "./gameLogModel.js";
 import * as SK from "./skillModel.js";
+import * as CM from "./conditioningModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
 
-export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals, KEYS.games, KEYS.skills]);
+export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals, KEYS.games, KEYS.skills, KEYS.effort]);
 export const MAX_VALUE_BYTES = 200 * 1024; // one key; the whole document stays well under Firestore's 1 MB
 export const MAX_DOC_BYTES = 900 * 1024;
 
@@ -168,7 +169,11 @@ export function mergeStates(local, remote) {
         const rs = norm(remote[KEYS.skills]) ? SK.parseSkills(remote[KEYS.skills]) : { skills: [], entries: [] };
         out[KEYS.skills] = SK.serializeSkills(SK.mergeSkills(ls, SK.remapSkills(rs, toLocal)));
     }
-    // Conditioning block: this device's if it has one, else the account's.
+    // Team effort log (2026-12-21): every day from both sides; the later save wins a clash.
+    if (norm(local[KEYS.effort]) || norm(remote[KEYS.effort])) {
+        out[KEYS.effort] = CM.serializeEffort(CM.mergeEffort(CM.parseEffort(norm(local[KEYS.effort]) || ""), CM.parseEffort(norm(remote[KEYS.effort]) || "")));
+    }
+    // Conditioning blocks: this device's if it has one, else the account's.
     if (norm(local[KEYS.conditioning])) out[KEYS.conditioning] = local[KEYS.conditioning];
     else if (norm(remote[KEYS.conditioning])) out[KEYS.conditioning] = remote[KEYS.conditioning];
     if (norm(local[KEYS.goals])) out[KEYS.goals] = local[KEYS.goals];

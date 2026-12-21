@@ -16,6 +16,8 @@ export const KEYS = Object.freeze({
     conditioning: "sb-playbook-conditioning", // the coach's conditioning block; synced since 2026-12-20
     games: "sb-playbook-games", // saved games: minutes, score, scorers (gameLogModel.js), synced
     skills: "sb-playbook-skills", // skill tests and their numbers (skillModel.js), synced
+    effort: "sb-playbook-effort", // the team's effort after each session, minutes x effort (conditioningModel.js), synced
+    condRun: "sb-playbook-cond-run", // device only: a conditioning block being run right now
     seedsOffered: "sb-playbook-seeds-offered", // device only: how many starter drills this device has been offered
     mileRun: "sb-playbook-mile-run", // device only: a mile test being run right now
     live: "sb-playbook-live", // device only: the Game day clock for the game being played

@@ -147,6 +147,16 @@ test("fitness results and conditioning sync; live clocks stay on the device", ()
     for (const k of [KEYS.live, KEYS.run, KEYS.mileRun, KEYS.contacts]) assert.ok(!SYNC_KEYS.includes(k));
 });
 
+// 2026-12-21: the team effort log follows the account; a block being run stays on the device.
+test("effort log syncs and merges; the running block does not sync", async () => {
+    const C = await import("../js/playbook/conditioningModel.js");
+    assert.ok(SYNC_KEYS.includes(KEYS.effort) && !SYNC_KEYS.includes(KEYS.condRun));
+    const mine = C.serializeEffort([{ d: "2027-01-05", m: 30, e: 6, at: 1 }]);
+    const theirs = C.serializeEffort([{ d: "2027-01-05", m: 32, e: 7, at: 2 }, { d: "2027-01-04", m: 20, e: 5, at: 1 }]);
+    const got = C.parseEffort(mergeStates({ [KEYS.effort]: mine }, { [KEYS.effort]: theirs })[KEYS.effort]);
+    assert.deepEqual(got.map(x => `${x.d}:${x.e}`), ["2027-01-04:5", "2027-01-05:7"]);
+});
+
 test("first link merges fitness results from both sides", async () => {
     const F = await import("../js/playbook/fitnessModel.js");
     let mine = F.setResult([], { name: "Eli", date: "2027-01-05", test: "mile", value: { seconds: 480, nonstop: true } });
