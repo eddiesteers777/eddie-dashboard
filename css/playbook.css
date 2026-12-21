@@ -1258,6 +1258,13 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-card{border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);padding:4px 14px}
 .pf-row{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--pb-line)}
 .pf-row:last-child{border-bottom:0}
+.pf-trend{display:block;width:100%;max-width:420px;height:auto;margin:2px 0 10px;color:var(--pb-text)}
+.pf-trend-base{stroke:var(--pb-line);stroke-width:1}
+.pf-trend-line{fill:none;stroke:var(--gold,#D2AD62);stroke-width:2.5;stroke-linejoin:round}
+:root.pb-light .pf-trend-line,:root.pb-light .pf-trend-dot{stroke:var(--pb-act)}
+.pf-trend-dot{fill:var(--pb-card);stroke:var(--gold,#D2AD62);stroke-width:2.5}
+.pf-trend-v{font:600 11px var(--font-mono);fill:currentColor}
+.pf-trend-d{font:500 10px var(--font-mono);fill:var(--pb-muted)}
 .pf-row-t{flex:1;min-width:0;display:grid;gap:2px}
 .pf-row-t b{font:600 15px var(--font-body)}
 .pf-row-t small{font-size:12px;color:var(--pb-muted)}

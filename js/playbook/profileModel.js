@@ -260,3 +260,28 @@ export function season(data) {
     const r = gameRecord(data.log), ng = nextGame(data.team, data.today);
     return { ...r, next: ng ? { date: ng.session.date, days: ng.days, opp: opponent(ng.session), away: ng.session.site === "away", time: ng.session.time || "" } : null };
 }
+
+// ---- trend lines (2026-12-21): one point per test day, the player's own numbers only ----
+// test: "mile" (seconds, lower is better), "beep" (level*100+shuttle, higher), "agility" (seconds, lower).
+// -> [{ date, v }] oldest first, the day's result (best try for the 5-10-5); days with no result skipped.
+export const TREND_MAX = 8;
+export function trendOf(results, name, test) {
+    const days = results.filter(x => lc(x.name) === lc(name)).sort((a, b) => a.date.localeCompare(b.date));
+    const pick = d => test === "mile" ? (d.mile && d.mile.seconds && !d.mile.dnf ? d.mile.seconds : null)
+        : test === "beep" ? (d.beep && d.beep.level ? beepVal(d.beep) : null)
+            : test === "agility" ? F.agilityBest(d.agility) : null;
+    return days.map(d => ({ date: d.date, v: pick(d) })).filter(p => p.v !== null).slice(-TREND_MAX);
+}
+export const LOWER_IS_BETTER = Object.freeze({ mile: true, beep: false, agility: true });
+// Where each point sits in a w x h box with `pad` around it: better is always higher on screen.
+// A flat series sits in the middle. -> [{ x, y, date, v }]
+export function trendPoints(series, { w, h, pad, lowerIsBetter }) {
+    if (!series.length) return [];
+    const vs = series.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), n = series.length;
+    return series.map((p, i) => {
+        const x = n === 1 ? w / 2 : pad + i * (w - 2 * pad) / (n - 1);
+        const t = hi === lo ? 0.5 : (p.v - lo) / (hi - lo); // 0 = lowest value
+        const up = lowerIsBetter ? 1 - t : t; // 1 = best
+        return { x: Math.round(x * 10) / 10, y: Math.round((pad + (1 - up) * (h - 2 * pad)) * 10) / 10, date: p.date, v: p.v };
+    });
+}

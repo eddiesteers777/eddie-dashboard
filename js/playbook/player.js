@@ -16,6 +16,27 @@ function row(title, sub, value, valueCls, extra) {
     r.append(t, v); return r;
 }
 
+// A small line for one test across test days (2026-12-21). Better is always higher; no axis numbers
+// beyond each point's own result, and nothing about other players.
+const SVGNS = "http://www.w3.org/2000/svg";
+function trend(name, test, label, fmt) {
+    const series = P.trendOf(data.results, name, test);
+    if (series.length < 2) return null;
+    const W = 320, H = 110, pad = 24, pts = P.trendPoints(series, { w: W, h: H - 18, pad, lowerIsBetter: P.LOWER_IS_BETTER[test] });
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("class", "pf-trend"); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${label}: ${pts.map(p => `${P.shortDate(p.date)} ${fmt(p.v)}`).join(", ")}. Higher on the line is better.`);
+    const el = (tag, attrs, text) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; svg.append(e); return e; };
+    el("line", { x1: 8, x2: W - 8, y1: H - 18, y2: H - 18, class: "pf-trend-base" });
+    el("polyline", { points: pts.map(p => `${p.x},${p.y}`).join(" "), class: "pf-trend-line" });
+    for (const p of pts) {
+        el("circle", { cx: p.x, cy: p.y, r: 4.5, class: "pf-trend-dot" });
+        el("text", { x: p.x, y: Math.max(11, p.y - 9), "text-anchor": "middle", class: "pf-trend-v" }, fmt(p.v));
+        el("text", { x: p.x, y: H - 4, "text-anchor": "middle", class: "pf-trend-d" }, P.shortDate(p.date));
+    }
+    return svg;
+}
+
 function draw() {
     const m = P.profile(data, id);
     $("pfBody").hidden = !m; $("pfMissing").hidden = !!m;
@@ -41,14 +62,17 @@ function draw() {
     if (f.mile) {
         const sub = [f.mile.tests > 1 ? `Day 1 was ${P.mileText(f.mile.first)}` : `Tested ${P.shortDate(f.mile.firstDate)}`, f.goals.mile && f.met.mile ? `goal ${P.mileText(f.goals.mile)} met` : "", f.mile.nonstop ? "" : "walked"].filter(Boolean).join(" · ");
         fit.append(row("Mile", sub, P.mileText(f.mile.best), "pf-num", P.mileChange(f.mile)));
+        const t = trend(m.player.name, "mile", "Mile", P.mileText); if (t) fit.append(t);
     }
     if (f.beep) {
         const sub = [f.beep.tests > 1 ? `Day 1 was ${P.beepText(f.beep.first)}` : `Tested ${P.shortDate(f.beep.firstDate)}`, f.goals.beep && f.met.beep ? `goal ${P.beepText(f.goals.beep.level * 100 + f.goals.beep.shuttle)} met` : ""].filter(Boolean).join(" · ");
         fit.append(row("Beep test", sub, P.beepText(f.beep.best), "pf-num", P.beepChange(f.beep)));
+        const t = trend(m.player.name, "beep", "Beep test", P.beepText); if (t) fit.append(t);
     }
     if (f.agility) {
         const sub = f.agility.tests > 1 ? `Day 1 was ${P.agilityText(f.agility.first)}` : `Tested ${P.shortDate(f.agility.firstDate)}`;
         fit.append(row("5-10-5", sub, P.agilityText(f.agility.best), "pf-num", P.agilityChange(f.agility)));
+        const t = trend(m.player.name, "agility", "5-10-5", P.agilityText); if (t) fit.append(t);
     }
     if (!f.mile && !f.beep && !f.agility) fit.append(h("p", "pb-hint", "No fitness tests yet. They come from the Fitness page."));
 

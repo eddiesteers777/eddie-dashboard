@@ -213,6 +213,20 @@ function renderWeek(d) {
     const lbl = h("div", "cm-days"); for (const x of w.days) lbl.append(h("span", "", x.label));
     const tot = h("div", "cm-tot"); tot.append(h("span", "", "Minutes × effort"), h("b", "", `${w.total} this week`));
     box.append(bars, lbl, tot);
+    // The last 6 weeks (2026-12-21): plain totals, oldest on the left.
+    const weeks = C.weeksBack(log, d, 6);
+    if (weeks.filter(x => x.logged).length < 2) return;
+    const wmax = Math.max(1, ...weeks.map(x => x.total));
+    const wb = h("div", "cm-bars cm-weeks"); wb.setAttribute("role", "img");
+    wb.setAttribute("aria-label", "Last 6 weeks: " + weeks.map(x => `week of ${fmtDate(x.mon, { month: "short", day: "numeric" })} ${x.total}`).join(", "));
+    for (const x of weeks) {
+        const col = h("div");
+        if (x.total) { col.append(h("small", "", String(x.total))); const i = h("i"); i.style.height = `${Math.max(6, Math.round(x.total / wmax * 84))}px`; col.append(i); }
+        else col.append(h("i", "off"));
+        wb.append(col);
+    }
+    const wl = h("div", "cm-days"); for (const x of weeks) wl.append(h("span", "", fmtDate(x.mon, { month: "short", day: "numeric" })));
+    box.append(h("h3", "cm-h3", "Last 6 weeks"), wb, wl);
 }
 $("efMin").oninput = renderEffort;
 $("efMinus").onclick = () => { $("efMin").value = Math.max(1, (Math.round(Number($("efMin").value)) || 1) - 1); renderEffort(); };

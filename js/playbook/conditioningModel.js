@@ -159,3 +159,8 @@ export const serializeRun = r => JSON.stringify({ app: "playbook-cond-run", v: 1
 export const runElapsed = (r, now) => Math.max(0, ((r.pausedAt || now) - r.startedAt) / 1000);
 export const pauseRun = (r, now) => (r.pausedAt ? r : { ...r, pausedAt: now });
 export const resumeRun = (r, now) => (r.pausedAt ? { ...r, startedAt: r.startedAt + (now - r.pausedAt), pausedAt: 0 } : r);
+// The last `n` Monday weeks up to the week holding `date`, oldest first: [{ mon, total, logged }].
+export function weeksBack(list, date, n = 6) {
+    const dow = new Date(date + "T12:00:00Z").getUTCDay(), mon = addDays(date, dow === 0 ? -6 : 1 - dow);
+    return Array.from({ length: n }, (_, i) => { const m = addDays(mon, -7 * (n - 1 - i)), w = weekOf(list, m); return { mon: m, total: w.total, logged: w.logged }; });
+}

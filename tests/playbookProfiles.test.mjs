@@ -296,3 +296,26 @@ test("player page reads the 5-10-5", async () => {
     assert.equal(P.agilityText(5.4), "5.40");
     assert.equal(P.fitnessOf([], "Maya", { mile: null, beep: null }).agility, null);
 });
+
+test("trend lines: one point per test day, better is always higher", async () => {
+    const P = await import("../js/playbook/profileModel.js");
+    const F = await import("../js/playbook/fitnessModel.js");
+    let l = F.setTry([], "Maya", "2027-01-15", 1, 5.48);
+    l = F.setTry(l, "Maya", "2027-01-05", 1, 5.62);
+    l = F.setTry(l, "Maya", "2027-01-05", 2, 5.55);
+    l = F.setResult(l, { name: "Maya", date: "2027-01-05", test: "beep", value: { level: 6, shuttle: 4 } });
+    l = F.setResult(l, { name: "Maya", date: "2027-01-15", test: "beep", value: { level: 7, shuttle: 1 } });
+    l = F.setResult(l, { name: "Maya", date: "2027-01-05", test: "mile", value: { dnf: true } });
+    assert.deepEqual(P.trendOf(l, "maya", "agility"), [{ date: "2027-01-05", v: 5.55 }, { date: "2027-01-15", v: 5.48 }]);
+    assert.deepEqual(P.trendOf(l, "Maya", "beep").map(p => p.v), [604, 701]);
+    assert.deepEqual(P.trendOf(l, "Maya", "mile"), [], "didn't finish is not a point");
+    const box = { w: 300, h: 100, pad: 20 };
+    const ag = P.trendPoints(P.trendOf(l, "Maya", "agility"), { ...box, lowerIsBetter: true });
+    assert.ok(ag[1].y < ag[0].y, "a faster 5-10-5 is higher");
+    const bp = P.trendPoints(P.trendOf(l, "Maya", "beep"), { ...box, lowerIsBetter: false });
+    assert.ok(bp[1].y < bp[0].y, "a higher beep score is higher");
+    assert.deepEqual([ag[0].x, ag[1].x], [20, 280]);
+    const flat = P.trendPoints([{ date: "a", v: 5 }, { date: "b", v: 5 }], { ...box, lowerIsBetter: true });
+    assert.equal(flat[0].y, 50);
+    assert.deepEqual(P.trendPoints([], { ...box, lowerIsBetter: true }), []);
+});

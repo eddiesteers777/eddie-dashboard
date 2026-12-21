@@ -999,3 +999,6 @@ Scout `/mnt/project-files/conditioning-scout/README.md`; mock-ups `/mnt/project-
 
 ## 2026-12-21: Playbook conditioning step 2, 5-10-5 shuttle (agility A, branch `claude/project-thread-0071hg`, no rules change)
 Fitness check gets a 5-10-5 card: big name, try 1 of 2, clock, GO/STOP, up next, Redo/Skip/Type a time, and a roster-order table (Try 1, Try 2, Best). Results and the player page show it. Tests added in `tests/playbookFitness.test.mjs` and `tests/playbookProfiles.test.mjs`. Screenshots `/mnt/project-files/conditioning-mockups/built-agility/`. Not run: smoke, axe, real iPhone. Next: trend lines (step 3).
+
+## 2026-12-21: Playbook conditioning step 3, trend lines (branch `claude/project-thread-0071hg`, no rules change)
+Player page lines for mile, beep and 5-10-5 (better is higher), and Last 6 weeks team effort bars on Conditioning. Drawn SVG, no library. Tests in `tests/playbookProfiles.test.mjs` and `tests/playbookConditioning.test.mjs`. Screenshots `/mnt/project-files/conditioning-mockups/built-trend/`. Not run: smoke, axe, real iPhone. Conditioning plan (scout steps 1-4) complete.

@@ -112,3 +112,10 @@ test("a run survives a reload, pauses and resumes, and expires", () => {
     assert.equal(C.parseRun("x", now), null);
     assert.equal(C.parseRun(C.serializeRun({ ...r, block: [] }), now), null);
 });
+
+test("weeks back: Monday weeks, oldest first, empty weeks are 0", () => {
+    const l = [{ d: "2027-01-04", m: 30, e: 6, at: 1 }, { d: "2027-01-12", m: 20, e: 5, at: 1 }];
+    const w = C.weeksBack(l, "2027-01-13", 3);
+    assert.deepEqual(w.map(x => x.mon), ["2026-12-28", "2027-01-04", "2027-01-11"]);
+    assert.deepEqual(w.map(x => x.total), [0, 180, 100]);
+});
