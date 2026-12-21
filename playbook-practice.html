@@ -59,6 +59,31 @@
 
   <div class="pr-layout">
     <section class="pb-side pr-setup" aria-label="Today's practice">
+      <div class="tn-card" id="tonight">
+        <h2>Tonight</h2>
+        <p class="tn-q" id="tnPlayersLabel">Players here</p>
+        <div class="tn-step" role="group" aria-labelledby="tnPlayersLabel">
+          <button type="button" class="pb-btn" id="tnLess" aria-label="One player fewer">&minus;</button>
+          <b id="tnPlayers" aria-live="polite"></b>
+          <button type="button" class="pb-btn" id="tnMore" aria-label="One player more">+</button>
+          <button type="button" class="pb-btn tn-roster" id="tnRoster" hidden></button>
+        </div>
+        <p class="tn-q">Minutes</p>
+        <div class="pb-chips" id="tnMinutes" role="group" aria-label="Minutes"></div>
+        <p class="tn-q">Work on</p>
+        <div class="tn-seg" role="group" aria-label="Work on">
+          <button type="button" id="tnModeTheme" aria-pressed="true">A theme</button>
+          <button type="button" id="tnModeFix" aria-pressed="false">Fix a problem</button>
+        </div>
+        <div class="pb-chips tn-picks" id="tnPicks" role="group" aria-label="Theme"></div>
+        <div class="pr-btns">
+          <button class="pb-btn pb-primary" id="tnBuild" type="button">Build tonight</button>
+          <button class="pb-btn" id="tnRepeat" type="button">Repeat last practice</button>
+        </div>
+        <p class="pb-hint" id="tnHint" hidden>Repeat last practice works once you've saved one.</p>
+      </div>
+      <details class="tn-more" id="moreSetup">
+      <summary>Name, date, equipment and more</summary>
       <h2>Practice</h2>
       <label>Name <input id="title" maxlength="60"></label>
       <div class="dr-two pr-pair">
@@ -78,6 +103,7 @@
         <button class="pb-btn pb-primary" id="build">Build practice</button>
         <button class="pb-btn" id="again">Try different drills</button>
       </div>
+      </details>
       <p class="pb-hint" id="notes"></p>
     </section>
 
@@ -88,12 +114,13 @@
         <p id="shEq" class="pr-needs"></p>
       </div>
       <ol class="pr-list" id="list"></ol>
-      <p class="pb-hint" id="empty">Set today's limits on the left and tap Build practice.</p>
+      <p class="pb-hint" id="empty">No draft yet. Set players and minutes, pick a theme or a problem, then tap Build tonight.</p>
       <div class="pr-add no-print">
         <select id="addSel" aria-label="Add a drill"></select>
         <button class="pb-btn" id="addBtn">Add drill</button>
       </div>
       <p class="pr-total" id="totalLine"></p>
+      <button class="pb-btn no-print tn-shuffle" id="tnShuffle" type="button" hidden>Shuffle: different drills</button>
     </section>
   </div>
 

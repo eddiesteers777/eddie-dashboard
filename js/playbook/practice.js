@@ -9,6 +9,8 @@ import { shareLink, sendToClient } from "./shareUi.js";
 import { isSignedIn, isCoachUser } from "./cloud.js";
 import { gameAhead, opponent } from "./seasonModel.js";
 import { loadTeam } from "./teamModel.js";
+import * as TN from "./tonightModel.js";
+import { tagsFor, activeMinutes, PROBLEMS } from "./drillTags.js";
 
 const DRILL_KEY = KEYS.drills, CUR_KEY = KEYS.practice, LIST_KEY = KEYS.practices, ID_KEY = KEYS.practiceId;
 const $ = id => document.getElementById(id);
@@ -16,6 +18,9 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 
 
 let drills = [], byId = new Map(), pr = P.newPractice(), currentId = null, notes = [];
+// Tonight mode (2026-12-21): theme lives in pr.focus[0] so it is saved; the problem and the reason lines stay in memory.
+const TN_MINUTES = [45, 60, 75, 90];
+let tnMode = "theme", tnProblem = PROBLEMS[0][0], reasons = new Map(), lastBuild = "old";
 
 function loadDrills() {
     try { const l = D.parseDrills(localStorage.getItem(DRILL_KEY) || ""); if (l) return l; } catch {}
@@ -47,6 +52,7 @@ function renderRosterHint() {
 }
 
 function renderSetup() {
+    renderTonight();
     renderRosterHint();
     $("title").value = pr.title; $("date").value = pr.date; $("start").value = pr.start;
     $("total").value = pr.total; $("players").value = pr.players;
@@ -88,7 +94,10 @@ function renderSheet() {
         const li = h("li", "pr-item " + d.intensity);
         const top = h("div", "pr-top");
         top.append(h("span", "pr-time", times[i] || `#${i + 1}`), h("b", "", d.name), h("span", "pr-mins", `${it.minutes} min`));
-        li.append(top, h("span", "dr-tag", `${d.topic} · ${d.intensity}${d.space ? " · " + d.space : ""}`));
+        const tg = tagsFor(d);
+        li.append(top, h("span", "dr-tag", `${tg.slot} · ${d.intensity} · about ${activeMinutes(it.minutes, tg.moving)} active min`));
+        if (reasons.has(d.id)) li.append(h("p", "tn-why", reasons.get(d.id)));
+        if (d.space) li.append(h("p", "dr-meta", `${d.topic} · ${d.space}`));
         if (d.setup) li.append(h("p", "", d.setup));
         if (d.how) li.append(h("p", "", d.how));
         if (d.points.length) { const ul = h("ul"); d.points.slice(0, 3).forEach(x => ul.append(h("li", "", x))); li.append(ul); }
@@ -103,12 +112,67 @@ function renderSheet() {
         li.append(ctl); list.append(li);
     });
     const sum = P.planTotal(items);
+    const active = items.reduce((a, it) => a + activeMinutes(it.minutes, tagsFor(byId.get(it.drillId)).moving), 0);
     const t = $("totalLine");
-    t.textContent = items.length ? `Planned ${sum} min of ${pr.total}${sum === pr.total ? "" : sum > pr.total ? ` (${sum - pr.total} over)` : ` (${pr.total - sum} free)`}` : "";
+    t.textContent = items.length ? `Planned ${sum} min of ${pr.total}${sum === pr.total ? "" : sum > pr.total ? ` (${sum - pr.total} over)` : ` (${pr.total - sum} free)`} · about ${active} active min` : "";
     t.classList.toggle("off", items.length > 0 && sum > pr.total);
+    $("tnShuffle").hidden = !(items.length && lastBuild === "tonight");
+}
+
+function buildTonight(variantStep) {
+    const variant = variantStep ? pr.variant + 1 : 0;
+    const theme = tnMode === "theme" ? (pr.focus[0] || "") : "";
+    const problem = tnMode === "fix" ? tnProblem : "";
+    const recent = TN.recentDrillIds(readList().filter(p => p.id !== currentId), 2);
+    const r = TN.suggestTonight({ drills, players: pr.players, total: pr.total, theme, problem, equipment: pr.equipment, gameInDays: pr.gameInDays, recent, variant });
+    notes = r.notes; lastBuild = "tonight";
+    reasons = new Map(r.items.map(i => [i.drillId, i.reason]));
+    update({ items: r.items.map(({ drillId, minutes }) => ({ drillId, minutes })), variant });
+    if (!r.items.length) toast("No drills fit. Check players and equipment.");
+    else if (variantStep) toast("Different drills");
+}
+function repeatLast() {
+    const r = TN.repeatLast({ practices: readList(), drills, players: pr.players, total: pr.total });
+    if (!r.from) return toast("Save a practice first");
+    notes = [`From "${r.from.name}".`, ...r.notes]; lastBuild = "old"; reasons = new Map();
+    update({ items: r.items.map(({ drillId, minutes }) => ({ drillId, minutes })) });
+}
+
+function renderTonight() {
+    $("tnPlayers").textContent = String(pr.players);
+    $("tnLess").disabled = pr.players <= 1; $("tnMore").disabled = pr.players >= 30;
+    let n = 0;
+    try { n = R.available(R.parseRoster(localStorage.getItem(KEYS.roster) || "") || []).length; } catch {}
+    const rb = $("tnRoster"); rb.hidden = !n || n === pr.players; rb.textContent = `Roster: ${n}`;
+    rb.setAttribute("aria-label", `Use my roster: ${n} here today`);
+    rb.onclick = () => { update({ players: Math.min(30, n) }); renderSetup(); };
+    const mins = $("tnMinutes"); mins.replaceChildren();
+    for (const m of TN_MINUTES) {
+        const b = h("button", "pb-chip", String(m)); b.type = "button"; b.setAttribute("aria-pressed", String(pr.total === m));
+        b.onclick = () => { update({ total: m }); renderSetup(); };
+        mins.append(b);
+    }
+    $("tnModeTheme").setAttribute("aria-pressed", String(tnMode === "theme"));
+    $("tnModeFix").setAttribute("aria-pressed", String(tnMode === "fix"));
+    const picks = $("tnPicks"); picks.replaceChildren();
+    picks.setAttribute("aria-label", tnMode === "fix" ? "Problem" : "Theme");
+    const list = tnMode === "fix" ? PROBLEMS : P.FOCUS_TOPICS.filter(t => t !== "Goalkeeping" && t !== "Conditioning").map(t => [t, t]);
+    for (const [id, label] of list) {
+        const on = tnMode === "fix" ? tnProblem === id : pr.focus[0] === id;
+        const b = h("button", "pb-chip", label); b.type = "button"; b.setAttribute("aria-pressed", String(on));
+        b.onclick = () => {
+            if (tnMode === "fix") tnProblem = id;
+            else update({ focus: on ? pr.focus.slice(1) : [id, ...pr.focus.filter(x => x !== id)].slice(0, 4) });
+            renderSetup();
+        };
+        picks.append(b);
+    }
+    const none = !readList().length;
+    $("tnRepeat").disabled = none; $("tnHint").hidden = !none;
 }
 
 function build(variantStep) {
+    lastBuild = "old"; reasons = new Map();
     const variant = variantStep ? pr.variant + 1 : pr.variant;
     const r = P.suggestPlan({ drills, total: pr.total, players: pr.players, equipment: pr.equipment, focus: pr.focus, gameInDays: pr.gameInDays, variant });
     notes = r.notes;
@@ -125,11 +189,11 @@ function renderMine() {
         li.append(h("b", "", it.name), h("small", "", `${it.practice.items.length} drills · ${it.practice.total} min${it.practice.date ? " · " + it.practice.date : ""}`));
         const row = h("div", "pb-row");
         const b = (label, fn) => { const x = h("button", "pb-btn", label); x.type = "button"; x.onclick = () => fn(x); row.append(x); };
-        b("Open", () => { pr = it.practice; notes = []; setCurrentId(it.id); persist(); renderSetup(); renderSheet(); $("mineDlg").close(); toast("Opened " + it.name); });
+        b("Open", () => { pr = it.practice; notes = []; reasons = new Map(); lastBuild = "old"; setCurrentId(it.id); persist(); renderSetup(); renderSheet(); $("mineDlg").close(); toast("Opened " + it.name); });
         b("Copy", () => { const r = P.savePractice(readList(), { ...it.practice, title: (it.name + " copy").slice(0, 60) }, null); if (writeList(r.list)) { renderMine(); toast("Copy saved"); } });
         b("Delete", x => {
             if (x.dataset.arm !== "1") { x.dataset.arm = "1"; x.textContent = "Tap to confirm"; setTimeout(() => { x.dataset.arm = ""; x.textContent = "Delete"; }, 3000); return; }
-            if (writeList(P.deletePractice(readList(), it.id))) { if (currentId === it.id) setCurrentId(null); renderMine(); toast("Deleted"); }
+            if (writeList(P.deletePractice(readList(), it.id))) { if (currentId === it.id) setCurrentId(null); renderMine(); renderTonight(); toast("Deleted"); }
         });
         li.append(row); box.append(li);
     }
@@ -144,6 +208,13 @@ function wire() {
     $("game").onchange = e => update({ gameInDays: Number(e.target.value) || 0 });
     $("build").onclick = () => build(false);
     $("again").onclick = () => build(true);
+    $("tnShuffle").onclick = () => buildTonight(true);
+    $("tnBuild").onclick = () => buildTonight(false);
+    $("tnRepeat").onclick = repeatLast;
+    $("tnLess").onclick = () => { update({ players: Math.max(1, pr.players - 1) }); renderSetup(); };
+    $("tnMore").onclick = () => { update({ players: Math.min(30, pr.players + 1) }); renderSetup(); };
+    $("tnModeTheme").onclick = () => { tnMode = "theme"; renderSetup(); };
+    $("tnModeFix").onclick = () => { tnMode = "fix"; renderSetup(); };
     $("addBtn").onclick = () => { const d = byId.get($("addSel").value); if (d) { update({ items: P.addItem(pr.items, d) }); $("addSel").value = ""; } };
     $("print").onclick = () => window.print();
     $("share").onclick = async () => {
@@ -157,7 +228,7 @@ function wire() {
     };
     $("mine").onclick = () => { renderMine(); $("mineDlg").showModal(); };
     $("mineClose").onclick = () => $("mineDlg").close();
-    $("saveBtn").onclick = () => { const r = P.savePractice(readList(), pr, currentId); if (writeList(r.list)) { setCurrentId(r.id); renderMine(); toast("Saved"); } };
+    $("saveBtn").onclick = () => { const r = P.savePractice(readList(), pr, currentId); if (writeList(r.list)) { setCurrentId(r.id); renderMine(); renderTonight(); toast("Saved"); } };
 }
 
 (() => {

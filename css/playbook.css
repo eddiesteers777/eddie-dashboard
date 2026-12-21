@@ -1354,3 +1354,22 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pd-best span{color:var(--pb-muted)}
 .pd-all{justify-self:stretch;justify-content:center}
 .pf-done{margin:10px 0 0;font:600 14px var(--font-body);color:var(--pb-text)}
+
+/* Tonight mode on the Practice page (2026-12-21, option A) */
+.tn-card{padding-bottom:6px}
+.tn-q{margin:14px 0 8px;font-size:13px;color:var(--pb-muted)}
+.tn-step{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tn-step>.pb-btn:not(.tn-roster){width:48px;min-height:44px;padding:0;font-size:22px;line-height:1}
+.tn-step>b{font:700 30px var(--font-display);min-width:44px;text-align:center;color:var(--pb-text)}
+.tn-roster{min-height:44px}
+.tn-seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--pb-line);border-radius:var(--radius-md,8px);overflow:hidden}
+.tn-seg button{min-height:44px;background:transparent;border:0;color:var(--pb-muted);font:600 14px var(--font-body);cursor:pointer;touch-action:manipulation}
+.tn-seg button[aria-pressed="true"]{background:var(--pb-sel-bg);color:var(--pb-sel-fg)}
+.tn-seg button:focus-visible{outline:2px solid var(--pb-act);outline-offset:-2px}
+.tn-picks{margin-top:10px}
+.tn-more{margin-top:18px;border-top:1px solid var(--pb-line);padding-top:10px}
+.tn-more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--pb-muted);font:600 14px var(--font-body)}
+.tn-why{color:var(--pb-text)!important;font-weight:600}
+.tn-shuffle{width:100%;margin-top:8px}
+.pr-setup [hidden]{display:none!important}
+.pr-sheet [hidden]{display:none!important}
