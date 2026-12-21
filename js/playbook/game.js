@@ -36,7 +36,9 @@ function game() {
     const s = session();
     if (s?.game) return s.game;
     const marks = s?.marks || {};
-    const squad = roster.filter(p => (Object.keys(marks).length ? marks[p.id] === "here" || marks[p.id] === "late" : p.here)).map(p => p.id);
+    // A player marked here or late plays; absent or excused doesn't; anyone not marked yet goes by the
+    // roster's "here today" (2026-12-21 audit: one mark used to leave every unmarked player out).
+    const squad = roster.filter(p => { const m = marks[p.id]; return m ? m === "here" || m === "late" : p.here; }).map(p => p.id);
     const base = G.setSquad(G.newGame(), squad);
     return s?.opp ? G.setOpponent(base, s.opp) : base;
 }

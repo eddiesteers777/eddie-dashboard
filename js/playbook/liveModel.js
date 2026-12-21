@@ -67,7 +67,21 @@ export function nextPeriod(l, game, now = Date.now()) {
     const c = credit(l, now);
     if (l.period + 1 >= game.periods) return { ...c, status: "final", endAt: 0, leftMs: 0, markLeft: 0 };
     const leftMs = game.minutes * MIN;
-    return { ...c, period: l.period + 1, status: "ready", endAt: 0, leftMs, markLeft: leftMs, onField: rowOf(game, l.period + 1) };
+    return { ...c, period: l.period + 1, status: "ready", endAt: 0, leftMs, markLeft: leftMs, onField: carryInto(l.onField, rowOf(game, l.period), rowOf(game, l.period + 1)) };
+}
+// The next period's lineup (2026-12-21 audit): the plan's changes go in only where the coach left the
+// plan alone. A spot the coach changed (a sub at the break or during play) keeps the coach's choice,
+// and the plan never puts on a player who is already on somewhere else.
+export function carryInto(now = [], planNow = [], planNext = []) {
+    const n = Math.max(now.length, planNext.length);
+    const out = Array.from({ length: n }, (_, i) => now[i] || "");
+    for (let i = 0; i < n; i++) {
+        const want = planNext[i] || "";
+        if ((now[i] || "") !== (planNow[i] || "")) continue; // the coach changed this spot
+        if (want && out.some((x, j) => j !== i && x === want)) continue; // already on elsewhere
+        out[i] = want;
+    }
+    return out;
 }
 export function goal(l, side, d) {
     const k = side === "us" ? "us" : "them";

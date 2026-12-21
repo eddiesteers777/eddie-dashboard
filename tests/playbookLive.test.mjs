@@ -114,3 +114,17 @@ test("live clock runs with no lineup and spots fill from the bench", async () =>
     assert.equal(l.onField[3], "p9");
     assert.equal(L.fill(l, 0, 4, "p9"), l); // already on
 });
+
+import { carryInto } from "../js/playbook/liveModel.js";
+test("a sub made at the break survives the next period's planned lineup", () => {
+    // Plan: Ava plays both halves, Ivy comes on for Eli. The coach subbed Ava off for Ruby at the break.
+    const out = carryInto(["ruby", "eli", "sam"], ["ava", "eli", "sam"], ["ava", "ivy", "sam"]);
+    assert.deepEqual(out, ["ruby", "ivy", "sam"]);
+});
+test("the plan never puts on a player who is already on", () => {
+    // The coach already brought Ivy on in spot 3; the plan wants Ivy in spot 2: spot 2 keeps Eli.
+    assert.deepEqual(carryInto(["ava", "eli", "ivy"], ["ava", "eli", "sam"], ["ava", "ivy", "sam"]), ["ava", "eli", "ivy"]);
+});
+test("with no changes by the coach the plan's lineup goes in as before", () => {
+    assert.deepEqual(carryInto(["a", "b", ""], ["a", "b", ""], ["c", "b", "d"]), ["c", "b", "d"]);
+});
