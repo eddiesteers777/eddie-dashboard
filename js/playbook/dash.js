@@ -64,7 +64,7 @@ function draw() {
     const f = P.fitnessSince(data);
     if (f) {
         const s4 = sec("Fitness since Day 1"), card = h("div", "pd-card");
-        for (const [k, label] of [["mile", "Mile, team middle time"], ["beep", "Beep test, team middle"]]) {
+        for (const [k, label] of [["mile", "Mile, team middle time"], ["beep", "Beep test, team middle"], ["agility", "5-10-5, team middle time"]]) {
             const x = f[k]; if (!x) continue;
             const row = h("div", "pd-fit");
             const top = h("div", "pd-fit-top"); top.append(h("b", "", label), h("span", "pd-val", `${x.firstText} → ${x.bestText}`));

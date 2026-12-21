@@ -15,6 +15,8 @@ const ATTEND_KINDS = new Set(["practice", "conditioning"]);
 const RECENT = 8;
 
 const lc = s => String(s || "").trim().toLowerCase();
+// The same middle with two decimals kept, for 5-10-5 seconds.
+const median2 = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) * 50) / 100; };
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
 const lowMid = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[(s.length - 1) >> 1]; };
 const beepVal = b => (b && b.level ? b.level * 100 + (b.shuttle || 0) : 0);
@@ -138,7 +140,8 @@ export function rows(data) {
             id: p.id, name: p.name, num: p.num, status: p.status || "", back: p.back || "",
             min: t.perGame, g: t.g, a: t.a, miss: a.absent,
             mile: f.mile ? f.mile.best : null, mileOld: !!(f.mile && retest.mile && f.mile.lastDate < retest.mile),
-            beep: f.beep ? f.beep.best : null, skill: b ? b.v : null
+            beep: f.beep ? f.beep.best : null, skill: b ? b.v : null,
+            ag: f.agility ? f.agility.best : null, agOld: !!(f.agility && retest.agility && f.agility.lastDate < retest.agility)
         };
     });
 }
@@ -146,21 +149,23 @@ export function rows(data) {
 // Team test days: dates where at least half of the players with any result were tested. The newest one
 // after the first is the retest; a player with nothing on or after it has not been retested.
 export function teamTests(data) {
-    const out = { mile: null, beep: null, firstMile: null, firstBeep: null };
+    const out = { mile: null, beep: null, agility: null, firstMile: null, firstBeep: null, firstAgility: null };
     const names = new Set(data.roster.map(p => lc(p.name)));
-    for (const k of ["mile", "beep"]) {
-        const tested = data.results.filter(x => names.has(lc(x.name)) && x[k] && (k === "beep" ? x.beep.level || x.beep.shuttle !== undefined : true));
+    for (const k of ["mile", "beep", "agility"]) {
+        const tested = data.results.filter(x => names.has(lc(x.name)) && x[k] && (k === "beep" ? x.beep.level || x.beep.shuttle !== undefined : k === "agility" ? F.agilityBest(x.agility) !== null : true));
         const people = new Set(tested.map(x => lc(x.name))).size;
         if (!people) continue;
         const per = new Map();
         for (const x of tested) per.set(x.date, (per.get(x.date) || new Set()).add(lc(x.name)));
         const days = [...per.entries()].filter(([, s]) => s.size * 2 >= people).map(([d]) => d).sort();
-        if (days.length) out[k === "mile" ? "firstMile" : "firstBeep"] = days[0];
+        if (days.length) out[FIRST[k]] = days[0];
         if (days.length >= 2) out[k] = days[days.length - 1];
     }
     return out;
 }
 
+const FIRST = Object.freeze({ mile: "firstMile", beep: "firstBeep", agility: "firstAgility" });
+const TEST_WORD = Object.freeze({ mile: "mile", beep: "beep test", agility: "5-10-5" });
 const listNames = names => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`);
 
 // Up to three things worth the coach's eye, most pressing first. Each: { kind, text, sub, rid? , href }.
@@ -182,10 +187,10 @@ export function worthALook(data) {
         if (avg - low.t.perGame >= 10) items.push({ kind: "minutes", rid: low.p.id, text: `${low.p.name} plays ${low.t.perGame} minutes a game`, sub: `Fewest on the team. Team average is ${avg}.` });
     }
     const tests = teamTests(data);
-    for (const k of ["mile", "beep"]) {
+    for (const k of ["mile", "beep", "agility"]) {
         if (!tests[k]) continue;
         const missing = data.roster.filter(p => p.status !== "out" && !data.results.some(x => lc(x.name) === lc(p.name) && x[k] && x.date >= tests[k])).map(p => p.name);
-        if (missing.length) items.push({ kind: "test", text: `${listNames(missing)} ${missing.length === 1 ? "has" : "have"} no ${k === "mile" ? "mile" : "beep test"} retest`, sub: `Team retest was ${shortDate(tests[k])}` });
+        if (missing.length) items.push({ kind: "test", text: `${listNames(missing)} ${missing.length === 1 ? "has" : "have"} no ${TEST_WORD[k]} retest`, sub: `Team retest was ${shortDate(tests[k])}` });
     }
     return items.slice(0, 3);
 }
@@ -221,15 +226,21 @@ export function boards(data) {
 export function fitnessSince(data) {
     const tests = teamTests(data), out = {};
     const counts = F.goalCounts(data.results.filter(x => data.roster.some(p => lc(p.name) === lc(x.name))), data.goals);
-    for (const k of ["mile", "beep"]) {
+    for (const k of ["mile", "beep", "agility"]) {
         if (!tests[k]) { out[k] = null; continue; }
+        if (k === "agility") {
+            const f = data.roster.map(p => fitnessOf(data.results, p.name, data.goals).agility).filter(Boolean);
+            const first = median2(f.map(x => x.first)), best = median2(f.map(x => x.best));
+            out.agility = { first, best, firstText: agilityText(first), bestText: agilityText(best), goal: null, met: 0, tested: f.length, since: tests.firstAgility };
+            continue;
+        }
         const f = data.roster.map(p => fitnessOf(data.results, p.name, data.goals)[k]).filter(Boolean);
         // A beep score is a level and a shuttle, so its middle is a real player's score, never an average.
         const mid = k === "mile" ? median : lowMid;
         const first = mid(f.map(x => x.first)), best = mid(f.map(x => x.best));
         out[k] = { first, best, firstText: k === "mile" ? mileText(first) : beepText(first), bestText: k === "mile" ? mileText(best) : beepText(best), goal: data.goals[k], met: counts[k].met, tested: counts[k].tested, since: tests[k === "mile" ? "firstMile" : "firstBeep"] };
     }
-    return out.mile || out.beep ? out : null;
+    return out.mile || out.beep || out.agility ? out : null;
 }
 
 // New bests in the last 7 days: skill tests and fitness tests that beat the player's own earlier best.
@@ -251,6 +262,11 @@ export function recentBests(data) {
         if (lb && lb.date >= since && beeps.length >= 2) {
             const before = Math.max(...beeps.slice(0, -1).map(d => beepVal(d.beep)));
             if (beepVal(lb.beep) > before) out.push({ rid: p.id, name: p.name, what: "beep", now: beepText(beepVal(lb.beep)), was: beepText(before), d: lb.date });
+        }
+        const ags = days.filter(d => F.agilityBest(d.agility) !== null), la = ags[ags.length - 1];
+        if (la && la.date >= since && ags.length >= 2) {
+            const before = Math.min(...ags.slice(0, -1).map(d => F.agilityBest(d.agility)));
+            if (F.agilityBest(la.agility) < before) out.push({ rid: p.id, name: p.name, what: "5-10-5", now: agilityText(F.agilityBest(la.agility)), was: agilityText(before), d: la.date });
         }
     }
     return out.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);

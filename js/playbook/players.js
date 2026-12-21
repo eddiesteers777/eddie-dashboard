@@ -7,7 +7,7 @@ import { loadAll, saveLog, h, toast, profileHref } from "./pfData.js";
 
 const $ = id => document.getElementById(id);
 let data = loadAll();
-const SORTS = { name: r => r.name.toLowerCase(), min: r => -(r.min ?? -1), g: r => -r.g, a: r => -r.a, miss: r => -r.miss, mile: r => r.mile ?? 1e9, beep: r => -(r.beep ?? -1), skill: r => -(r.skill ?? -1) };
+const SORTS = { name: r => r.name.toLowerCase(), min: r => -(r.min ?? -1), g: r => -r.g, a: r => -r.a, miss: r => -r.miss, mile: r => r.mile ?? 1e9, beep: r => -(r.beep ?? -1), ag: r => r.ag ?? 1e9, skill: r => -(r.skill ?? -1) };
 let sortBy = "min";
 
 function drawTable() {
@@ -35,6 +35,7 @@ function drawTable() {
         cell(String(r.miss), r.miss >= 3 ? "pf-warn" : "");
         cell(r.mile ? P.mileText(r.mile) : "–", r.mileOld ? "pf-old" : "");
         cell(r.beep ? P.beepText(r.beep) : "–");
+        cell(r.ag ? P.agilityText(r.ag) : "–", r.agOld ? "pf-old" : "");
         cell(r.skill === null ? "–" : String(r.skill));
         body.append(tr);
     }

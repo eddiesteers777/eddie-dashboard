@@ -319,3 +319,25 @@ test("trend lines: one point per test day, better is always higher", async () =>
     assert.equal(flat[0].y, 50);
     assert.deepEqual(P.trendPoints([], { ...box, lowerIsBetter: true }), []);
 });
+
+// 2026-12-21: the 5-10-5 joins the team view: Players table, retest reminder, fitness since Day 1, new bests.
+test("5-10-5 on the team view", async () => {
+    const P = await import("../js/playbook/profileModel.js");
+    const F = await import("../js/playbook/fitnessModel.js");
+    const roster = [{ id: "r1", name: "Ava" }, { id: "r2", name: "Eli" }, { id: "r3", name: "Sam" }];
+    let results = [];
+    for (const [n, t] of [["Ava", 5.9], ["Eli", 6.1], ["Sam", 5.7]]) results = F.setTry(results, n, "2027-01-05", 1, t);
+    results = F.setTry(results, "Ava", "2027-01-15", 1, 5.6);
+    results = F.setTry(results, "Eli", "2027-01-15", 1, 6.0);
+    const data = { roster, results, goals: { mile: null, beep: null }, team: { sessions: [], marks: {}, runs: [] }, log: { games: [] }, skills: { skills: [], entries: [] }, today: "2027-01-17" };
+    const t = P.teamTests(data);
+    assert.deepEqual([t.firstAgility, t.agility], ["2027-01-05", "2027-01-15"]);
+    const rows = P.rows(data);
+    assert.deepEqual(rows.map(r => [r.ag, r.agOld]), [[5.6, false], [6.0, false], [5.7, true]]);
+    const look = P.worthALook(data).find(x => x.kind === "test");
+    assert.equal(look.text, "Sam has no 5-10-5 retest");
+    const fs = P.fitnessSince(data);
+    assert.deepEqual([fs.agility.first, fs.agility.best, fs.agility.bestText], [5.9, 5.7, "5.70"]);
+    const nb = P.recentBests(data);
+    assert.deepEqual(nb.map(b => `${b.name} ${b.what} ${b.now} ${b.was}`).sort(), ["Ava 5-10-5 5.60 5.90", "Eli 5-10-5 6.00 6.10"]);
+});

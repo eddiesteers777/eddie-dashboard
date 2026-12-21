@@ -1002,3 +1002,6 @@ Fitness check gets a 5-10-5 card: big name, try 1 of 2, clock, GO/STOP, up next,
 
 ## 2026-12-21: Playbook conditioning step 3, trend lines (branch `claude/project-thread-0071hg`, no rules change)
 Player page lines for mile, beep and 5-10-5 (better is higher), and Last 6 weeks team effort bars on Conditioning. Drawn SVG, no library. Tests in `tests/playbookProfiles.test.mjs` and `tests/playbookConditioning.test.mjs`. Screenshots `/mnt/project-files/conditioning-mockups/built-trend/`. Not run: smoke, axe, real iPhone. Conditioning plan (scout steps 1-4) complete.
+
+## 2026-12-21: 5-10-5 on the team view (branch `claude/project-thread-0071hg`, no rules change)
+Players column, retest reminder, Fitness since Day 1 line and New bests now include the 5-10-5; This Week tool cards say "Mile, beep test and 5-10-5" and "Conditioning". Test in `tests/playbookProfiles.test.mjs`. Screenshots `/mnt/project-files/conditioning-mockups/built-team/`. Not run: smoke, axe, real iPhone.
