@@ -61,6 +61,8 @@
   </div>
 
   <div id="body">
+    <div class="gm-periods gm-games" id="games" role="group" aria-label="Which game that day" hidden></div>
+    <section class="gm-note" id="note" role="status" hidden><span id="noteT"></span><button type="button" class="pb-btn" id="noteB">Swap them out</button></section>
     <section class="gm-setup" aria-label="Game settings">
       <label>Game day <input type="date" id="date"></label>
       <label>Against <input id="opp" maxlength="40" placeholder="Opponent" autocomplete="off"></label>
@@ -71,12 +73,12 @@
 
     <section class="gm-sec" aria-label="Who is playing">
       <h2>Who's playing <small id="squadCount"></small></h2>
-      <p class="pb-hint">Tap to add or take off today's squad. Anyone marked absent on the Team tab starts off.</p>
+      <p class="pb-hint">Tap to add or take off today's squad. Anyone marked absent on the Attendance page is left out, or shows a note here if they were already in.</p>
       <div class="gm-squad" id="squad"></div>
     </section>
 
     <section class="gm-sec" aria-label="Lineup">
-      <div class="gm-periods" id="periodTabs" role="tablist"></div>
+      <div class="gm-lineh"><div class="gm-periods" id="periodTabs" role="tablist"></div><button type="button" class="ph-link" id="undo" hidden>Undo last change</button></div>
       <div class="gm-grid">
         <div class="gm-pitch" id="pitch" aria-label="Lineup on the field"></div>
         <div>

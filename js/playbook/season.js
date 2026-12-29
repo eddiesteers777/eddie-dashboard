@@ -1,5 +1,6 @@
 // Season: games and practices on one week view. Data and rules live in seasonModel.js / teamModel.js.
 import "./shell.js";
+import * as GL from "./gameLogModel.js";
 import * as T from "./teamModel.js";
 import * as S from "./seasonModel.js";
 import * as P from "./practiceModel.js";
@@ -11,6 +12,7 @@ import { KEYS } from "./store.js";
 const $ = id => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)); } catch { return T.emptyTeam(); } };
+const played = () => { try { return GL.playedIn(GL.parseLog(localStorage.getItem(KEYS.games) || "")); } catch { return undefined; } }; // a finished game is not "next"
 const plans = () => { try { return P.parsePracticeList(localStorage.getItem(KEYS.practices) || ""); } catch { return []; } };
 const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); };
 const fmtDate = (d, o) => new Date(d + "T12:00:00").toLocaleDateString(undefined, o);
@@ -98,7 +100,7 @@ function renderMonth() {
 }
 
 function renderNext() {
-    const box = $("ssNext"), n = S.nextGame(team, today);
+    const box = $("ssNext"), n = S.nextGame(team, today, played());
     box.hidden = !n; if (!n) return;
     const s = n.session, count = S.practiceDaysBefore(team, s);
     box.replaceChildren();
@@ -144,7 +146,7 @@ function itemCard(s) {
     card.append(dl);
     const btns = h("div", "ss-btns"); const b = (label, fn, cls = "") => { const x = h(fn.href ? "a" : "button", "pb-btn " + cls, label); if (fn.href) x.href = fn.href; else { x.type = "button"; x.onclick = fn; } btns.append(x); };
     if (!isG && s.cancelled) { b("Restore practice", () => save(S.setCancelled(team, s.id, false)), "pb-primary"); b("Edit", () => openEdit(s)); card.append(btns); return card; }
-    if (isG) b("Set lineup", Object.assign(() => {}, { href: `playbook-game.html?date=${s.date}` }), "pb-primary");
+    if (isG) b("Set lineup", Object.assign(() => {}, { href: `playbook-game.html?${S.gameQuery(s)}` }), "pb-primary");
     else if (isC) { b("Attendance", Object.assign(() => {}, { href: "playbook-team.html" }), "pb-primary"); b("Fitness check", Object.assign(() => {}, { href: "playbook-fitness.html" })); }
     else if (plan) { b("Run it", Object.assign(() => {}, { href: `playbook-run.html?plan=${encodeURIComponent(plan.id)}` }), "pb-primary"); b("Change plan", () => openPlans(s)); }
     else b("Pick a plan", () => openPlans(s), "pb-primary");
@@ -160,12 +162,12 @@ function renderDay() {
     box.append(h("div", "ss-k ss-daytitle", fmtDate(selected, { weekday: "long", month: "long", day: "numeric" })));
     if (!day.items.length) box.append(h("p", "ss-none-t", scheduled() ? "Nothing on this day yet. What is it?" : "Nothing on the calendar yet. Tap a day, then pick what it is."));
     else day.items.forEach(s => { box.append(itemCard(s)); Rules.forDay(sugs(), selected).filter(g => g.sid === s.id).forEach(g => box.append(sugRow(g))); });
-    // Big type buttons for whatever is not on this day yet (one of each type per day).
-    const have = new Set(day.items.map(i => i.kind)), left = S.ADDABLE.filter(k => !have.has(k));
+    // Big type buttons for whatever is not on this day yet (one of each type per day, but a tournament day can have more games).
+    const have = new Set(day.items.map(i => i.kind)), left = S.ADDABLE.filter(k => (k === "game" ? T.nextGameNo(team, selected) : !have.has(k)));
     if (left.length) {
         if (day.items.length) box.append(h("div", "ss-k ss-addk", "Add to this day"));
         const types = h("div", "ss-types");
-        for (const k of left) { const x = h("button", "ss-type " + k); x.type = "button"; x.append(h("i", "ss-dot" + (k === "game" ? " g" : k === "conditioning" ? " c" : "")), h("span", "", T.KIND_LABELS[k])); x.onclick = () => openEdit(null, k); types.append(x); }
+        for (const k of left) { const x = h("button", "ss-type " + k); x.type = "button"; x.append(h("i", "ss-dot" + (k === "game" ? " g" : k === "conditioning" ? " c" : "")), h("span", "", k === "game" && have.has("game") ? "Another game" : T.KIND_LABELS[k])); x.onclick = () => openEdit(null, k); types.append(x); }
         box.append(types);
     }
     const tools = h("div", "ss-tools2");
@@ -230,7 +232,7 @@ function chipsReflect() {
 }
 function setSite(v) { site = v; $("ssSite").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === v))); }
 function openEdit(s, k = "game") {
-    editing = s ? s.id : null;
+    editing = s ? s.id : null; secondOk = "";
     $("ssDlgTitle").textContent = s ? "Edit" : `Add ${T.KIND_LABELS[k] === "Conditioning" ? "conditioning" : T.KIND_LABELS[k].toLowerCase()} · ${fmtDate(selected, { weekday: "short", month: "short", day: "numeric" })}`;
     $("ssKind").hidden = Boolean(s); setKind(s ? s.kind : k);
     $("inOpp").value = s?.opp || s?.game?.opp || ""; $("inDate").value = s ? s.date : selected;
@@ -239,11 +241,18 @@ function openEdit(s, k = "game") {
     $("ssErr").hidden = true; $("ssDelete").hidden = !s; $("ssDelete").textContent = "Delete";
     $("ssDlg").showModal();
 }
+let secondOk = "";
 function saveEdit() {
     const date = $("inDate").value;
     if (!date) { $("ssErr").textContent = "Pick a date."; $("ssErr").hidden = false; return; }
+    // A second game on a day is fine, but never by accident: say it once, and the next Save adds it.
+    const same = kind === "game" ? T.gamesOn(team, date).filter(s => s.id !== editing) : [], was = team.sessions.find(s => s.id === editing);
+    if (same.length && was?.date !== date && secondOk !== date && T.nextGameNo(team, date)) {
+        secondOk = date;
+        $("ssErr").textContent = `There is already a game that day${S.opponent(same[0]) ? `, ${same[0].site === "away" ? "at" : "vs"} ${S.opponent(same[0])}` : ""}. Tap Save again to keep both.`; $("ssErr").hidden = false; return;
+    }
     const r = S.saveItem(team, { id: editing, date, kind, opp: $("inOpp").value, time: $("inTime").value, arrive: $("inArrive").value, site, place: $("inPlace").value, note: $("inNote").value });
-    if (r.error) { $("ssErr").textContent = r.error === "taken" ? `There is already ${kind === "conditioning" ? "conditioning" : "a " + kind} on that date. Edit that one instead.` : "Couldn't save that."; $("ssErr").hidden = false; return; }
+    if (r.error) { $("ssErr").textContent = r.error === "taken" ? kind === "game" ? "That day already has four games." : `There is already ${kind === "conditioning" ? "conditioning" : "a " + kind} on that date. Edit that one instead.` : "Couldn't save that."; $("ssErr").hidden = false; return; }
     selected = date; $("ssDlg").close(); save(r.team);
 }
 function openPlans(s) {
@@ -333,5 +342,5 @@ function wire() {
     $("ssToday").onclick = () => { selected = today; render(); };
     window.addEventListener("pageshow", () => { team = readTeam(); today = T.todayKey(); render(); });
 }
-{ const n = S.nextGame(team, today); if (n && !team.sessions.some(s => s.date === today && s.kind !== "other")) selected = n.session.date; }
+{ const n = S.nextGame(team, today, played()); if (n && !team.sessions.some(s => s.date === today && s.kind !== "other")) selected = n.session.date; }
 wire(); render();

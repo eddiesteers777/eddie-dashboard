@@ -61,7 +61,7 @@ function drawGames() {
         const card = h("details", "pf-game");
         const sum = h("summary");
         const res = GL.result(g);
-        sum.append(h("span", "pf-game-d", P.shortDate(g.date)), h("b", "", g.opp ? "vs " + g.opp : "Game"), h("span", "pf-res pf-res-" + res, `${res} ${g.us}–${g.them}`));
+        sum.append(h("span", "pf-game-d", P.shortDate(g.date) + (g.n ? ` · game ${g.n}` : "")), h("b", "", g.opp ? "vs " + g.opp : "Game"), h("span", "pf-res pf-res-" + res, `${res} ${g.us}–${g.them}`));
         if (!g.done) sum.append(h("small", "pf-out", "not finished"));
         card.append(sum);
         const scorers = g.goals.map(x => (x.by === "own" ? "own goal" : nameOf(x.by) || "?")).join(", ");
@@ -78,7 +78,7 @@ function drawGames() {
         const score = h("div", "pf-score");
         const us = h("input"); us.type = "number"; us.min = "0"; us.max = "99"; us.value = g.us; us.inputMode = "numeric"; us.setAttribute("aria-label", "Our goals");
         const them = h("input"); them.type = "number"; them.min = "0"; them.max = "99"; them.value = g.them; them.inputMode = "numeric"; them.setAttribute("aria-label", "Their goals");
-        const set = () => { data.log = GL.setScore(data.log, g.date, us.value, them.value); save("Score saved"); };
+        const set = () => { data.log = GL.setScore(data.log, GL.keyOf(g), us.value, them.value); save("Score saved"); };
         us.onchange = set; them.onchange = set;
         score.append(h("span", "", "Score"), us, h("span", "", "to"), them);
         card.append(score);
@@ -86,7 +86,7 @@ function drawGames() {
             const row = h("div", "pf-goalrow");
             const by = scorerSelect(x.by, `Goal ${i + 1}, who scored`, true), ast = scorerSelect(x.ast, `Goal ${i + 1}, assist`, false);
             ast.disabled = x.by === "own";
-            const change = () => { data.log = GL.setGoal(data.log, g.date, i, { by: by.value, ast: by.value === "own" ? "" : ast.value }); save("Goal saved"); };
+            const change = () => { data.log = GL.setGoal(data.log, GL.keyOf(g), i, { by: by.value, ast: by.value === "own" ? "" : ast.value }); save("Goal saved"); };
             by.onchange = change; ast.onchange = change;
             row.append(h("span", "pf-goal-n", `Goal ${i + 1}`), by, ast);
             card.append(row);
@@ -95,7 +95,7 @@ function drawGames() {
         del.onclick = async () => {
             const { sbConfirm } = await import("../ui.js");
             if (!(await sbConfirm("Its minutes, goals and assists come off every player's profile.", { title: "Delete this game?", confirmLabel: "Delete", danger: true }))) return;
-            data.log = GL.removeGame(data.log, g.date); save("Game deleted");
+            data.log = GL.removeGame(data.log, GL.keyOf(g)); save("Game deleted");
         };
         card.append(del);
         box.append(card);
@@ -106,11 +106,13 @@ function save(msg) { if (!saveLog(data.log)) return toast("Couldn't save on this
 $("pfAddForm").onsubmit = async e => {
     e.preventDefault();
     const f = e.target.elements;
-    if (GL.findGame(data.log, f.date.value)) {
+    const n = GL.nextNo(data.log, f.date.value), had = data.log.games.find(g => g.date === f.date.value);
+    if (!n) return toast("That day already has four games");
+    if (had) {
         const { sbConfirm } = await import("../ui.js");
-        if (!(await sbConfirm("A game is already saved on that day. Its score changes to this one.", { title: "Change that game's score?", confirmLabel: "Change score" }))) return;
+        if (!(await sbConfirm(`A game${had.opp ? ` vs ${had.opp}` : ""} is already saved that day, ${had.us}–${had.them}. This adds a second one. To change the first one's score, open it in the list.`, { title: "Add a second game that day?", confirmLabel: "Add it" }))) return;
     }
-    data.log = GL.byHand(data.log, { date: f.date.value, opp: f.opp.value, us: f.us.value, them: f.them.value });
+    data.log = GL.byHand(data.log, { date: f.date.value, n, opp: f.opp.value, us: f.us.value, them: f.them.value });
     e.target.reset(); $("pfAdd").open = false;
     save("Game saved. Add the scorers below.");
 };
