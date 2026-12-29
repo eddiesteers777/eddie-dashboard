@@ -45,6 +45,30 @@ export const stripNames = board => ({
     away: board.away.map(p => ({ ...p, name: "", rid: "" }))
 });
 
+// Names the coach typed into a note or the title still travel with a link (2026-12-28 audit). namesTyped finds the
+// team's names there; hideTyped swaps each for his shirt number, or "a player". People: [{ name, num }].
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const forms = people => {
+    const out = new Map();
+    for (const p of people) {
+        const full = String(p?.name || "").trim(), first = full.split(/\s+/)[0];
+        for (const f of [full, first]) if (f.length > 1) { const k = f.toLowerCase(), had = out.get(k); out.set(k, { text: f, num: had && had.num !== p.num ? null : p.num ?? null }); }
+    }
+    return [...out.values()].sort((a, b) => b.text.length - a.text.length); // "Martin M" before "Martin"
+};
+const nameRe = text => new RegExp(`(^|[^\\p{L}\\p{N}])(${esc(text)})(?![\\p{L}\\p{N}])`, "giu");
+const swap = (text, list, hit) => list.reduce((t, f) => t.replace(nameRe(f.text), (_, pre, m) => { hit?.add(m); return pre + (f.num == null ? "a player" : "#" + f.num); }), String(text || ""));
+export const boardPeople = (board, roster) => [...roster, ...[...board.home, ...board.away].filter(p => p.name).map(p => ({ name: p.name, num: p.num }))];
+export function namesTyped(board, people) {
+    const hit = new Set(), list = forms(people);
+    for (const t of [board.title, ...board.marks.map(m => m.text)]) swap(t, list, hit);
+    return [...hit];
+}
+export function hideTyped(board, people) {
+    const list = forms(people);
+    return { ...board, title: swap(board.title, list), marks: board.marks.map(m => (m.text ? { ...m, text: swap(m.text, list).slice(0, 40) } : m)) };
+}
+
 export const boardPayload = board => ({ v: 1, k: "board", board: stripNames(board) });
 
 export function practicePayload(practice, drills) {

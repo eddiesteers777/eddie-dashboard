@@ -103,3 +103,16 @@ test("a shared game carries kickoff, arrive, site and field, and drops bad value
     assert.equal(bad.game.site, "");
     assert.equal(bad.game.place.length, 40);
 });
+
+test("names typed into a board's notes or title are found and can be swapped out", async () => {
+    const X = await import("../js/playbook/shareModel.js"), M = await import("../js/playbook/boardModel.js");
+    const roster = [{ name: "Martin M", num: 11 }, { name: "Martin P", num: 15 }, { name: "Luis", num: 8 }, { name: "Ian", num: null }];
+    const b = { ...M.newBoard(), title: "Luis corner", marks: [{ id: "m1", type: "text", pts: [{ x: .5, y: .5 }], text: "martin m near post" }, { id: "m2", type: "text", pts: [{ x: .5, y: .5 }], text: "Ian then Martin, Italian press" }] };
+    const people = X.boardPeople(b, roster);
+    assert.deepEqual(X.namesTyped(b, people).sort(), ["Ian", "Luis", "Martin", "martin m"].sort());
+    const out = X.hideTyped(b, people);
+    assert.equal(out.title, "#8 corner");
+    assert.deepEqual(out.marks.map(m => m.text), ["#11 near post", "a player then a player, Italian press"]); // two Martins: no guess
+    assert.deepEqual(X.namesTyped(out, people), []);
+    assert.deepEqual(X.namesTyped({ ...b, title: "Corner", marks: [] }, people), []);
+});

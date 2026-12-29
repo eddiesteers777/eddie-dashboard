@@ -16,6 +16,7 @@ export function normalizePlayer(p, id) {
         num: Number.isFinite(n) && p.num !== "" && p.num !== null ? Math.min(99, Math.max(0, n)) : null,
         pos: POSITIONS.includes(p.pos) ? p.pos : "Any",
         here: p.here !== false,
+        ...(p.here === false && /^\d{4}-\d{2}-\d{2}$/.test(p.awayOn || "") ? { awayOn: p.awayOn } : {}),
         note: str(p.note, 60),
         // Available is no field at all; Limited or Out can carry a back-by day. No reason is kept (2026-12-20).
         ...(p.status === "limited" || p.status === "out" ? { status: p.status, ...(/^\d{4}-\d{2}-\d{2}$/.test(p.back || "") ? { back: p.back } : {}) } : {})
@@ -55,7 +56,7 @@ export function savePlayer(list, player, used = []) {
     return { id, list: known ? list.map(p => (p.id === id ? clean : p)) : [...list, clean].slice(0, 60) };
 }
 export const deletePlayer = (list, id) => list.filter(p => p.id !== id);
-export const setHere = (list, id, here) => list.map(p => (p.id === id ? { ...p, here: Boolean(here) } : p));
+export const setHere = (list, id, here) => list.map(p => (p.id === id ? { ...p, here: Boolean(here), awayOn: undefined } : p));
 // Here today and not marked Out (2026-12-21 audit: an injured player marked Out was counted as here).
 export const isAvailable = p => !!p && p.here !== false && p.status !== "out";
 export const available = list => list.filter(isAvailable);
@@ -105,8 +106,11 @@ export function addBulk(list, text, used = []) {
     return { list: out, added };
 }
 
-export const serializeRoster = list => JSON.stringify({ app: "playbook-roster", v: 1, players: list });
-export function parseRoster(text) {
+// "Here today" lasts one day (2026-12-28 audit): a player unchecked today is saved with the day, and reads as
+// here again from the next one. Someone out for longer is marked Out, which stays until it is changed.
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const serializeRoster = (list, today = localDay()) => JSON.stringify({ app: "playbook-roster", v: 1, players: list.map(p => { const { awayOn, ...r } = p; return p.here === false ? { ...r, awayOn: awayOn || today } : r; }) });
+export function parseRoster(text, today = localDay()) {
     try {
         const o = JSON.parse(text);
         if (!o || !["playbook-roster", "calera-roster"].includes(o.app) || !Array.isArray(o.players)) return null;
@@ -116,6 +120,7 @@ export function parseRoster(text) {
             // keep ids so boards that point at a player still match after a restore
             const keep = p && typeof p.id === "string" && /^r\d{1,4}$/.test(p.id) && !seen.has(p.id);
             const c = normalizePlayer(p, keep ? p.id : nextId([...out, ...[...seen].map(id => ({ id }))]));
+            if (c && !c.here && c.awayOn !== today) { c.here = true; delete c.awayOn; }
             if (c) { out.push(c); seen.add(c.id); }
         }
         return out;
