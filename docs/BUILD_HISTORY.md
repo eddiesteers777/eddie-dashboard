@@ -1056,3 +1056,6 @@ The nine "before the first game" fixes from the audit: end a half early, saved g
 
 ## 2026-12-29: Playbook share page button (branch `claude/project-thread-r4gssa`, no rules change)
 "Try the Playbook" is white on green in the Day look (it was dark on green, 2.5 to 1).
+
+## 2026-12-29: Playbook board, slim top on a phone (branch `claude/project-thread-r4gssa`, no rules change)
+Eddie picked option A. Below 900px the board drops its title and page row, the board name sits at the very top, Export moves into More, and the "..." sheet lists Board, Practice, Conditioning and Season (`.pb-slim` in `css/playbook.css`, `slimTop()` in `board.js`, `.pb-menu-tools` in `nav.js`). The pitch is sized from the screen height so all of it shows above the bottom bar (260px wide at least, so a very short screen still scrolls). The signed-out "Saved on this device only" note moved to the bottom of the page. 900px and up is unchanged. Tried in Chromium at 375, 390, 430, 800 and 1280px wide; not on a real iPhone.

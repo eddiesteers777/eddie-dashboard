@@ -1574,3 +1574,28 @@ body.pb-has-dock .dr-tray{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .lv-chip.off .lv-dot{box-shadow:0 0 0 3px #F2C75C}
 .lv-chip:focus-visible{outline-color:#F2C75C}
 :root.pb-light .lv-them b{color:#2C5D80}
+
+/* ==========================================================
+   The board on a phone: slim top (Eddie, option A, 2026-12-29). The name, one row of buttons, the drawing tools,
+   then the whole pitch above the bottom bar. --pb-top is everything above the pitch, so it fits without scrolling.
+   ========================================================== */
+.pb-menu-tools{display:none}
+@media screen and (max-width:899px){
+  .pb-slim{display:flex;flex-direction:column;padding-top:8px;--pb-top:230px}
+  .pb-slim>*{min-width:0}
+  .pb-slim .pb-head{display:block;margin:0 0 8px;padding:0}
+  .pb-slim .pb-head .pub-hero-kicker,.pb-slim .pb-nav{display:none}
+  .pb-slim .pb-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .pb-slim .pb-name{max-width:none;margin:0 0 8px;padding:0 4px;font-weight:700;color:var(--pb-text);text-overflow:ellipsis}
+  .pb-slim .pb-actions{flex-wrap:nowrap}
+  .pb-slim .pb-more-btn{margin-left:auto}
+  .pb-slim .pb-tools{padding:0;margin:0 0 8px}
+  .pb-slim #pbGuest{order:1;margin:14px 0 0}
+  /* Signed in, the name sits in the gap between the search and account buttons. */
+  body.pb-in-app:has(#eosMobileTopbar) .pb-slim{--pb-top:178px}
+  body.pb-in-app:has(#eosMobileTopbar) .pb-slim .pb-head{margin-top:-98px}
+  body.pb-in-app:has(#eosMobileTopbar) .pb-slim .pb-name{position:relative;z-index:1201;width:calc(100% - 88px);margin-inline:44px;text-align:center;border-bottom-color:transparent}
+  body.pb-has-dock .pb-slim #pitch{max-width:none;max-height:none;height:auto;width:min(100%,max(260px,calc((100svh - var(--pb-top) - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*var(--pb-ar,.6476))))}
+  .pb-menu-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pb-menu-tools [aria-current="page"]{border-color:var(--pb-act)}
+}

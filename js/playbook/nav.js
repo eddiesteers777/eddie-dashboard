@@ -46,9 +46,17 @@ export function buildNav(nav) {
     more.type = "button"; more.className = "pb-more-btn"; more.setAttribute("aria-label", "More: sign in, light or dark"); more.setAttribute("aria-haspopup", "dialog");
     more.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>`;
     more.addEventListener("click", () => dlg.showModal());
+    const tools = toolsOf(here.group);
+    // The board hides this row on a phone to give the pitch the room, so its links are in the sheet too (2026-12-29).
+    if (tools.length > 1 && document.querySelector(".pb-slim")) {
+        const links = document.createElement("nav");
+        links.className = "pb-menu-tools"; links.setAttribute("aria-label", "Plan pages");
+        for (const t of tools) { const a = document.createElement("a"); a.href = t.file; a.className = "pb-menu-row"; a.textContent = t.label; if (t.file === here.file) a.setAttribute("aria-current", "page"); links.append(a); }
+        dlg.querySelector(".pb-menu-body").prepend(links);
+        more.setAttribute("aria-label", "More: other pages, sign in, light or dark");
+    }
     const row = document.createElement("div");
     row.className = "pb-subnav";
-    const tools = toolsOf(here.group);
     if (tools.length <= 1) { const place = document.createElement("span"); place.className = "pb-place"; place.textContent = GROUPS.find(g => g.id === here.group)?.label || ""; row.append(place); }
     if (tools.length > 1) row.append(...tools.map(t => {
         const a = document.createElement("a");

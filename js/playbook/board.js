@@ -63,13 +63,25 @@ function playerNode(p, side, svg) {
     return g;
 }
 
+// On a phone the top is one row (Eddie picked "Slim top", 2026-12-29): Export goes into More, and the page row's
+// "..." button, which now also lists Practice, Conditioning and Season, sits beside it. Wider screens keep both in place.
+function slimTop() {
+    const small = matchMedia("(max-width:899px)"), acts = document.querySelector(".pb-actions"), list = acts.querySelector(".pb-menu2-list");
+    const nav = document.querySelector(".pb-nav"), more = nav?.querySelector(".pb-more-btn");
+    const place = () => {
+        if (small.matches) { list.append($("export")); if (more) acts.append(more); }
+        else { acts.append($("export")); if (more) nav.append(more); }
+    };
+    small.addEventListener("change", place); place();
+}
+
 function render() {
     const b = hist.present;
     const svg = $("pitch");
     svg.replaceChildren();
     const vb = VBOX[b.view] || VBOX.full;
     svg.setAttribute("viewBox", vb.join(" "));
-    svg.style.aspectRatio = `${vb[2]} / ${vb[3]}`;
+    svg.style.aspectRatio = `${vb[2]} / ${vb[3]}`; svg.style.setProperty("--pb-ar", (vb[2] / vb[3]).toFixed(4));
     svg.classList.toggle("drawing", tool !== "select");
     const defs = Art.addDefs(el, svg);
     for (const k in HEADS) {
@@ -434,6 +446,7 @@ function wire() {
     wireBoards();
     const dlg = $("exportDlg");
     $("export").onclick = () => dlg.showModal();
+    slimTop();
     $("expClose").onclick = () => dlg.close();
     if (isCoachUser()) $("sendClient").hidden = false;
     $("sendClient").onclick = async () => { const b = await boardToShare(hist.present, readRoster()); if (b) sendToClient(await encodePayload(boardPayload(b)), { title: b.title }, toast); };
