@@ -1050,3 +1050,6 @@ The count on Filters stayed after the last filter was cleared (the tile view ret
 ## 2026-12-29: Playbook, the game fixes (branch `playbook-game-fixes`, no rules change)
 
 The nine "before the first game" fixes from the audit: end a half early, saved games can't be started over, planned starters start the half after an early sub, any tap can be fixed later, Undo after filling a spot takes back the right thing, absent players leave a saved lineup, a new formation keeps its players, readable names in the Day look, and more than one game a day. New tests in `tests/playbookGameDay.test.mjs`. Details in `docs/APP_REFERENCE.md`.
+
+## 2026-12-29: Playbook share page, a second link in the same tab (branch `claude/project-thread-r4gssa`, no rules change)
+`playbook-view.html` reads the link again when the part after # changes, so a second link (or Back) shows its own plan, title, buttons and "Copy to my Playbook" instead of the first one's.

@@ -134,11 +134,23 @@ function showGame(g) {
     body.append(seg, info, line);
 }
 
-(async () => {
+// Everything on the page comes from the link, so a second link opened in this tab (which changes only the
+// part after #, with no reload) starts the page over (2026-12-28 audit: it kept showing the first one).
+let shown = null;
+async function open() {
     const token = location.hash.replace(/^#/, "");
+    // The same link again, or a jump within the page ("Skip to content"), is not a new plan.
+    if (token === shown || (shown !== null && (!token || document.getElementById(token)))) return;
+    const again = shown !== null;
+    shown = token;
     const shared = token ? parsePayload(await decodePayload(token)) : null;
-    if (!shared) { $("vBad").hidden = false; $("vTitle").textContent = "Link not found"; return; }
-    $("vActions").hidden = false;
-    $("vPrint").onclick = () => window.print();
-    shared.kind === "board" ? showBoard(shared.board) : shared.kind === "game" ? showGame(shared.game) : showPractice(shared);
-})();
+    if (token !== shown) return; // a newer link was opened while this one was read
+    $("vBody").replaceChildren(); $("vMeta").textContent = "";
+    $("vBad").hidden = Boolean(shared); $("vActions").hidden = !shared; $("vCopy").hidden = false; $("vCopy").onclick = null;
+    if (!shared) { $("vTitle").textContent = "Link not found"; document.title = "Link not found | Southbound Playbook"; }
+    else shared.kind === "board" ? showBoard(shared.board) : shared.kind === "game" ? showGame(shared.game) : showPractice(shared);
+    if (again) scrollTo(0, 0);
+}
+$("vPrint").onclick = () => window.print();
+addEventListener("hashchange", open);
+open();
