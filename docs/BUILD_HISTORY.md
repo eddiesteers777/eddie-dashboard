@@ -1062,3 +1062,10 @@ Eddie picked option A. Below 900px the board drops its title and page row, the b
 
 ## 2026-12-29: Playbook, small tap targets (branch `claude/project-thread-r4gssa`, no rules change)
 Every visible button, link and box on the 17 Playbook pages and their pop-ups was measured at 390px with a made-up team. The ones under 44px are now 44: Profile on the roster, the numbers line on Week, the column headings on Players, "Show opponent" on the board and "All players" on a player's page.
+
+## 2026-12-29: Playbook Season, month with a day bar on a phone (branch `claude/project-thread-r4gssa`, no rules change)
+
+- Eddie picked option B of three mock-ups. Under 900px (`.ss-slim`, end of `css/playbook.css`; "Phone layout" in `js/playbook/season.js`): slim title, one line for the next game with an "N to check" button for the heads-up notes, the whole month, and a fixed bar (`#ssBar`) for the picked day with its main action. Tapping a day or More opens a sheet (`#ssSheet`); `#ssDay` moves into it on a phone and back beside the month on a wide screen. The week strip is computer only.
+- Computer: the calendar is wider, each event shows its name on one line and its time under it ("Away 5pm"), conditioning reads "Cond.".
+- Every size: game day says "Today", not "0 days". Every Playbook page scrolls its tab row so the current tab shows (`nav.js`).
+- Checked in Chromium with made-up data: signed out and a stand-in coach, 375 to 1280 wide, light and dark, empty and full, 5- and 6-week months, add a game from the sheet, widen the window. Static tests pass. Not run: a real iPhone, Eddie's account, smoke, full a11y, rules tests. On a very short phone screen (553 tall) the last weeks need a scroll.

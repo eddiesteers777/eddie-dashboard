@@ -67,4 +67,9 @@ export function buildNav(nav) {
     nav.replaceChildren(row, more);
     nav.classList.add("pb-nav");
     nav.dataset.pbNav = "1";
+    // The current page's tab can sit past the right edge on a phone (Season, Fitness): bring it into view (2026-12-29).
+    const show = () => { const cur = row.querySelector("[aria-current]"); if (cur) { const d = cur.getBoundingClientRect().right - row.getBoundingClientRect().right; if (d > 0) row.scrollLeft += d + 4; } };
+    // The tabs change width when the fonts arrive, so watch them until the row is touched.
+    const watch = new ResizeObserver(show); watch.observe(row); for (const t of row.children) watch.observe(t);
+    for (const ev of ["pointerdown", "wheel", "focusin"]) row.addEventListener(ev, () => watch.disconnect(), { once: true, passive: true });
 }

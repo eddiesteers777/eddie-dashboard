@@ -67,8 +67,48 @@ function renderHeads() {
     if (headsOpen) list.forEach(g => heads.append(sugRow(g)));
 }
 
+// ---------- Phone layout: the whole month, with the picked day in a bar (Eddie picked B, 2026-12-29) ----------
+// Tapping a day (or More on the bar) slides its details up in a sheet; #ssDay lives there on a phone and beside the
+// month on a computer. The next game is one line, and its button opens the heads-up notes.
+const small = matchMedia("(max-width:899px)");
+function placeDay() {
+    const day = $("ssDay");
+    if (small.matches) { view = "month"; $("ssSheetBody").append(day); }
+    else { if ($("ssSheet").open) $("ssSheet").close(); $("ssBody").append(day); }
+}
+function openDay() { if (small.matches && !$("ssSheet").open) { $("ssSheet").showModal(); $("ssSheet").scrollTop = 0; } }
+const dayWord = d => (d === today ? "Today" : d === S.addDays(today, 1) ? "Tomorrow" : "");
+function renderLine() {
+    const box = $("ssLine"), n = S.nextGame(team, today, played()), list = Rules.general(sugs()); box.replaceChildren();
+    if (n) {
+        const s = n.session, b = h("button", "ss-line-go"), t = h("span", ""); b.type = "button";
+        t.append(h("strong", "", S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Next game"), h("small", "", [fmtDate(s.date, { weekday: "short", month: "short", day: "numeric" }), fmtTime(s.time)].filter(Boolean).join(" · ")));
+        b.append(h("b", "", n.days === 0 ? "Today" : `${n.days} ${n.days === 1 ? "day" : "days"}`), t);
+        b.onclick = () => { selected = s.date; render(); openDay(); };
+        box.append(b);
+    } else box.append(h("p", "", "No games on the schedule yet"));
+    if (list.length) {
+        const c = h("button", "ss-check", `${list.length} to check`); c.type = "button"; c.setAttribute("aria-expanded", String(headsOpen));
+        c.onclick = () => { headsOpen = !headsOpen; render(); };
+        box.append(c);
+    }
+}
+function renderBar() {
+    const bar = $("ssBar"), items = S.weekDays(team, S.weekStart(selected)).find(d => d.date === selected).items; bar.replaceChildren();
+    const on = items.filter(i => !i.cancelled), s = on.find(S.isGame) || on[0] || items[0], t = h("span", "");
+    const word = dayWord(selected), date = fmtDate(selected, { weekday: "short", month: "short", day: "numeric" });
+    const name = !s ? "Nothing planned" : S.isGame(s) ? (S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Game") : T.KIND_LABELS[s.kind] || "Practice";
+    const more = items.length > 1 ? ` + ${items.length - 1} more` : "";
+    t.append(h("b", "", [name + more, s && (s.cancelled ? "Cancelled" : fmtTime(s.time))].filter(Boolean).join(" · ")), h("small", "", [word, date].filter(Boolean).join(", ")));
+    bar.append(t);
+    const btn = (label, fn, cls = "") => { const b = h("button", "pb-btn " + cls, label); b.type = "button"; b.onclick = fn; bar.append(b); };
+    if (s) { const main = itemCard(s).querySelector(".pb-primary"); if (main) bar.append(main); btn("More", openDay); }
+    else { if (!scheduled()) btn("Paste schedule", openPaste); btn("+ Add", openDay, "pb-primary"); }
+}
+
 // On a phone the day's options sit below the calendar: if they are off the bottom of the screen, bring them up (never past the calendar's top).
 function revealDay() {
+    if (small.matches) return openDay();
     if (innerWidth >= 1000) return;
     const top = $("ssDay").getBoundingClientRect().top, room = innerHeight - 110;
     if (top <= room - 150) return;
@@ -77,9 +117,11 @@ function revealDay() {
 }
 function renderMonth() {
     $("ssMName").textContent = fmtDate(selected.slice(0, 7) + "-01", { month: "long", year: "numeric" });
-    const grid = $("ssGrid"); grid.replaceChildren();
+    const grid = $("ssGrid"); grid.replaceChildren(); $("ssMToday").hidden = selected === today;
+    const evLine = (cl, what, tm) => { const e = h("span", "ss-ev " + cl); e.append(h("b", "", what)); if (tm) e.append(h("small", "", tm)); return e; };
     for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) grid.append(h("div", "ss-dow", d));
-    for (const week of S.monthWeeks(team, selected)) for (const d of week) {
+    const weeks = S.monthWeeks(team, selected); grid.style.setProperty("--ss-rows", weeks.length);
+    for (const week of weeks) for (const d of week) {
         const c = h("button", "ss-cell" + (d.inMonth ? "" : " out") + (d.date === selected ? " sel" : "") + (d.date === today ? " today" : "")); c.type = "button";
         const items = d.items.filter(i => !i.cancelled), game = items.some(S.isGame), prac = items.some(i => i.kind === "practice"), cond = items.some(i => i.kind === "conditioning");
         // Cancelled days stay on the calendar, crossed out, and never count (2026-12-21 audit).
@@ -88,11 +130,12 @@ function renderMonth() {
         c.append(h("span", "ss-n", String(Number(d.date.slice(8)))));
         const lines = h("span", "ss-lines"), dots = h("span", "ss-dots");
         for (const s of items) {
-            const isG = S.isGame(s), away = s.site === "away", cl = isG ? "g" : s.kind === "conditioning" ? "c" : "p", tm = s.time ? fmtTime(s.time).replace(":00", "").replace(" ", "").toLowerCase() + " " : "";
-            lines.append(h("span", "ss-ev " + cl + (isG && away ? " away" : ""), isG ? `${tm}${away ? "@ " : ""}${S.opponent(s) || "Game"}` : `${tm}${s.kind === "conditioning" ? "Conditioning" : "Practice"}`));
+            const isG = S.isGame(s), away = s.site === "away", cl = isG ? "g" : s.kind === "conditioning" ? "c" : "p", tm = s.time ? fmtTime(s.time).replace(":00", "").replace(" ", "").toLowerCase() : "";
+            // What it is comes first, then the time: "3:30..." alone said nothing (2026-12-29).
+            lines.append(evLine(cl + (isG && away ? " away" : ""), isG ? S.opponent(s) || "Game" : s.kind === "conditioning" ? "Cond." : "Practice", isG && away ? `Away ${tm}`.trim() : tm));
             dots.append(h("span", "ss-dot" + (cl === "p" ? "" : " " + cl)));
         }
-        for (const s of off) lines.append(h("span", "ss-ev x", `${s.time ? fmtTime(s.time).replace(":00", "").replace(" ", "").toLowerCase() + " " : ""}Cancelled`));
+        for (const s of off) lines.append(evLine("x", "Off", s.time ? fmtTime(s.time).replace(":00", "").replace(" ", "").toLowerCase() : ""));
         c.append(lines, dots);
         c.onclick = () => { selected = d.date; render(); revealDay(); };
         grid.append(c);
@@ -104,7 +147,7 @@ function renderNext() {
     box.hidden = !n; if (!n) return;
     const s = n.session, count = S.practiceDaysBefore(team, s);
     box.replaceChildren();
-    const big = h("div", "ss-big"); big.append(h("b", "", String(n.days)), h("small", "", n.days === 1 ? "DAY" : "DAYS"));
+    const big = h("div", "ss-big"); big.append(h("b", "", n.days === 0 ? "Today" : String(n.days))); if (n.days) big.append(h("small", "", n.days === 1 ? "DAY" : "DAYS"));
     const where = [SITE[s.site], s.place].filter(Boolean).join(" · "), arrive = s.arrive ? `Arrive ${fmtTime(s.arrive)}` : "";
     box.append(big, h("div", "ss-k", `Next game · ${fmtDate(s.date, { weekday: "short", month: "short", day: "numeric" })}${s.time ? " · " + fmtTime(s.time) : ""}`),
         h("h2", "", S.opponent(s) ? (s.site === "away" ? "at " : "vs ") + S.opponent(s) : "Game"), h("p", "", [where, arrive].filter(Boolean).join(" · ") || (s.time ? "Add place with Edit" : "Add kickoff and place with Edit")));
@@ -198,7 +241,8 @@ function render() {
     renderHeads();
     $("ssMonth").hidden = view !== "month"; $("ssWeekBar").hidden = view === "month"; $("ssStrip").hidden = view === "month";
     $("ssView").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === view)));
-    renderNext(); if (view === "month") renderMonth(); else renderStrip(mon); renderDay();
+    renderNext(); if (view === "month") renderMonth(); else renderStrip(mon); renderDay(); renderLine(); renderBar();
+    $("ssHeads").classList.toggle("open", headsOpen);
 }
 
 // ---- add / edit ----
@@ -339,7 +383,10 @@ function wire() {
     $("rpGo").onclick = doRepeat; $("rpCancel").onclick = () => $("ssRepDlg").close(); $("ssPlanClose").onclick = () => $("ssPlanDlg").close();
     $("ssPrev").onclick = () => { selected = S.addDays(selected, -7); render(); };
     $("ssNextW").onclick = () => { selected = S.addDays(selected, 7); render(); };
-    $("ssToday").onclick = () => { selected = today; render(); };
+    $("ssSheetX").onclick = () => $("ssSheet").close();
+    $("ssSheet").addEventListener("click", e => { if (e.target === $("ssSheet")) $("ssSheet").close(); });
+    small.addEventListener("change", () => { placeDay(); render(); }); placeDay();
+    $("ssToday").onclick = $("ssMToday").onclick = () => { selected = today; render(); };
     window.addEventListener("pageshow", () => { team = readTeam(); today = T.todayKey(); render(); });
 }
 { const n = S.nextGame(team, today, played()); if (n && !team.sessions.some(s => s.date === today && s.kind !== "other")) selected = n.session.date; }
