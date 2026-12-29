@@ -151,7 +151,7 @@ export function mergeStates(local, remote) {
         let team = norm(local[KEYS.team]) ? TM.loadTeam(local[KEYS.team]) : { ...rt, jobs: [], sessions: [], runs: [] };
         // A sample day here gives way to the account's real day of the same date and kind.
         for (const s of rt.sessions) {
-            const same = TM.findSession(team, s.date, s.kind);
+            const same = team.sessions.find(x => TM.sameSlot(x, s));
             if (same && same.label === SAMPLE && s.label !== SAMPLE) team = TM.deleteSession(team, same.id);
         }
         const localSessionIds = new Set(team.sessions.map(x => x.id));
@@ -165,7 +165,7 @@ export function mergeStates(local, remote) {
             team = { ...team, jobs: [...team.jobs, { ...j, id }] };
         }
         for (const s of rt.sessions) {
-            const same = TM.findSession(team, s.date, s.kind);
+            const same = team.sessions.find(x => TM.sameSlot(x, s));
             if (same) {
                 sessionMap.set(s.id, same.id);
                 if (s.label === SAMPLE && same.label !== SAMPLE) continue; // a made-up day adds nothing to a real one

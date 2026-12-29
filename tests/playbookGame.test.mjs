@@ -46,9 +46,13 @@ test("setSlot swaps, ignores outsiders; leaving the squad clears slots", () => {
     g = G.toggleSquad(g, b);
     assert.ok(!g.lineups.flat().includes(b));
 });
-test("changing format or formation resets sensibly", () => {
+test("changing format or formation keeps the players", () => {
     const g = G.autoPlan(mk(2), roster);
-    assert.equal(G.setFormation(g, "4-3-3").lineups[0].filter(Boolean).length, 0);
+    for (const f of ["4-3-3", "3-5-2", "4-2-3-1", "5-3-2"]) {
+        const n = G.setFormation(g, f);
+        assert.deepEqual(n.lineups.map(r => [...r].sort()), g.lineups.map(r => [...r].sort()), f);
+        assert.deepEqual(n.lineups.map(r => r[0]), g.lineups.map(r => r[0])); // the keeper stays in goal
+    }
     const q = G.setPeriods(g, 4);
     assert.equal(q.lineups.length, 4); assert.equal(q.minutes, 15); assert.equal(q.lineups[0][0], "r1"); assert.equal(q.lineups[3][0], "");
 });

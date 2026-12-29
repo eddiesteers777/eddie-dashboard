@@ -7,7 +7,7 @@
 import { pendingRuns } from "./teamModel.js";
 import * as F from "./fitnessModel.js";
 import * as K from "./skillModel.js";
-import { record as gameRecord, result } from "./gameLogModel.js";
+import { record as gameRecord, result, playedIn } from "./gameLogModel.js";
 import { nextGame, opponent, addDays } from "./seasonModel.js";
 
 export const STATUS = Object.freeze(["", "limited", "out"]);
@@ -276,7 +276,7 @@ export function recentBests(data) {
 }
 
 export function season(data) {
-    const r = gameRecord(data.log), ng = nextGame(data.team, data.today);
+    const r = gameRecord(data.log), ng = nextGame(data.team, data.today, playedIn(data.log));
     return { ...r, next: ng ? { date: ng.session.date, days: ng.days, opp: opponent(ng.session), away: ng.session.site === "away", time: ng.session.time || "" } : null };
 }
 

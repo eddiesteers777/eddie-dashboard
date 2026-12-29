@@ -7,6 +7,8 @@ import { parseRoster } from "./rosterModel.js";
 import { readPlan, planTotal } from "./practiceModel.js";
 import * as RUN from "./runModel.js";
 import { parseDays, dayKeyFor, totalSeconds, minutesFor } from "./conditioningModel.js";
+import { gameQuery } from "./seasonModel.js";
+import * as GL from "./gameLogModel.js";
 import { KEYS } from "./store.js";
 
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -36,7 +38,7 @@ function drawWeek() {
     const box = document.getElementById("wkCards");
     if (!box) return;
     const team = loadTeam(read(KEYS.team));
-    const v = weekView(team);
+    const v = weekView(team, new Date(), GL.playedIn(GL.parseLog(read(KEYS.games) || "")));
     const cards = [];
     // Practice or conditioning today: three steps for the field, first.
     const roster = parseRoster(read(KEYS.roster) || "") || [];
@@ -70,7 +72,7 @@ function drawWeek() {
         c.append(h("div", "wk-k", (g.thisWeek ? "" : "Coming up · ") + (g.when || "Next game")), h("h2", "", g.title), h("div", "wk-count", g.count),
             h("div", "wk-meta", [g.arrive && `Arrive ${g.arrive}`, g.where].filter(Boolean).join(" · ") || (g.when.includes("·") ? "Add arrive time and place in Season" : "Add kickoff and arrive time in Season")));
         const act = h("div", "wk-act");
-        act.append(g.hasLineup ? link(`playbook-live.html?date=${g.date}`, "pb-btn pb-primary", "Game clock") : link(`playbook-game.html?date=${g.date}`, "pb-btn pb-primary", "Set lineup"), g.hasLineup ? link(`playbook-game.html?date=${g.date}`, "pb-btn", "Game plan") : link("playbook-season.html", "pb-btn", "Details"));
+        act.append(g.hasLineup ? link(`playbook-live.html?${gameQuery({ ...g, kind: "game" })}`, "pb-btn pb-primary", "Game clock") : link(`playbook-game.html?${gameQuery({ ...g, kind: "game" })}`, "pb-btn pb-primary", "Set lineup"), g.hasLineup ? link(`playbook-game.html?${gameQuery({ ...g, kind: "game" })}`, "pb-btn", "Game plan") : link("playbook-season.html", "pb-btn", "Details"));
         c.append(act); cards.push(c);
     }
     if (v.practice && !days.some(x => x.sid === v.practice.id)) {

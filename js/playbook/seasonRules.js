@@ -12,7 +12,7 @@ const dayName = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { wee
 // Returns [{ id, kind, date, sid, text, action }] sorted by date. action is "light", "recovery" or null (information only).
 export function suggestions(team, today) {
     const out = [];
-    const games = team.sessions.filter(hasGame).sort((a, b) => a.date.localeCompare(b.date));
+    const games = team.sessions.filter(hasGame).sort((a, b) => a.date.localeCompare(b.date)).filter((g, i, all) => !i || all[i - 1].date !== g.date); // a tournament day counts once
     const practices = team.sessions.filter(s => s.kind === "practice" && !s.cancelled && s.date >= today);
     for (const p of practices) {
         for (const g of games) {

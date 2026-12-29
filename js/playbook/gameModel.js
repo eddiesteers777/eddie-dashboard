@@ -27,7 +27,20 @@ const fit = (lineups, formation, periods) => {
 
 export function setFormation(game, formation) {
     if (!FORMATIONS.includes(formation) || formation === game.formation) return game;
-    return { ...game, formation, lineups: blank(formation, game.periods) };
+    return { ...game, formation, lineups: Array.from({ length: game.periods }, (_, p) => reshape(game.lineups[p] || [], game.formation, formation)) };
+}
+// A new formation keeps everyone on the field (2026-12-29; it used to empty both halves). The keeper stays in
+// goal, each line keeps its own players as far as it has room, and whoever is left takes the open spots in order.
+function reshape(row, from, to) {
+    const a = slotPositions(from), b = slotPositions(to), out = Array(b.length).fill(""), used = new Set();
+    for (const line of ["GK", "DEF", "MID", "FWD"]) {
+        const spots = b.flatMap((x, i) => (x === line ? [i] : [])), who = a.flatMap((x, i) => (x === line ? [i] : []));
+        who.slice(0, spots.length).forEach((i, k) => { out[spots[k]] = row[i] || ""; used.add(i); });
+    }
+    const left = a.map((_, i) => i).filter(i => !used.has(i) && row[i]);
+    // An open spot left from an empty slot is taken first by the players still to place.
+    for (let i = 1; i < out.length && left.length; i++) if (!out[i]) out[i] = row[left.shift()];
+    return out;
 }
 export function setPeriods(game, periods) {
     if (!PERIOD_CHOICES.includes(periods) || periods === game.periods) return game;
@@ -43,6 +56,42 @@ export function setSquad(game, ids) {
 }
 export function toggleSquad(game, rid) {
     return setSquad(game, game.squad.includes(rid) ? game.squad.filter(x => x !== rid) : [...game.squad, rid]);
+}
+
+// ---- who came (2026-12-29) ----
+const away = m => m === "absent" || m === "excused";
+// Players marked absent or excused who are still in this plan, starters first.
+export function awayIn(game, marks = {}) {
+    const on = new Set(game.lineups.flat().filter(Boolean));
+    return game.squad.filter(r => away(marks[r])).sort((a, b) => on.has(b) - on.has(a));
+}
+// The plan goes by who came: absent and excused players leave the squad and the lineups, and anyone marked
+// here or late is back on the bench. Their spots stay open until fillGaps or the coach fills them.
+export function useMarks(game, marks = {}) {
+    const back = Object.keys(marks).filter(r => (marks[r] === "here" || marks[r] === "late") && !game.squad.includes(r));
+    const out = awayIn(game, marks);
+    return out.length || back.length ? setSquad(game, [...game.squad.filter(r => !out.includes(r)), ...back]) : game;
+}
+// Open spots a bench player could take, in periods that have a lineup.
+export const gaps = game => game.lineups.reduce((n, row, p) => n + (row.some(Boolean) ? Math.min(row.filter(r => !r).length, benchFor(game, p).length) : 0), 0);
+// Fill them from the bench: the best position match among the players with the fewest minutes.
+export function fillGaps(game, roster, prior = {}) {
+    const pos = slotPositions(game.formation), posOf = new Map(roster.map(p => [p.id, p.pos]));
+    let g = game;
+    game.lineups.forEach((row, p) => {
+        if (!row.some(Boolean)) return;
+        row.forEach((r, s) => {
+            if (r) return;
+            const planned = minutes(g), mins = id => planned[id] + (Number(prior[id]) || 0);
+            const bench = benchFor(g, p).filter(id => posOf.has(id));
+            if (!bench.length) return;
+            const least = Math.min(...bench.map(mins));
+            const fit = id => { const x = posOf.get(id); return x === pos[s] ? 0 : x === "Any" ? 1 : 2; };
+            const pick = bench.filter(id => mins(id) <= least + game.minutes / 2).sort((a, b) => fit(a) - fit(b) || mins(a) - mins(b))[0];
+            g = setSlot(g, p, s, pick);
+        });
+    });
+    return g;
 }
 
 // Put a player in a slot for one period. If they already play elsewhere that period, the two swap.

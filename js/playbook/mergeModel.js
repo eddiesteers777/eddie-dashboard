@@ -59,7 +59,7 @@ function joinTeam(b, l, r, n) {
     // Two days that became the same day and kind are one day.
     const kept = [], to = new Map();
     for (const s of out.sessions) {
-        const i = kept.findIndex(x => x.date === s.date && x.kind === s.kind);
+        const i = kept.findIndex(x => TM.sameSlot(x, s));
         if (i < 0) { kept.push(s); continue; }
         to.set(s.id, kept[i].id);
         // A made-up sample day gives way to a real one, whole (syncModel.mergeStates does the same).
@@ -88,7 +88,7 @@ const KINDS = {
     [KEYS.team]: { read: TM.parseTeam, empty: TM.emptyTeam, write: TM.serializeTeam, join: joinTeam },
     [KEYS.baseline]: { read: t => (app(t, "playbook-baseline") ? FM.parse(t) : null), empty: () => [], write: FM.serialize, join: (b, l, r, n) => records(b, l, r, n, x => lc(x.name) + "|" + x.date, (p, q, s) => fields(p, q, s, n, { agility: joinTries })) },
     [KEYS.goals]: { read: t => (app(t, "playbook-goals") ? FM.parseGoals(t) : null), empty: () => ({ mile: null, beep: null }), write: FM.serializeGoals, join: map },
-    [KEYS.games]: { read: t => (app(t, "playbook-games") ? GL.parseLog(t) : null), empty: GL.emptyLog, write: GL.serializeLog, join: (b, l, r, n) => ({ games: records(b.games, l.games, r.games, n, g => g.date, (p, q, s) => fields(p, q, s, n, { mins: map })) }) },
+    [KEYS.games]: { read: t => (app(t, "playbook-games") ? GL.parseLog(t) : null), empty: GL.emptyLog, write: GL.serializeLog, join: (b, l, r, n) => ({ games: records(b.games, l.games, r.games, n, GL.keyOf, (p, q, s) => fields(p, q, s, n, { mins: map })) }) },
     [KEYS.skills]: { read: t => (app(t, "playbook-skills") ? SK.parseSkills(t) : null), empty: SK.emptySkills, write: SK.serializeSkills, join: (b, l, r, n) => ({ skills: byId(b.skills, l.skills, r.skills, n), entries: records(b.entries, l.entries, r.entries, n, e => `${e.s}|${e.r}|${e.d}`, whole) }) },
     [KEYS.effort]: { read: t => (app(t, "playbook-effort") ? CM.parseEffort(t) : null), empty: () => [], write: CM.serializeEffort, join: (b, l, r, n) => records(b, l, r, n, e => e.d, whole) },
     [KEYS.practices]: { read: t => (app(t, "playbook-practices") ? PM.parsePracticeList(t) : null), empty: () => [], write: PM.serializePracticeList, join: (b, l, r, n) => records(b, l, r, n, x => x.id, whole) },
@@ -113,7 +113,7 @@ export function mergeText(k, base, local, remote, localNewer = true) {
 // new id, everywhere it is used, so nobody's marks land on the other player.
 const LISTS = [
     { k: KEYS.roster, of: o => o, prefix: "r", same: (a, b) => lc(a.name) === lc(b.name) && isSample(a) === isSample(b) },
-    { k: KEYS.team, of: o => o.sessions, prefix: "s", same: (a, b) => a.date === b.date && a.kind === b.kind && (a.label === SAMPLE) === (b.label === SAMPLE) },
+    { k: KEYS.team, of: o => o.sessions, prefix: "s", same: (a, b) => TM.sameSlot(a, b) && (a.label === SAMPLE) === (b.label === SAMPLE) },
     { k: KEYS.team, of: o => o.jobs, prefix: "j", same: (a, b) => lc(a.name) === lc(b.name) },
     { k: KEYS.library, of: o => o.boards, prefix: "b", same: (a, b) => a.name === b.name && a.updatedAt === b.updatedAt },
     { k: KEYS.drills, of: o => o, prefix: "d", same: (a, b) => lc(a.name) === lc(b.name) },

@@ -121,9 +121,13 @@ test("a sub made at the break survives the next period's planned lineup", () => 
     const out = carryInto(["ruby", "eli", "sam"], ["ava", "eli", "sam"], ["ava", "ivy", "sam"]);
     assert.deepEqual(out, ["ruby", "ivy", "sam"]);
 });
-test("the plan never puts on a player who is already on", () => {
-    // The coach already brought Ivy on in spot 3; the plan wants Ivy in spot 2: spot 2 keeps Eli.
-    assert.deepEqual(carryInto(["ava", "eli", "ivy"], ["ava", "eli", "sam"], ["ava", "ivy", "sam"]), ["ava", "eli", "ivy"]);
+test("a player who came on early still starts the next period once, and so does everyone planned", () => {
+    // Ivy came on for Sam; the plan starts Ivy and Sam: Eli comes off, nobody is on twice (2026-12-29).
+    assert.deepEqual(carryInto(["ava", "eli", "ivy"], ["ava", "eli", "sam"], ["ava", "ivy", "sam"]), ["ava", "ivy", "sam"]);
+});
+test("one early sub doesn't keep a planned starter on the bench", () => {
+    // Plan: Cam starts the 2nd half for Ava. Ruby came on for Ava early. Cam still starts.
+    assert.deepEqual(carryInto(["ruby", "eli"], ["ava", "eli"], ["cam", "eli"]), ["cam", "eli"]);
 });
 test("with no changes by the coach the plan's lineup goes in as before", () => {
     assert.deepEqual(carryInto(["a", "b", ""], ["a", "b", ""], ["c", "b", "d"]), ["c", "b", "d"]);

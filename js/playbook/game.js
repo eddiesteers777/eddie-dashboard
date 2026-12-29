@@ -18,32 +18,49 @@ const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)
 const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.roster) || "") || []; } catch { return []; } };
 
 let team = readTeam(), roster = readRoster();
-let date = T.todayKey(), period = 0, spot = -1; // spot: the field spot tapped, waiting for a name or a second spot
-{ const d = new URLSearchParams(location.search).get("date"); if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) date = d;
-  // No date asked for (2026-12-20): a game today, else the next game on the Season calendar, like the Game clock.
-  else if (!T.findSession(team, date, "game")) { const n = S2.nextGame(team, date); if (n) date = n.session.date; } }
+let date = T.todayKey(), no = 1, period = 0, spot = -1; // no: which game of the day; spot: the field spot tapped, waiting for a name or a second spot
 // Season minutes from saved games before this game's date (2026-12-20, option A): the fair lineup evens out the season.
 const readLog = () => { try { return GL.parseLog(localStorage.getItem(KEYS.games) || ""); } catch { return GL.emptyLog(); } };
-const season = () => { const log = readLog(); return { mins: GL.seasonMinutes(log, date), games: GL.gamesBefore(log, date) }; };
+const season = () => { const log = readLog(), key = GL.gameKey(date, no); return { mins: GL.seasonMinutes(log, key), games: GL.gamesBefore(log, key) }; };
+{ const q = new URLSearchParams(location.search), d = q.get("date"), g = q.get("g");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) {
+      date = d;
+      const s = T.findSession(team, date, "game", Number(g) || 0);
+      no = g === "new" ? T.nextGameNo(team, date) || 1 : s ? T.gameNo(s) : Math.min(T.MAX_GAMES_A_DAY, Math.max(1, Math.round(Number(g)) || 1));
+  } else {
+      // No date asked for (2026-12-20): a game today (the first not finished), else the next one on the Season calendar, like the Game clock.
+      const s = S2.gameToOpen(team, date, GL.playedIn(readLog()));
+      if (s) { date = s.date; no = T.gameNo(s); }
+  } }
+// The address follows the game on screen, so a reload stays on it.
+const mark = () => { try { history.replaceState(null, "", `?${S2.gameQuery({ date, kind: "game", n: no })}`); } catch { /* keeps working */ } };
+if (location.search) mark();
+
 const nameOf = rid => roster.find(p => p.id === rid)?.name || "";
 const numOf = rid => roster.find(p => p.id === rid)?.num;
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
-const session = () => T.findSession(team, date, "game");
+const session = () => T.findSession(team, date, "game", no);
+const marksNow = () => T.gameMarks(team, session() || T.findSession(team, date, "game"));
 
 // The saved plan, or a fresh one whose squad is who is here (from attendance marks if any, else the roster's "here today").
 function game() {
     const s = session();
     if (s?.game) return s.game;
-    const marks = s?.marks || {};
+    const marks = marksNow();
     // A player marked here or late plays; absent or excused doesn't; anyone not marked yet goes by the
     // roster's "here today" (2026-12-21 audit: one mark used to leave every unmarked player out).
     const squad = roster.filter(p => { const m = marks[p.id]; return m ? m === "here" || m === "late" : R.isAvailable(p); }).map(p => p.id);
-    const base = G.setSquad(G.newGame(), squad);
+    // A second game that day starts with the first one's format; its players are picked again.
+    const first = no > 1 ? T.gamesOn(team, date).find(x => x.game)?.game : null;
+    const base = G.setSquad(first ? { ...G.newGame(), formation: first.formation, periods: first.periods, minutes: first.minutes } : G.newGame(), squad);
     return s?.opp ? G.setOpponent(base, s.opp) : base;
 }
-function save(next) {
-    const o = T.openSession(team, date, "game");
+// Every change here can be taken back while the page is open (2026-12-29): a new formation, Fair lineup, a swap.
+let undoStack = [];
+function save(next, { undo = true } = {}) {
+    const o = T.openSession(team, date, "game", no);
+    if (undo) undoStack = [...undoStack, session()?.game || null].slice(-30);
     team = T.setGame(o.team, o.id, next);
     try { localStorage.setItem(KEYS.team, T.serializeTeam(team)); } catch { toast("Couldn't save on this device"); }
     render();
@@ -83,8 +100,9 @@ function render() {
     if (!has) { $("sub").textContent = ""; return; }
     const g = game();
     if (period >= g.periods) period = 0;
-    { const ses = T.findSession(team, date, "game"); $("sub").textContent = g.opp ? `${ses && ses.site === "away" ? "at" : "vs"} ${g.opp}` : ""; } // "at" for away games
+    { const ses = session(); $("sub").textContent = g.opp ? `${ses && ses.site === "away" ? "at" : "vs"} ${g.opp}` : ""; } // "at" for away games
     $("date").value = date; if (document.activeElement !== $("opp")) $("opp").value = g.opp;
+    drawGames(); drawNote(g); $("undo").hidden = !undoStack.length;
     $("formation").value = g.formation; $("periods").value = String(g.periods);
     if (document.activeElement !== $("mins")) $("mins").value = g.minutes;
     $("squadCount").textContent = `${g.squad.length} of ${roster.length}`;
@@ -188,6 +206,38 @@ function render() {
     printCard(g);
 }
 
+// Which game of the day, once there is one to choose between; a tournament day gets another (2026-12-29).
+function drawGames() {
+    const box = $("games"), list = T.gamesOn(team, date), on = [...list];
+    if (!session()) on.push({ date, kind: "game", n: no });
+    on.sort((a, b) => T.gameNo(a) - T.gameNo(b));
+    box.replaceChildren(); box.hidden = !list.length;
+    if (!list.length) return;
+    const go = n => { no = n; period = 0; spot = -1; undoStack = []; mark(); render(); };
+    if (on.length > 1) for (const s of on) {
+        const n = T.gameNo(s), vs = S2.opponent(s), b = h("button", "gm-ptab", `Game ${n}${vs ? ` · ${vs}` : ""}`);
+        b.type = "button"; b.setAttribute("aria-pressed", String(n === no)); b.onclick = () => go(n); box.append(b);
+    }
+    const free = session() ? T.nextGameNo(team, date) : 0;
+    if (free) { const b = h("button", "ph-link", on.length > 1 ? "Add another game" : "Second game that day?"); b.type = "button"; b.onclick = () => go(free); box.append(b); }
+}
+// Marked absent but still in this lineup, or open spots with players on the bench: said once, fixed with one tap.
+function drawNote(g) {
+    const box = $("note"), marks = marksNow(), saved = !!session()?.game;
+    const gone = saved ? G.awayIn(g, marks).filter(nameOf) : [], open = gone.length ? 0 : G.gaps(g);
+    box.hidden = !gone.length && !open;
+    if (gone.length) {
+        const on = g.lineups.flat();
+        $("noteT").textContent = `${gone.map(nameOf).join(", ")} ${gone.length === 1 ? "is" : "are"} marked absent${gone.some(r => on.includes(r)) ? " but in this lineup" : " but in this squad"}.`;
+        $("noteB").textContent = "Swap them out";
+        $("noteB").onclick = () => { save(G.fillGaps(G.useMarks(g, marks), roster, season().mins)); toast(`${gone.map(nameOf).join(", ")} out. The bench fills in.`); };
+    } else if (open) {
+        $("noteT").textContent = `${open} open ${open === 1 ? "spot" : "spots"} in this lineup, with players on the bench.`;
+        $("noteB").textContent = "Fill from the bench";
+        $("noteB").onclick = () => { save(G.fillGaps(g, roster, season().mins)); toast("Filled from the bench, fewest minutes first"); };
+    }
+}
+
 function printCard(g) {
     const box = $("card"); box.replaceChildren();
     box.append(h("h2", "", `Lineup card · ${new Date(date + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}${g.opp ? " · vs " + g.opp : ""}`));
@@ -209,9 +259,18 @@ function printCard(g) {
 }
 
 function wire() {
-    $("date").onchange = e => { if (e.target.value) { date = e.target.value; period = 0; render(); } };
-    $("opp").oninput = e => save(G.setOpponent(game(), e.target.value));
-    $("formation").onchange = e => save(G.setFormation(game(), e.target.value));
+    $("date").onchange = e => { if (e.target.value) { date = e.target.value; no = T.gameNo(T.findSession(team, date, "game")); period = 0; spot = -1; undoStack = []; mark(); render(); } };
+    $("opp").oninput = e => save(G.setOpponent(game(), e.target.value), { undo: false });
+    $("formation").onchange = e => {
+        const had = game().lineups.flat().some(Boolean);
+        save(G.setFormation(game(), e.target.value));
+        if (had) toast("Everyone kept their half. Check the spots.");
+    };
+    $("undo").onclick = () => {
+        if (!undoStack.length) return;
+        const back = undoStack[undoStack.length - 1], opp = game().opp; undoStack = undoStack.slice(0, -1);
+        save(back ? G.setOpponent(back, opp) : null, { undo: false }); toast("Change taken back");
+    };
     $("periods").onchange = e => save(G.setPeriods(game(), Number(e.target.value)));
     $("mins").onchange = e => save(G.setMinutes(game(), e.target.value));
     $("auto").onclick = () => {

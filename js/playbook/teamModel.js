@@ -24,7 +24,24 @@ export function emptyTeam() {
 export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // ---- sessions ----
-export function findSession(team, date, kind) { return team.sessions.find(s => s.date === date && s.kind === kind) || null; }
+// A tournament day can hold more than one game (2026-12-29): the second carries n: 2, the first carries nothing.
+export const MAX_GAMES_A_DAY = 4;
+export const gameNo = s => (s && s.kind === "game" && s.n > 1 ? s.n : 1);
+export const sameSlot = (a, b) => a.date === b.date && a.kind === b.kind && gameNo(a) === gameNo(b);
+export const gamesOn = (team, date) => team.sessions.filter(s => s.date === date && s.kind === "game").sort((a, b) => gameNo(a) - gameNo(b));
+// `n` asks for one game of the day; without it, the day's first.
+export function findSession(team, date, kind, n = 0) {
+    if (kind === "game") return gamesOn(team, date).find(s => !n || gameNo(s) === n) || null;
+    return team.sessions.find(s => s.date === date && s.kind === kind) || null;
+}
+// The next free number on a day (0 when it is full).
+export const nextGameNo = (team, date) => { const have = gamesOn(team, date).map(gameNo); return [1, 2, 3, 4].find(n => !have.includes(n)) || 0; };
+// Attendance is taken once a day: a later game with no marks of its own uses the day's.
+export function gameMarks(team, s) {
+    if (!s) return {};
+    if (Object.keys(s.marks || {}).length) return s.marks;
+    return gamesOn(team, s.date).map(x => x.marks || {}).find(m => Object.keys(m).length) || {};
+}
 // What attendance opens as on a date: what is on the schedule that day (cancelled days don't count).
 export function kindForDate(team, date) {
     const on = team.sessions.filter(s => s.date === date && !s.cancelled).map(s => s.kind);
@@ -38,12 +55,12 @@ export function offSchedule(team, date, kind) {
     const other = team.sessions.find(s => s.date === date && !s.cancelled);
     return { other: other ? other.kind : "" };
 }
-export function openSession(team, date, kind = "practice") {
+export function openSession(team, date, kind = "practice", n = 0) {
     if (!isDate(date) || !KINDS.includes(kind)) return { team, id: null };
-    const have = findSession(team, date, kind);
+    const have = findSession(team, date, kind, n);
     if (have) return { team, id: have.id };
     const id = nextId("s", team.sessions);
-    const sessions = [...team.sessions, { id, date, kind, label: "", marks: {}, duty: {}, captain: "" }].slice(-400);
+    const sessions = [...team.sessions, { id, date, kind, ...(kind === "game" && n > 1 ? { n: Math.min(MAX_GAMES_A_DAY, n) } : {}), label: "", marks: {}, duty: {}, captain: "" }].slice(-400);
     return { team: { ...team, sessions }, id };
 }
 export const sortedSessions = team => [...team.sessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id.localeCompare(a.id)));
@@ -268,14 +285,15 @@ export function parseTeam(text) {
     const sessions = [], sseen = new Set();
     for (const s of Array.isArray(o.sessions) ? o.sessions.slice(-400) : []) {
         if (!s || !isDate(s.date) || !KINDS.includes(s.kind)) continue;
-        if (sessions.some(x => x.date === s.date && x.kind === s.kind)) continue;
+        const n = s.kind === "game" && Number.isInteger(s.n) && s.n > 1 && s.n <= MAX_GAMES_A_DAY ? { n: s.n } : {};
+        if (sessions.some(x => sameSlot(x, { date: s.date, kind: s.kind, ...n }))) continue;
         const id = typeof s.id === "string" && /^s\d+$/.test(s.id) && !sseen.has(s.id) ? s.id : nextId("s", sessions);
         sseen.add(id);
         const marks = {};
         for (const [rid, m] of Object.entries(s.marks && typeof s.marks === "object" ? s.marks : {})) if (MARKS.includes(m)) marks[String(rid).slice(0, 20)] = m;
         const duty = {};
         for (const [jid, rids] of Object.entries(s.duty && typeof s.duty === "object" ? s.duty : {})) if (Array.isArray(rids)) duty[jid] = uniq(rids.filter(r => typeof r === "string")).slice(0, 6);
-        const row = { id, date: s.date, kind: s.kind, label: str(s.label, 40), marks, duty, captain: typeof s.captain === "string" ? s.captain.slice(0, 20) : "" };
+        const row = { id, date: s.date, kind: s.kind, ...n, label: str(s.label, 40), marks, duty, captain: typeof s.captain === "string" ? s.captain.slice(0, 20) : "" };
         const game = s.kind === "game" ? parseGame(s.game) : null;
         if (game) row.game = game;
         Object.assign(row, cleanSchedule(s));
