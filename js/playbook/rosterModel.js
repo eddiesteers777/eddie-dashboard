@@ -16,6 +16,7 @@ export function normalizePlayer(p, id) {
         num: Number.isFinite(n) && p.num !== "" && p.num !== null ? Math.min(99, Math.max(0, n)) : null,
         pos: POSITIONS.includes(p.pos) ? p.pos : "Any",
         here: p.here !== false,
+        ...(p.here === false && /^\d{4}-\d{2}-\d{2}$/.test(p.awayOn || "") ? { awayOn: p.awayOn } : {}),
         note: str(p.note, 60),
         // Available is no field at all; Limited or Out can carry a back-by day. No reason is kept (2026-12-20).
         ...(p.status === "limited" || p.status === "out" ? { status: p.status, ...(/^\d{4}-\d{2}-\d{2}$/.test(p.back || "") ? { back: p.back } : {}) } : {})
@@ -55,7 +56,7 @@ export function savePlayer(list, player, used = []) {
     return { id, list: known ? list.map(p => (p.id === id ? clean : p)) : [...list, clean].slice(0, 60) };
 }
 export const deletePlayer = (list, id) => list.filter(p => p.id !== id);
-export const setHere = (list, id, here) => list.map(p => (p.id === id ? { ...p, here: Boolean(here) } : p));
+export const setHere = (list, id, here) => list.map(p => (p.id === id ? { ...p, here: Boolean(here), awayOn: undefined } : p));
 // Here today and not marked Out (2026-12-21 audit: an injured player marked Out was counted as here).
 export const isAvailable = p => !!p && p.here !== false && p.status !== "out";
 export const available = list => list.filter(isAvailable);
@@ -66,29 +67,41 @@ export function duplicateNumbers(list) {
     return [...by].filter(([, n]) => n.length > 1).map(([num, names]) => ({ num, names }));
 }
 
-// "Marcus 10 MID" lines -> players. Number and position are optional, in any order after the name.
+// "Marcus 10 MID" lines -> players. Number and position are optional, before or after the name
+// ("10 Marcus", "#10 Marcus", "10. Marcus", "GK Sam"; 2026-12-28 audit). With a number on both sides,
+// the one after the name is the shirt ("1. Marcus 10"). Lines numbered 1. 2. 3. are a list, not shirts.
 // Several players can share a line when separated by commas or semicolons ("Marcus, Eli 7, Sam GK").
 // A spreadsheet paste works too (tabs count as spaces).
+const BULK_POS = ["GK", "DEF", "MID", "FWD"];
+const isNum = w => /^#?\d{1,2}$/.test(w), isPos = w => BULK_POS.includes(w.toUpperCase());
+const LISTED = /^\s*(\d{1,2})[.)]\s*(?=[^\s\d.)])/;
 export function parseBulk(text) {
     const out = [];
-    for (const raw of String(text || "").split("\n")) {
-        // A piece that is only a number or position ("4", "def") belongs to the name before it.
+    let lines = String(text || "").split("\n").filter(l => l.trim());
+    if (lines.length > 1 && lines.every((l, i) => Number((l.match(LISTED) || [])[1]) === i + 1)) lines = lines.map(l => l.replace(LISTED, ""));
+    for (const raw of lines) {
+        // A piece that is only a number or position ("4", "def") belongs to the name before it. On a line
+        // that starts with one ("10, Marcus, 7, Eli"), a number belongs to the name after it.
         const chunks = [];
+        let wait = "", first = null;
         for (const c of raw.split(/[;,]/)) {
             const t = c.trim();
             if (!t) continue;
-            const detail = t.split(/\s+/).every(w => /^#?\d{1,2}$/.test(w) || ["GK", "DEF", "MID", "FWD"].includes(w.toUpperCase()));
-            if (detail && chunks.length) chunks[chunks.length - 1] += " " + t; else chunks.push(t);
+            const words = t.split(/\s+/), detail = words.every(w => isNum(w) || isPos(w));
+            if (first === null) first = detail;
+            if (!detail) { chunks.push(wait ? wait + " " + t : t); wait = ""; }
+            else if (!chunks.length || (first && words.some(isNum))) wait = wait ? wait + " " + t : t;
+            else chunks[chunks.length - 1] += " " + t;
         }
+        if (wait && chunks.length) chunks[chunks.length - 1] += " " + wait;
         for (const chunk of chunks) {
-            const tokens = chunk.trim().split(/\s+/).filter(Boolean);
-            if (!tokens.length) continue;
+            // "10. Marcus", "10) Marcus", "10-Marcus", "#10: Marcus" -> "10 Marcus"
+            const tokens = chunk.replace(/^#?(\d{1,2})\s*[.):\u2013-]\s*(?=[^\s\d])/, "$1 ").split(/\s+/).filter(t => t && !/^[-\u2013]$/.test(t));
             let num = null, pos = "Any";
             const name = [];
             for (const t of tokens) {
-                const up = t.toUpperCase().replace(/^#/, "");
-                if (/^\d{1,2}$/.test(up) && name.length) num = Number(up);
-                else if (name.length && ["GK", "DEF", "MID", "FWD"].includes(up)) pos = up;
+                if (isNum(t)) num = Number(t.replace("#", ""));
+                else if (isPos(t)) pos = t.toUpperCase();
                 else name.push(t);
             }
             if (name.length) out.push({ name: name.join(" "), num, pos });
@@ -105,8 +118,11 @@ export function addBulk(list, text, used = []) {
     return { list: out, added };
 }
 
-export const serializeRoster = list => JSON.stringify({ app: "playbook-roster", v: 1, players: list });
-export function parseRoster(text) {
+// "Here today" lasts one day (2026-12-28 audit): a player unchecked today is saved with the day, and reads as
+// here again from the next one. Someone out for longer is marked Out, which stays until it is changed.
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const serializeRoster = (list, today = localDay()) => JSON.stringify({ app: "playbook-roster", v: 1, players: list.map(p => { const { awayOn, ...r } = p; return p.here === false ? { ...r, awayOn: awayOn || today } : r; }) });
+export function parseRoster(text, today = localDay()) {
     try {
         const o = JSON.parse(text);
         if (!o || !["playbook-roster", "calera-roster"].includes(o.app) || !Array.isArray(o.players)) return null;
@@ -116,6 +132,7 @@ export function parseRoster(text) {
             // keep ids so boards that point at a player still match after a restore
             const keep = p && typeof p.id === "string" && /^r\d{1,4}$/.test(p.id) && !seen.has(p.id);
             const c = normalizePlayer(p, keep ? p.id : nextId([...out, ...[...seen].map(id => ({ id }))]));
+            if (c && !c.here && c.awayOn !== today) { c.here = true; delete c.awayOn; }
             if (c) { out.push(c); seen.add(c.id); }
         }
         return out;

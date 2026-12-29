@@ -1,7 +1,7 @@
 // Share button behaviour shared by the board and the practice planner.
-import { shareUrl } from "./shareModel.js";
+import { shareUrl, namesTyped, hideTyped, boardPeople } from "./shareModel.js";
 
-export async function shareLink(token, { title, text, copied = "Link copied. Player names are left off." }, toast) {
+export async function shareLink(token, { title, text, copied = "Link copied" }, toast) {
     const url = shareUrl(location.origin, token);
     if (navigator.share) {
         try { await navigator.share({ title, text, url }); return; }
@@ -14,6 +14,18 @@ export async function shareLink(token, { title, text, copied = "Link copied. Pla
         const { sbAlert } = await import("../ui.js");
         await sbAlert(url, { title: "Copy this link" });
     }
+}
+
+// The board to share: as it is, with typed names swapped out, or null when the coach backs out.
+export async function boardToShare(board, roster) {
+    const people = boardPeople(board, roster), found = namesTyped(board, people);
+    if (!found.length) return board;
+    const { sbChoose } = await import("../ui.js");
+    const pick = await sbChoose(`Your notes or title say ${found.slice(0, 4).join(", ")}. Anyone with the link can read that.`, {
+        title: "Share with names?", stack: true,
+        choices: [{ label: "Share as typed", value: "typed" }, { label: "Leave names out", value: "hide", primary: true }]
+    });
+    return pick === "hide" ? hideTyped(board, people) : pick === "typed" ? board : null;
 }
 
 // Coach only: post a shared plan to one linked client's "From your coach" feed.

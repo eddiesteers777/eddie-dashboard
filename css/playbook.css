@@ -1315,6 +1315,11 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-table thead button[aria-pressed="true"]{color:var(--pb-text);text-decoration:underline;text-underline-offset:4px}
 .pf-table thead th:first-child button{text-align:left;padding-left:10px}
 .pf-table tbody th{text-align:left;padding-left:10px}
+/* The name stays put while the numbers scroll sideways (2026-12-28 audit). Its own solid ground, so numbers pass under it. */
+.pf-table tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--pf-solid,#12392A);box-shadow:1px 0 0 var(--pb-line)}
+:root.pb-light .pf-table{--pf-solid:#fff}
+.pf-table thead th:nth-child(3) button,.pf-table thead th:nth-child(4) button{min-width:36px}
+@media (max-width:480px){.pf-table tr>th:first-child{max-width:128px}.pf-name{overflow-wrap:anywhere}}
 .pf-name{display:flex;flex-direction:column;justify-content:center;min-height:46px;color:var(--pb-text);text-decoration:none;font:600 15px var(--font-body)}
 .pf-name small,.pf-out{font:500 11px var(--font-body);color:var(--orange,#D29470)}
 .pf-table .pf-warn{color:var(--orange,#D29470);font-weight:700}
@@ -1325,7 +1330,8 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-tile b{font:800 30px/1 var(--font-display)}
 .pf-tile span{font-size:12px;color:var(--pb-muted)}
 .pf-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:22px 0 8px;font:600 12px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--pb-gold-text)}
-.pf-hlink{font:600 13px var(--font-body);letter-spacing:0;text-transform:none}
+.pf-shell .pub-hero-kicker a{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;padding-right:12px}
+.pf-hlink{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;font:600 13px var(--font-body);letter-spacing:0;text-transform:none}
 .pf-card{border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);padding:4px 14px}
 .pf-row{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--pb-line)}
 .pf-row:last-child{border-bottom:0}
@@ -1347,9 +1353,9 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-status label,.pf-skillbar label,.pf-addform label{display:grid;gap:4px;font-size:13px;color:var(--pb-muted)}
 .pf-status select,.pf-status input,.pf-skillbar input,.pf-addform input,.pf-goalrow select,.pf-score input{min-height:44px;border-radius:10px;border:1px solid var(--pb-line);background:var(--pb-field);color:var(--pb-text);font:500 15px var(--font-body);padding:0 10px}
 .pf-gtable{width:100%;border-collapse:separate;border-spacing:0}
-.pf-gtable th,.pf-gtable td{height:44px;border-bottom:1px solid var(--pb-line);font:500 14px var(--font-mono);text-align:right}
+.pf-gtable th,.pf-gtable td{height:44px;border-bottom:1px solid var(--pb-line);font:500 14px var(--font-mono);text-align:right;padding:0 0 0 12px}
 .pf-gtable thead th{font:600 11px var(--font-mono);letter-spacing:.08em;color:var(--pb-quiet);text-transform:uppercase}
-.pf-gtable th[scope="row"],.pf-gtable thead th:first-child{text-align:left;font-family:var(--font-body)}
+.pf-gtable th[scope="row"],.pf-gtable thead th:first-child{text-align:left;padding-left:0;font-family:var(--font-body)}
 .pf-gtable tbody tr:last-child th,.pf-gtable tbody tr:last-child td{border-bottom:0}
 .pf-res{font:600 12px var(--font-mono);color:var(--pb-muted)}
 .pf-res-W{color:var(--green,#94B89D)}.pf-res-L{color:var(--orange,#D29470)}

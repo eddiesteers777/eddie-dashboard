@@ -21,7 +21,10 @@ async function start() {
     document.body.classList.remove("pub-body");
     document.body.classList.add("pb-in-app");
     document.querySelectorAll("[data-app-text]").forEach(el => { el.textContent = el.dataset.appText; });
-    document.querySelectorAll(".pb-head .pub-hero-kicker").forEach(el => { el.textContent = el.textContent.replace("Free tool", "Coach tools"); });
+    document.querySelectorAll(".pb-head .pub-hero-kicker").forEach(el => {
+        // Only where the words are: rewriting every one turned the player page's "All players" link into plain text (2026-12-28).
+        if (el.textContent.includes("Free tool")) el.textContent = el.textContent.replace("Free tool", "Coach tools");
+    });
     const main = document.getElementById("main");
     if (main) { main.classList.remove("pub-page"); main.classList.add("container"); }
     const mount = document.createElement("div");

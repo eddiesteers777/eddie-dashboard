@@ -1026,8 +1026,17 @@ Eddie asked for an audit of every Playbook screen, then picked "The January 5 fi
 ## 2026-12-28: Playbook cancelled practices and schedule paste (branch `claude/project-thread-r4gssa`, no rules change)
 A cancelled practice no longer takes attendance (the page says so and links to Season), and marks made before it was cancelled stop counting: no run owed, not in attendance numbers, skill-test lists or the last-day tile (`isHeld`, `pendingRuns`, `attendance` in `teamModel.js`). Restoring the practice brings them back. `parseSchedule` only drops whole weekday words, so Montevallo, Sunrise and Satsuma keep their names. Tests in `tests/playbookTeam.test.mjs` and `tests/playbookSeason.test.mjs`.
 
+## 2026-12-28: Playbook share names and "Here today" (branch `claude/project-thread-r4gssa`, no rules change)
+Sharing or sending a board whose notes or title contain a roster name (or a name typed on a player) now asks first: leave names out (shirt number, or "a player" when two share the name), share as typed, or cancel (`namesTyped` / `hideTyped` in `shareModel.js`, `boardToShare` in `shareUi.js`). The practice link's toast no longer claims names are left off. "Here today" on the roster is saved with its day (`awayOn`) and resets the next day; an unchecked player saved before this reads as here. Status Out is unchanged. Tests in `tests/playbookShare.test.mjs` and `tests/playbookRoster.test.mjs`.
+
 ## 2026-12-28: Playbook, the practice fixes (branch `playbook-practice-fixes`, no rules change)
 The second list from Eddie's Playbook audit, on his yes: eight problems to fix before running practices with it. Run practice carries on instead of restarting; yesterday's run gives way to today's plan; saving the next plan no longer writes over the last one; heading is held to 5 minutes; planner changes reach the run; a wrong tap keeps the drill's time and has Undo; Skip; Start over keeps the same practice. The Day 1 checklist had the same restart problem and is fixed too. Details in `docs/APP_REFERENCE.md`. Tests: new cases in `tests/playbookRun.test.mjs` and `tests/playbookTonight.test.mjs`. Checked by running the real pages in a scripted browser. Not checked: the look on a phone, a real iPhone.
+
+## 2026-12-28: Playbook stats table on a phone (branch `claude/project-thread-r4gssa`, no rules change)
+The name column on Players stays put while the numbers scroll sideways, the Games table on a player's page has space between Min, G and A, and the player page's "All players" and "Run a skill test" links are 44px tall. Signed in, "All players" is a link again (`boot.js` had flattened it to text).
+
+## 2026-12-28: Playbook roster paste, number first (branch `claude/project-thread-r4gssa`, no rules change)
+`parseBulk` reads "10 Marcus", "#10 Marcus", "10. Marcus" and "GK Sam" as well as "Marcus 10 GK". Lines numbered 1. 2. 3. are treated as a list, not shirt numbers. A number on its own line is no longer added as a player.
 
 ## 2026-12-29: Playbook, the game fixes (branch `playbook-game-fixes`, no rules change)
 

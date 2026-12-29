@@ -280,7 +280,7 @@ test("roster: normalize, save, edit, delete, here toggle", () => {
 
 test("roster: bulk add and file round trip", () => {
     const t = RO.parseBulk("Marcus 10 MID\n#7 Eli\nJordan Lee, 4, def\n\nSam GK 1");
-    assert.deepEqual(t.map(x => [x.name, x.num, x.pos]), [["Marcus", 10, "MID"], ["#7 Eli", null, "Any"], ["Jordan Lee", 4, "DEF"], ["Sam", 1, "GK"]]);
+    assert.deepEqual(t.map(x => [x.name, x.num, x.pos]), [["Marcus", 10, "MID"], ["Eli", 7, "Any"], ["Jordan Lee", 4, "DEF"], ["Sam", 1, "GK"]]);
     const r = RO.addBulk([], "A 1\nB 2 FWD");
     assert.equal(r.added, 2);
     assert.deepEqual(RO.parseRoster(RO.serializeRoster(r.list)), r.list);
