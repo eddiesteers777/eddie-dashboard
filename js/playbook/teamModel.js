@@ -25,6 +25,19 @@ export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMo
 
 // ---- sessions ----
 export function findSession(team, date, kind) { return team.sessions.find(s => s.date === date && s.kind === kind) || null; }
+// What attendance opens as on a date: what is on the schedule that day (cancelled days don't count).
+export function kindForDate(team, date) {
+    const on = team.sessions.filter(s => s.date === date && !s.cancelled).map(s => s.kind);
+    return ["practice", "conditioning", "game", "other"].find(k => on.includes(k)) || "practice";
+}
+// Taking attendance on a day that isn't on the schedule adds that day to the season. Says so first
+// (2026-12-28 audit). Quiet for a coach who keeps no schedule.
+export function offSchedule(team, date, kind) {
+    if (findSession(team, date, kind)) return null;
+    if (!team.sessions.some(s => s.kind !== "other" && (s.time || s.opp || s.planId || s.note))) return null;
+    const other = team.sessions.find(s => s.date === date && !s.cancelled);
+    return { other: other ? other.kind : "" };
+}
 export function openSession(team, date, kind = "practice") {
     if (!isDate(date) || !KINDS.includes(kind)) return { team, id: null };
     const have = findSession(team, date, kind);
@@ -32,16 +45,6 @@ export function openSession(team, date, kind = "practice") {
     const id = nextId("s", team.sessions);
     const sessions = [...team.sessions, { id, date, kind, label: "", marks: {}, duty: {}, captain: "" }].slice(-400);
     return { team: { ...team, sessions }, id };
-}
-// What the calendar has that day: a practice first, then conditioning, then a game (a practice when there is nothing).
-const onCalendar = (team, date) => ["practice", "conditioning", "game", "other"].find(k => team.sessions.some(s => s.date === date && s.kind === k && !s.cancelled)) || "";
-export const kindOn = (team, date) => onCalendar(team, date) || "practice";
-// Marking a day the calendar doesn't have adds it, and it then counts as held (2026-12-28). When the team
-// keeps a calendar (something ahead, or a day with a time) and this day and kind aren't on it:
-// { kind: what is there instead, or "" }. Otherwise null, and the day is simply opened.
-export function offCalendar(team, date, kind, today) {
-    if (findSession(team, date, kind) || !team.sessions.some(s => s.date > today || s.time)) return null;
-    return { kind: onCalendar(team, date) };
 }
 export const sortedSessions = team => [...team.sessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id.localeCompare(a.id)));
 export function deleteSession(team, sid) {
@@ -75,15 +78,16 @@ export function markAll(team, sid, rids, mark, onlyUnmarked = true) {
 }
 // Quick attendance (2026-12-20): one tap per player. The first tap on a day with nothing marked
 // marks everyone here, so the coach only taps who isn't. Then each tap moves one step:
-// here -> late -> absent -> excused -> here (absent adds a make-up run, the next tap takes it off).
-export const QUICK_CYCLE = Object.freeze(["here", "late", "absent", "excused"]);
+// here -> absent -> late -> excused -> here (absent adds a make-up run, the next tap takes it off).
+// Absent comes first (2026-12-28, Eddie picked it): it is the mark a coach needs most.
+export const QUICK_CYCLE = Object.freeze(["here", "absent", "late", "excused"]);
 export function quickTap(team, sid, rosterIds, rid) {
     const s = team.sessions.find(x => x.id === sid);
     if (!s || !rid) return team;
     let t = team;
     if (!Object.keys(s.marks).length) {
         t = markAll(t, sid, rosterIds, "here");
-        return setMark(t, sid, rid, "late");
+        return setMark(t, sid, rid, "absent");
     }
     const cur = s.marks[rid];
     const next = cur ? QUICK_CYCLE[(QUICK_CYCLE.indexOf(cur) + 1) % QUICK_CYCLE.length] : "here";

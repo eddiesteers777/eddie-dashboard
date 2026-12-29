@@ -178,3 +178,29 @@ test("offline list holds every Playbook script", async () => {
     const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
     for (const f of readdirSync(new URL("../js/playbook/", import.meta.url)).filter(f => f.endsWith(".js"))) assert.ok(sw.includes(`"js/playbook/${f}"`), f);
 });
+
+// ---- 2026-12-28 audit ----
+test("a sample player or day never swallows a real one", async () => {
+    const S = await import("../js/playbook/sampleModel.js"), RM = await import("../js/playbook/rosterModel.js"), TT = await import("../js/playbook/teamModel.js");
+    const now = new Date(2027, 0, 21), s = S.loadSample([], TT.emptyTeam(), now);
+    const real = RM.addBulk([], "Sam 12\nMartin M 11\nMartin P 15").list;
+    const day = s.team.sessions[0];
+    const o = TT.openSession(TT.emptyTeam(), day.date, day.kind);
+    const acctTeam = TT.setMark(o.team, o.id, "r1", "absent");
+    const out = mergeStates(
+        { [KEYS.roster]: RM.serializeRoster(s.roster), [KEYS.team]: TT.serializeTeam(s.team) },
+        { [KEYS.roster]: RM.serializeRoster(real), [KEYS.team]: TT.serializeTeam(acctTeam) });
+    const left = S.removeSample(RM.parseRoster(out[KEYS.roster]), TT.parseTeam(out[KEYS.team]));
+    assert.deepEqual(left.roster.map(p => [p.name, p.num]), [["Sam", 12], ["Martin M", 11], ["Martin P", 15]]);
+    assert.equal(left.team.sessions.length, 1);
+    assert.equal(left.team.sessions[0].marks[left.roster[0].id], "absent");
+    assert.deepEqual(left.team.runs.map(r => r.rid), [left.roster[0].id]);
+});
+test("a new player never takes an id that saved work still points at", async () => {
+    const RM = await import("../js/playbook/rosterModel.js");
+    const used = RM.usedIds(['{"marks":{"r18":"absent"},"rid":"r4","id":"x1"}', null]);
+    assert.deepEqual(used, ["r18", "r4"]);
+    const list = RM.addBulk([], "Ava\nBen").list;
+    assert.equal(RM.addBulk(list, "Cal\nDax", used).list.map(p => p.id).join(), "r1,r2,r19,r20");
+    assert.equal(RM.savePlayer(list, { id: "r1", name: "Ava B" }, used).id, "r1");
+});

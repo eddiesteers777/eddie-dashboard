@@ -4,6 +4,7 @@
 // compared with the last copy both devices agreed on (`base`): what only one side changed is kept,
 // what a side deleted stays deleted, and only the very same item changed on both sides goes to the newer.
 import { KEYS } from "./store.js";
+import { isSample, SAMPLE } from "./sampleModel.js";
 import * as L from "./boardLibrary.js";
 import * as DR from "./drillModel.js";
 import * as PM from "./practiceModel.js";
@@ -43,7 +44,7 @@ function records(b, l, r, localNewer, keyOf, join) {
 }
 const setOf = (b, l, r) => { const B = new Set(b || []), L_ = new Set(l || []), R = new Set(r || []); return [...new Set([...L_, ...R])].filter(x => !B.has(x) || (L_.has(x) && R.has(x))); };
 
-// The first tap on a day marks everyone here and that player late (teamModel.quickTap). When two phones
+// The first tap on a day marks everyone else here and that player absent (teamModel.quickTap). When two phones
 // do that at once, "here" is only the fill-in, so a late, absent or excused on either phone stands.
 const joinMark = (b, l, r, n) => (!b && l && r && l !== r && (l === "here" || r === "here") ? (l === "here" ? r : l) : pick(b, l, r, n));
 const joinMarks = (b, l, r, n) => Object.fromEntries([...new Set([...Object.keys(l || {}), ...Object.keys(r || {})])].map(k => [k, joinMark(b?.[k], l?.[k], r?.[k], n)]).filter(([, m]) => m));
@@ -61,6 +62,8 @@ function joinTeam(b, l, r, n) {
         const i = kept.findIndex(x => x.date === s.date && x.kind === s.kind);
         if (i < 0) { kept.push(s); continue; }
         to.set(s.id, kept[i].id);
+        // A made-up sample day gives way to a real one, whole (syncModel.mergeStates does the same).
+        if ((s.label === SAMPLE) !== (kept[i].label === SAMPLE)) { if (kept[i].label === SAMPLE) { to.delete(s.id); to.set(kept[i].id, s.id); kept[i] = s; } continue; }
         kept[i] = { ...s, ...kept[i], marks: { ...s.marks, ...kept[i].marks }, duty: { ...s.duty, ...kept[i].duty } };
     }
     out.sessions = kept;
@@ -109,8 +112,8 @@ export function mergeText(k, base, local, remote, localNewer = true) {
 // Two devices that each add a player while apart both call them "r21". The one on this device gets a
 // new id, everywhere it is used, so nobody's marks land on the other player.
 const LISTS = [
-    { k: KEYS.roster, of: o => o, prefix: "r", same: (a, b) => lc(a.name) === lc(b.name) },
-    { k: KEYS.team, of: o => o.sessions, prefix: "s", same: (a, b) => a.date === b.date && a.kind === b.kind },
+    { k: KEYS.roster, of: o => o, prefix: "r", same: (a, b) => lc(a.name) === lc(b.name) && isSample(a) === isSample(b) },
+    { k: KEYS.team, of: o => o.sessions, prefix: "s", same: (a, b) => a.date === b.date && a.kind === b.kind && (a.label === SAMPLE) === (b.label === SAMPLE) },
     { k: KEYS.team, of: o => o.jobs, prefix: "j", same: (a, b) => lc(a.name) === lc(b.name) },
     { k: KEYS.library, of: o => o.boards, prefix: "b", same: (a, b) => a.name === b.name && a.updatedAt === b.updatedAt },
     { k: KEYS.drills, of: o => o, prefix: "d", same: (a, b) => lc(a.name) === lc(b.name) },
@@ -126,6 +129,8 @@ export function clashingIds({ local, base, remote }) {
         const l = readKey(k, lt), b = readKey(k, bt) || KINDS[k].empty(), r = readKey(k, rt);
         if (!l || !r) continue;
         const L_ = of(l), R = of(r), old = new Set(of(b).map(x => x.id)), theirs = new Set(R.map(x => x.id)), used = new Set([...L_, ...of(b), ...R].map(x => x.id));
+        // Never the id of a deleted player that saved days or games still point at (rosterModel.usedIds).
+        if (prefix === "r") for (const id of RO.usedIds([local, base, remote].flatMap(o => Object.values(o || {})))) used.add(id);
         const fresh = () => { let n = 1 + Math.max(0, ...[...used].map(i => Number(String(i).slice(1)) || 0)); used.add(prefix + n); return prefix + n; };
         const claimed = new Set();
         for (const x of L_) {

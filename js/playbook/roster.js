@@ -25,6 +25,8 @@ function write(list, { other = false } = {}) { if (!other) keepResults(list); ro
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
 
 const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)); } catch { return T.emptyTeam(); } };
+// Player ids anything saved on this device still points at, so a new player starts with a clean record.
+const usedIds = () => { try { return R.usedIds(Object.keys(localStorage).filter(k => k.startsWith("sb-playbook-")).map(k => localStorage.getItem(k))); } catch { return []; } };
 // With a team on the list, the add boxes fold away under "Add more players" so the roster comes first (2026-12-20).
 let addOpen = false;
 function render() {
@@ -70,7 +72,7 @@ function openEditor(id) {
 }
 
 function addFrom(text) {
-    const r = R.addBulk(roster, text);
+    const r = R.addBulk(roster, text, usedIds());
     if (!r.added) return 0;
     write(r.list);
     toast(r.added === 1 ? `Added ${R.parseBulk(text)[0].name} (${roster.length} on the team)` : `Added ${r.added} players (${roster.length} on the team)`);
@@ -112,7 +114,7 @@ function wire() {
     $("form").onsubmit = e => {
         e.preventDefault();
         const f = $("form").elements;
-        const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, status: f.status.value, back: f.status.value ? f.back.value : "", here: editing ? roster.find(x => x.id === editing).here : true });
+        const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, status: f.status.value, back: f.status.value ? f.back.value : "", here: editing ? roster.find(x => x.id === editing).here : true }, usedIds());
         if (!r.id) return toast("Add a name");
         write(r.list); $("editor").close();
         const clash = R.duplicateNumbers(r.list).find(d => d.names.includes(f.name.value.trim()));
@@ -120,7 +122,7 @@ function wire() {
     };
     $("more").onclick = () => $("moreDlg").showModal();
     $("mClose").onclick = () => $("moreDlg").close();
-    $("bulkAdd").onclick = () => { const r = R.addBulk(roster, $("bulk").value); if (!r.added) return toast("Nothing to add"); $("bulk").value = ""; write(r.list); $("moreDlg").close(); toast(`Added ${r.added}`); };
+    $("bulkAdd").onclick = () => { const r = R.addBulk(roster, $("bulk").value, usedIds()); if (!r.added) return toast("Nothing to add"); $("bulk").value = ""; write(r.list); $("moreDlg").close(); toast(`Added ${r.added}`); };
     $("allHere").onclick = () => { write(roster.map(p => ({ ...p, here: true }))); $("moreDlg").close(); };
     $("noneHere").onclick = () => { write(roster.map(p => ({ ...p, here: false }))); $("moreDlg").close(); };
     $("backup").onclick = () => {

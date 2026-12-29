@@ -15,6 +15,7 @@ import * as GL from "./gameLogModel.js";
 import * as SK from "./skillModel.js";
 import * as CM from "./conditioningModel.js";
 import { mergeText, clashingIds, renameIds } from "./mergeModel.js";
+import { isSample, SAMPLE } from "./sampleModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
 
 export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals, KEYS.games, KEYS.skills, KEYS.effort]);
@@ -82,15 +83,18 @@ function freshId(prefix, taken) {
 
 export function mergeStates(local, remote) {
     const out = {};
-    // Roster: same first name = same player.
+    // Roster: same first name = same player. A sample player is never a real one, or "Remove sample team"
+    // would delete the real player (2026-12-28 audit).
     const lr = RO.parseRoster(norm(local[KEYS.roster]) || "") || [];
     const rr = RO.parseRoster(norm(remote[KEYS.roster]) || "") || [];
     const players = [...lr];
+    // Ids of deleted players still in saved work on either side; the account's own players are re-pointed below.
+    const used = [...RO.usedIds(SYNC_KEYS.map(k => norm(local[k]))), ...RO.usedIds(SYNC_KEYS.map(k => norm(remote[k]))).filter(id => !rr.some(p => p.id === id))];
     const rosterMap = new Map();
     for (const p of rr) {
-        const same = players.find(x => x.name.toLowerCase() === p.name.toLowerCase());
+        const same = players.find(x => x.name.toLowerCase() === p.name.toLowerCase() && isSample(x) === isSample(p));
         if (same) { rosterMap.set(p.id, same.id); continue; }
-        const id = players.some(x => x.id === p.id) ? RO.nextId(players) : p.id;
+        const id = players.some(x => x.id === p.id) ? RO.nextId(players, used) : p.id;
         rosterMap.set(p.id, id);
         players.push({ ...p, id });
     }
@@ -145,6 +149,11 @@ export function mergeStates(local, remote) {
     if (norm(local[KEYS.team]) || norm(remote[KEYS.team])) {
         const rt = TM.loadTeam(norm(remote[KEYS.team]));
         let team = norm(local[KEYS.team]) ? TM.loadTeam(local[KEYS.team]) : { ...rt, jobs: [], sessions: [], runs: [] };
+        // A sample day here gives way to the account's real day of the same date and kind.
+        for (const s of rt.sessions) {
+            const same = TM.findSession(team, s.date, s.kind);
+            if (same && same.label === SAMPLE && s.label !== SAMPLE) team = TM.deleteSession(team, same.id);
+        }
         const localSessionIds = new Set(team.sessions.map(x => x.id));
         const jobMap = new Map(), sessionMap = new Map(), took = new Set();
         const rid = r => rosterMap.get(r) || r;
@@ -159,6 +168,7 @@ export function mergeStates(local, remote) {
             const same = TM.findSession(team, s.date, s.kind);
             if (same) {
                 sessionMap.set(s.id, same.id);
+                if (s.label === SAMPLE && same.label !== SAMPLE) continue; // a made-up day adds nothing to a real one
                 // The account's marks and details fill in what this device doesn't have for that day.
                 const marks = {}, duty = {};
                 for (const [p, m] of Object.entries(s.marks)) if (!same.marks[rid(p)]) { marks[rid(p)] = m; took.add(same.id + "|" + rid(p)); }

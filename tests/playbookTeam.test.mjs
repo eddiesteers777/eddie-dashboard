@@ -163,15 +163,16 @@ test("glance reads the team numbers from storage and ignores players who left th
 });
 
 // Quick attendance (2026-12-20)
-test("quick attendance: first tap marks everyone here and the tapped player late, then cycles", async () => {
+test("quick attendance: first tap marks everyone here and the tapped player absent, then cycles", async () => {
     const T = await import("../js/playbook/teamModel.js");
     const o = T.openSession(T.emptyTeam(), "2027-01-20", "practice");
     let t = T.quickTap(o.team, o.id, ["p1", "p2", "p3"], "p2");
     let s = t.sessions.find(x => x.id === o.id);
-    assert.deepEqual(s.marks, { p1: "here", p2: "late", p3: "here" });
-    t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
-    assert.equal(t.sessions[0].marks.p2, "absent");
+    assert.deepEqual(s.marks, { p1: "here", p2: "absent", p3: "here" });
     assert.equal(t.runs.filter(r => r.rid === "p2" && !r.done).length, 1);
+    t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
+    assert.equal(t.sessions[0].marks.p2, "late");
+    assert.equal(t.runs.filter(r => r.rid === "p2").length, 0);
     t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
     assert.equal(t.sessions[0].marks.p2, "excused");
     assert.equal(t.runs.filter(r => r.rid === "p2").length, 0);
@@ -179,14 +180,18 @@ test("quick attendance: first tap marks everyone here and the tapped player late
     assert.equal(t.sessions[0].marks.p2, "here");
 });
 
-test("2026-12-28: a day takes its type from the calendar, and a day that isn't on it asks first", async () => {
-    const M = await import("../js/playbook/teamModel.js");
-    let t = M.openSession(M.emptyTeam(), "2027-01-05", "conditioning").team; t = M.openSession(t, "2027-01-07", "practice").team;
-    assert.equal(M.kindOn(t, "2027-01-05"), "conditioning"); assert.equal(M.kindOn(t, "2027-01-06"), "practice");
-    const today = "2027-01-06";
-    assert.equal(M.offCalendar(t, "2027-01-05", "conditioning", today), null);
-    assert.deepEqual(M.offCalendar(t, "2027-01-05", "practice", today), { kind: "conditioning" });
-    assert.deepEqual(M.offCalendar(t, "2027-01-06", "practice", today), { kind: "" });
-    assert.equal(M.offCalendar(M.emptyTeam(), "2027-01-06", "practice", today), null, "no calendar kept: just open the day");
-    assert.equal(M.offCalendar(t, "2027-01-08", "practice", "2027-01-08"), null, "nothing ahead and no times: not a calendar");
+// ---- 2026-12-28 audit ----
+test("attendance opens as what is scheduled that day, and warns before adding a day", () => {
+    const team = { ...T.emptyTeam(), sessions: [
+        { id: "s1", date: "2027-01-05", kind: "conditioning", label: "", marks: {}, duty: {}, captain: "", time: "15:30" },
+        { id: "s2", date: "2027-01-19", kind: "practice", label: "", marks: {}, duty: {}, captain: "", time: "15:30", cancelled: true },
+        { id: "s3", date: "2027-02-05", kind: "game", label: "", marks: {}, duty: {}, captain: "", opp: "Pelham" }
+    ] };
+    assert.equal(T.kindForDate(team, "2027-01-05"), "conditioning");
+    assert.equal(T.kindForDate(team, "2027-02-05"), "game");
+    assert.equal(T.kindForDate(team, "2027-01-17"), "practice");
+    assert.equal(T.offSchedule(team, "2027-01-05", "conditioning"), null);
+    assert.deepEqual(T.offSchedule(team, "2027-01-05", "practice"), { other: "conditioning" });
+    assert.deepEqual(T.offSchedule(team, "2027-01-17", "practice"), { other: "" });
+    assert.equal(T.offSchedule(T.emptyTeam(), "2027-01-17", "practice"), null); // no schedule kept: no warning
 });

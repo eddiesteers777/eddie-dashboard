@@ -29,10 +29,11 @@ test("attendance on one phone and a new game on another both stay, whichever was
     }
 });
 
-test("the first tap on two phones at once: 'here' gives way to late or absent", () => {
+test("the first tap on two phones at once: 'here' gives way to the mark that was tapped", () => {
     const base = team(t => t);
     const a = team((t, s) => T.quickTap(t, s, ["r1", "r2"], "r1")), b = team((t, s) => T.quickTap(t, s, ["r1", "r2"], "r2"));
-    assert.deepEqual(readTeam(mergeText(KEYS.team, base, a, b)).sessions[0].marks, { r1: "late", r2: "late" });
+    assert.deepEqual(readTeam(mergeText(KEYS.team, base, a, b)).sessions[0].marks, { r1: "absent", r2: "absent" });
+    assert.equal(readTeam(mergeText(KEYS.team, base, a, b)).runs.length, 2, "and both runs are owed");
 });
 
 test("the same mark changed twice goes to the newer side, and an owed run follows the mark that won", () => {
@@ -85,6 +86,13 @@ test("two phones add a different player while apart: both stay, with their own m
     // The same new player on both phones is one player.
     const same = planSync({ local: { [KEYS.roster]: ros("Ava", "Omar") }, snapshot: base, remote: { [KEYS.roster]: { v: R.serializeRoster([{ id: "r1", name: "Ava" }, { id: "r5", name: "Omar" }]), at: 1 } } });
     assert.deepEqual([...same.ids], [["r2", "r5"]]);
+});
+
+test("a new id is never one a deleted player's marks still use", () => {
+    const ros = (...names) => R.serializeRoster(names.reduce((l, n) => R.savePlayer(l, { name: n }).list, []));
+    const old = team((t, s) => T.setMark(t, s, "r3", "here")); // r3 was deleted, his mark is still there
+    const p = planSync({ local: { [KEYS.roster]: ros("Ava", "Kobe"), [KEYS.team]: old }, snapshot: { [KEYS.roster]: ros("Ava"), [KEYS.team]: old }, remote: { [KEYS.roster]: { v: ros("Ava", "Omar"), at: 1 }, [KEYS.team]: { v: old, at: 1 } } });
+    assert.equal(p.ids.get("r2"), "r4");
 });
 
 test("renaming ids leaves the coach's words alone", () => {

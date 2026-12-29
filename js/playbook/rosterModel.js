@@ -42,11 +42,14 @@ export function testNames(list) {
     return out;
 }
 
-export const nextId = list => "r" + (1 + Math.max(0, ...list.map(p => Number(String(p.id).slice(1)) || 0)));
+// `used`: ids that saved days, games, tests or contacts still point at (usedIds). A new player never
+// takes one of those, or he would inherit a deleted player's record (2026-12-28 audit).
+export const nextId = (list, used = []) => "r" + (1 + Math.max(0, ...[...list.map(p => p.id), ...used].map(id => Number(String(id).slice(1)) || 0)));
+export const usedIds = texts => [...new Set(texts.flatMap(t => [...String(t || "").matchAll(/"(r\d{1,3})"/g)].map(m => m[1])))];
 
-export function savePlayer(list, player) {
+export function savePlayer(list, player, used = []) {
     const known = player.id && list.some(p => p.id === player.id);
-    const id = known ? player.id : nextId(list);
+    const id = known ? player.id : nextId(list, used);
     const clean = normalizePlayer(player, id);
     if (!clean) return { id: null, list };
     return { id, list: known ? list.map(p => (p.id === id ? clean : p)) : [...list, clean].slice(0, 60) };
@@ -93,10 +96,10 @@ export function parseBulk(text) {
     }
     return out;
 }
-export function addBulk(list, text) {
+export function addBulk(list, text, used = []) {
     let out = list, added = 0;
     for (const p of parseBulk(text)) {
-        const r = savePlayer(out, { ...p, id: "" });
+        const r = savePlayer(out, { ...p, id: "" }, used);
         if (r.id) { out = r.list; added++; }
     }
     return { list: out, added };

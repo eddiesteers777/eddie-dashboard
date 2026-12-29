@@ -73,8 +73,7 @@ test("todayView: a practice today gives attendance count and runs owed", async (
     const roster = [{ id: "p1", name: "Eli" }, { id: "p2", name: "Sam" }, { id: "p3", name: "Ava" }];
     assert.equal(todayView(T.emptyTeam(), roster, now), null);
     let o = T.openSession(T.emptyTeam(), "2027-01-20", "practice");
-    let t = T.quickTap(o.team, o.id, roster.map(p => p.id), "p2");
-    t = T.quickTap(t, o.id, roster.map(p => p.id), "p2");
+    const t = T.quickTap(o.team, o.id, roster.map(p => p.id), "p2");
     const v = todayView(t, roster, now);
     assert.equal(v.kind, "practice");
     assert.equal(v.total, 3);

@@ -289,7 +289,18 @@
 .tm-tile.tm-absent small{color:#E39B7B}
 .tm-tile.tm-excused{background:rgba(198,210,222,.1);border-color:rgba(198,210,222,.45)}
 .tm-tile:focus-visible{outline:2px solid var(--pb-act);outline-offset:2px}
-.tm-quick-hint{margin:-4px 0 10px}
+.tm-quick-hint{margin:10px 0 0}
+/* Attendance: players first (2026-12-28, option A). The day, print and settings fold away. */
+.tm-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.tm-bar-t{flex:1;min-width:0}
+.tm-bar h2{margin:0;font:800 26px/1 var(--font-display);text-transform:uppercase}
+.tm-bar small{display:block;font-size:13px;color:var(--pb-muted);white-space:nowrap}
+.tm-bar .pb-btn,.tm-bar summary{white-space:nowrap}
+@media (max-width:480px){.tm-bar{gap:6px}.tm-bar h2{font-size:22px;white-space:nowrap}.tm-bar>.pb-btn,.tm-bar summary{padding:0 10px;gap:8px;font-size:13px}}
+.tm-day[hidden],#allHere[hidden]{display:none!important}
+.tm-att{border-top:0!important;padding-top:0!important}
+.tm-att-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.tm-att-row .tm-counts{margin:0}
 :root.pb-light .tm-tile.tm-here small{color:#3F6B3F}
 :root.pb-light .tm-tile.tm-late small{color:#7A5A1E}
 :root.pb-light .tm-tile.tm-absent small{color:#8E3B22}
@@ -327,7 +338,7 @@
 .tm-jobrow .pb-btn{margin-top:0!important;width:auto!important;min-height:44px}
 @media (min-width:700px){.tm-seg{flex:0 0 auto}.tm-row{flex-wrap:nowrap}.tm-list{grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}}
 @media print{
-  .pb-tabs,.pb-actions,.tm-day,.tm-sec-btns,.tm-season,.tm-row .pb-btn,.pb-hint{display:none!important}
+  .pb-tabs,.pb-actions,.tm-bar,#allHere,.tm-day,.tm-sec-btns,.tm-season,.tm-row .pb-btn,.pb-hint{display:none!important}
   .tm-print-title{display:block;font:700 16px var(--font-body);margin:0 0 10px}
   .tm-list{grid-template-columns:1fr 1fr}
   .tm-row{break-inside:avoid;border-color:#bbb;background:#fff;padding:4px 8px}
@@ -1490,6 +1501,7 @@ body.pb-has-dock .dr-tray{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .wk-none{margin:0 0 4px;color:var(--pb-muted);font:500 15px var(--font-body)}
 .pb-warn{color:var(--pb-text);border-left:3px solid var(--orange,#C98A5A);padding-left:10px}
 .pb-warn[hidden]{display:none}
+#offDay{margin:0 0 16px}
 
 /* Sideline (day): gold reads as dark gold text (--gold above). Where gold was a fill, use green. */
 :root.pb-light .ss-add,:root.pb-light .ss-chip2[aria-pressed="true"],:root.pb-light .ss-shell .pb-btn.pb-primary,
