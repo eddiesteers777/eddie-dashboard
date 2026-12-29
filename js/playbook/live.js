@@ -21,16 +21,26 @@ const nameOf = rid => roster.find(p => p.id === rid)?.name || "";
 const numOf = rid => roster.find(p => p.id === rid)?.num;
 const label = rid => (nameOf(rid) ? nameOf(rid) : "?");
 
-// Which game: ?date=, else a game today, else the next game on the schedule.
-const today = T.todayKey();
-let date = new URLSearchParams(location.search).get("date");
-if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) date = T.findSession(team, today, "game") ? today : (S.nextGame(team, today)?.session.date || today);
-const session = T.findSession(team, date, "game");
+const readLog = () => { try { return GL.parseLog(localStorage.getItem(KEYS.games) || ""); } catch { return GL.emptyLog(); } };
+const played = s => GL.playedIn(readLog())(s);
+
+// Which game: ?date= (and ?g=2 for the day's second game), else today's game that isn't finished, else the next one.
+const today = T.todayKey(), query = new URLSearchParams(location.search);
+let date = query.get("date");
+let session = null, no = 1;
+if (/^\d{4}-\d{2}-\d{2}$/.test(date || "")) {
+    const g = Number(query.get("g")) || 0;
+    session = T.findSession(team, date, "game", g);
+    no = session ? T.gameNo(session) : g >= 1 && g <= T.MAX_GAMES_A_DAY ? Math.round(g) : 1;
+} else { session = S.gameToOpen(team, today, played); date = session?.date || today; no = T.gameNo(session); }
+const key = GL.gameKey(date, no), me = () => S.gameQuery({ date, kind: "game", n: no });
+const marks = T.gameMarks(team, session);
 // Since 2026-12-20 the clock runs with or without a lineup. Without one the spots start empty and the
 // coach fills them from the bench; minutes count from the clock either way.
+let game = session?.game ? session.game : { ...G.newGame(), squad: roster.map(p => p.id).filter(id => marks[id] !== "absent" && marks[id] !== "excused") };
 const hasLineup = !!(session?.game && session.game.lineups.flat().some(Boolean));
-const game = session?.game ? session.game : { ...G.newGame(), squad: roster.map(p => p.id) };
-const squad = (game.squad && game.squad.length ? game.squad : roster.map(p => p.id)).filter(rid => nameOf(rid));
+let squad = squadOf();
+function squadOf() { return (game.squad && game.squad.length ? game.squad : roster.map(p => p.id)).filter(rid => nameOf(rid)); }
 
 let live = null, lock = null, buzzed = -1, tick = 0, tickCount = 0, startEarlyOk = false;
 const save = () => { try { live ? localStorage.setItem(KEYS.live, L.serializeLive(live)) : localStorage.removeItem(KEYS.live); } catch { /* clock still runs this visit */ } };
@@ -62,33 +72,44 @@ function render() {
     show(false);
     // A game on another day says which day (2026-12-21 audit: a Jan 9 game read as today's game).
     const away = date === today ? "" : `${new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}${date > today ? ` · in ${S.daysBetween(today, date)} days` : ""}`;
-    $("sub").textContent = [opp() ? `${session?.site === "away" ? "at" : "vs"} ${opp()}` : "", away].filter(Boolean).join(" · ");
+    $("sub").textContent = [T.gamesOn(team, date).length > 1 || no > 1 ? `Game ${no}` : "", opp() ? `${session?.site === "away" ? "at" : "vs"} ${opp()}` : "", away].filter(Boolean).join(" · ");
     $("lvThemName").textContent = opp() || "Them";
-    $("lvEdit").href = `playbook-game.html?date=${date}`;
+    $("lvEdit").href = `playbook-game.html?${me()}`;
     const over = L.isOver(live, now()), fin = L.isFinal(live);
     document.body.classList.toggle("pb-live-on", live.status === "running" || live.status === "paused" || over);
     $("lvPeriod").textContent = fin ? "Full time" : G.periodName(game, live.period);
     $("lvState").textContent = fin ? "" : over ? "Period over" : live.status === "running" ? "Live" : live.status === "paused" ? "Paused" : "Ready";
     $("lvState").dataset.s = over ? "over" : live.status;
     $("lvUs").textContent = String(live.us); $("lvThem").textContent = String(live.them);
-    const main = $("lvMain"), minute = $("lvMinute");
-    minute.hidden = fin;
+    const main = $("lvMain"), minute = $("lvMinute"), end = $("lvEnd");
+    minute.hidden = main.hidden = fin;
+    // The referee's whistle, not the clock, ends a half (2026-12-29). A tap by mistake goes back.
+    const early = !!live.early && live.status === "paused" && live.leftMs === 0, going = (live.status === "running" || live.status === "paused") && !over;
+    end.hidden = !((fin && live.onField.some(Boolean)) || early || going); // a game opened from its saved copy has no clock to go back to
+    end.dataset.do = fin ? "reopen" : early ? "keep" : "end";
+    end.textContent = fin ? "Not over? Back to the clock" : early ? "Not over yet, keep playing" : live.period + 1 >= game.periods ? "End the game" : `End ${G.periodName(game, live.period)}`;
     const last = live.period + 1 >= game.periods;
-    main.textContent = fin ? "New game clock" : over ? (last ? "Full time" : `Start ${G.periodName(game, live.period + 1)}`) : live.status === "ready" ? "Start" : live.status === "running" ? "Pause" : "Resume";
+    main.textContent = over ? (last ? "Full time" : `Start ${G.periodName(game, live.period + 1)}`) : live.status === "ready" ? "Start" : live.status === "running" ? "Pause" : "Resume";
     $("lvTime").textContent = fin ? "–" : clock(L.remaining(live, now()));
 
-    // The changes: before the break (next period) or, in a ready period, what was made going in.
-    const into = over || (live.status === "running" && L.remaining(live, now()) <= 120000) ? live.period + 1 : live.status === "ready" && live.period > 0 ? live.period : -1;
-    const ch = into > 0 && into < game.periods ? L.changeInto(game, into) : null;
+    // The changes for the next period, from who is really on now (2026-12-29: they came from the plan alone,
+    // so after a sub they named players who weren't on).
+    const up = over || (live.status === "running" && L.remaining(live, now()) <= 120000) ? TR.nextUp(live, game, now()) : null;
+    const ch = up && (up.off.length || up.on.length || up.sits.length) ? up : null;
     $("lvChange").hidden = !ch;
     $("lvChange").classList.toggle("due", over);
     if (ch) {
-        $("lvChangeK").textContent = over ? `Make these changes now · ${G.periodName(game, into)}` : live.status === "ready" ? `Changes made for the ${G.periodName(game, into).toLowerCase()}` : `Changes at the break · ${G.periodName(game, into)}`;
+        $("lvChangeK").textContent = `${over ? "Going into the" : "Changes at the break,"} ${G.periodName(game, ch.period)}`;
         $("lvOff").textContent = ch.off.map(label).join(", ") || "no one";
         $("lvOn").textContent = ch.on.map(label).join(", ") || "no one";
+        $("lvSits").hidden = !ch.sits.length;
+        $("lvSits").textContent = ch.sits.length ? `Planned to start, but staying off after your change: ${ch.sits.map(label).join(", ")}.` : "";
+        $("lvChangeHint").hidden = !over;
     }
+    drawWho();
 
     drawField();
+    $("lvTrack").hidden = fin;
     drawRecap();
     $("usUp").disabled = fin; $("themUp").disabled = fin;
 }
@@ -96,6 +117,24 @@ function render() {
 // Game-day tracking (2026-12-20): the field drawn as a pitch, each player with their minutes. Tap a player for
 // Sub out, Goal, Assist or Hurt; tap an empty spot to fill it. Rules: trackModel.js. Every tap can be undone.
 const mins = rid => Math.floor(L.playedMs(live, now(), rid) / 60000);
+// Marked absent, but still in this lineup (2026-12-29): said before kickoff, with one tap to swap them out.
+const fresh = () => live.status === "ready" && live.period === 0 && !started(live);
+function drawWho() {
+    const box = $("lvWho"), gone = session?.game && fresh() ? G.awayIn(game, marks).filter(nameOf) : [];
+    box.hidden = !gone.length;
+    if (!gone.length) return;
+    const on = game.lineups.flat();
+    $("lvWhoT").textContent = `${gone.map(label).join(", ")} ${gone.length === 1 ? "is" : "are"} marked absent${gone.some(r => on.includes(r)) ? " but in the lineup" : ""}.`;
+}
+function swapAway() {
+    const t = readTeam(), s = T.findSession(t, date, "game", no);
+    if (!s?.game) return;
+    const out = G.awayIn(s.game, marks), prior = GL.seasonMinutes(readLog(), key);
+    game = G.fillGaps(G.useMarks(s.game, marks), roster, prior);
+    try { localStorage.setItem(KEYS.team, T.serializeTeam(T.setGame(t, s.id, game))); } catch { return toast("Couldn't save on this device"); }
+    squad = squadOf(); live = L.newLive(game, date, no); render();
+    toast(`${out.map(label).join(", ")} out. The bench fills in.`);
+}
 const benchNow = () => TR.bench(live, squad, now());
 // On a phone the bench sits under the pitch: after a spot is tapped, bring it into view (2026-12-20 phone check).
 function showBench() {
@@ -107,7 +146,7 @@ function showBench() {
 function drawField() {
     const pos = G.slotPositions(game.formation), spots = formationSlots(game.formation);
     const field = $("lvField"); field.replaceChildren();
-    const ch = !$("lvChange").hidden && $("lvChange").classList.contains("due") ? L.changeInto(game, live.period + 1) : null;
+    const ch = !$("lvChange").hidden && $("lvChange").classList.contains("due") ? TR.nextUp(live, game, now()) : null;
     const offIds = ch ? new Set(ch.off) : new Set();
     const fin = L.isFinal(live);
     (live.onField || []).forEach((rid, i) => {
@@ -144,9 +183,41 @@ function drawField() {
     } else hint.hidden = true;
     $("lvNoLineup").hidden = hasLineup || onIds.length > 0;
     const log = $("lvLog"); log.replaceChildren();
-    const evs = (live.events || []).slice(-4).reverse();
-    $("lvLogH").hidden = !evs.length;
-    for (const ev of evs) { const li = h("li"); li.append(h("span", "lv-log-m", ev.m + "′"), h("span", "", TR.eventText(ev, label, opp()))); log.append(li); }
+    // Every line can be fixed, however long ago it happened: tap it (2026-12-29).
+    const all = live.events || [], n = all.length;
+    $("lvLogBox").hidden = !n && !(live.past || []).length;
+    $("lvUndoLast").hidden = !(live.past || []).length;
+    for (let i = n - 1; i >= (logAll ? 0 : Math.max(0, n - 5)); i--) log.append(eventRow(all[i], i));
+    $("lvLogAll").hidden = logAll || n <= 5; $("lvLogAll").textContent = `Show all ${n}`;
+}
+
+let logAll = false;
+function eventRow(ev, i, cls = "") {
+    const li = h("li", cls), b = h("button", "lv-fix"); b.type = "button";
+    b.append(h("span", "lv-log-m", ev.m + "′"), h("span", "", TR.eventText(ev, x => (x === "own" ? "own goal" : label(x)), opp())), h("em", "", "Fix"));
+    b.onclick = () => openEvent(i); li.append(b); return li;
+}
+function openEvent(i) {
+    const ev = (live.events || [])[i];
+    if (!ev) return;
+    const text = TR.eventText(ev, x => (x === "own" ? "own goal" : label(x)), opp());
+    const off = (words, done) => pickBtn(words, "", () => { closeSheet(); track(TR.removeEvent(live, now(), i), done, ev.k === "hurt" ? { heal: ev } : {}); }, "wide");
+    const body = [];
+    if (ev.k === "goal") {
+        body.push(pickBtn("Change who scored", ev.by ? label(ev.by) : "Not picked yet", () => openWho(i, "Who scored?", "by"), "wide"),
+            pickBtn("Change the assist", ev.ast ? label(ev.ast) : "None", () => openWho(i, "Who set it up?", "ast"), "wide"));
+        body.push(off("Take this goal off", `Goal off, ${Math.max(0, live.us - 1)}–${live.them}`));
+    } else if (ev.k === "them") body.push(off("Take this goal off", `Goal off, ${live.us}–${Math.max(0, live.them - 1)}`));
+    else if (ev.k === "sub") {
+        const back = !L.isFinal(live) && (live.onField || []).includes(ev.on) && !(live.onField || []).includes(ev.off);
+        body.push(off(back ? `Put ${label(ev.off)} back on for ${label(ev.on)}` : "Take this line off", back ? `${label(ev.off)} back on for ${label(ev.on)}` : "Line taken off"));
+    } else body.push(off("Take this off", "Taken off"));
+    openSheet(ev.m + "′", text, ev.k === "sub" ? "Minutes already counted stay as they are." : "", body);
+}
+function openWho(i, title, field) {
+    const ev = live.events[i], pick = id => { closeSheet(); track(TR.fixGoal(live, i, field === "by" ? id : ev.by, field === "by" ? ev.ast : id), "Goal fixed"); };
+    const ids = [...squad].filter(id => field === "by" || id !== ev.by).sort((a, b) => label(a).localeCompare(label(b)));
+    openSheet(ev.m + "′", title, "", [grid(ids.map(id => pickBtn(label(id), "", () => pick(id)))), pickBtn(field === "by" ? "Not sure yet" : "No assist", "", () => pick(""), "wide")]);
 }
 
 // ---- the sheet: one or two taps for each thing that happens ----
@@ -203,8 +274,7 @@ function openGoalFor() {
     const items = (live.onField || []).filter(Boolean).map(by => pickBtn(label(by), "", () => openAssist(by)));
     openSheet("Goal for us", "Who scored?", "Players on the field now.", [grid(items), pickBtn("Not sure, fill it in after the game", "", () => {
         closeSheet();
-        const before = { us: live.us, scorers: live.scorers || [], events: live.events || [], them: live.them, hurt: live.hurt || {}, onField: live.onField };
-        track({ ...live, us: Math.min(99, live.us + 1), scorers: [...(live.scorers || []), { by: "", ast: "" }], events: [...(live.events || []), { m: TR.minuteOf(live, game, now()), k: "goal", by: "", ast: "" }], past: [...(live.past || []), before].slice(-TR.UNDO_MAX) }, "Goal saved, scorer left blank");
+        track(TR.goalLater(live, game, now()), "Goal saved, scorer left blank");
     }, "wide")]);
 }
 function openHurt(rid) {
@@ -214,29 +284,35 @@ function openHurt(rid) {
     ]);
 }
 function openFill(slot) {
-    const items = benchNow().map(on => pickBtn(label(on), `${mins(on)} min`, () => { closeSheet(); track(L.fill(live, now(), slot, on), `${label(on)} is in`); }));
+    const items = benchNow().map(on => pickBtn(label(on), `${mins(on)} min`, () => { closeSheet(); track(TR.fillSpot(live, now(), slot, on), `${label(on)} is in`); }));
     openSheet("Empty spot", "Who goes in?", "Fewest minutes first.", [items.length ? grid(items) : h("p", "pb-hint", "Nobody on the bench.")]);
 }
 
 // A hurt player's status goes on their roster card too (Limited or Out, never a reason), and comes off with Undo.
-let undoT = 0, rosterUndo = [];
+// What the card said before goes in with the tap's own undo step, so it still comes back after a reload.
+let undoT = 0;
 function setRosterStatus(rid, how) {
-    const list = readRoster();
-    const prev = list.find(p => p.id === rid);
-    rosterUndo.push(prev ? { rid, status: prev.status || "", back: prev.back || "" } : null);
-    try { localStorage.setItem(KEYS.roster, R.serializeRoster(R.setStatus(list, rid, how, ""))); } catch { /* the clock still has it */ }
+    const list = readRoster(), prev = list.find(p => p.id === rid);
+    writeStatus(list, rid, how, "");
+    return prev ? { rid, status: prev.status || "", back: prev.back || "" } : null;
+}
+function writeStatus(list, rid, how, back) {
+    try { localStorage.setItem(KEYS.roster, R.serializeRoster(R.setStatus(list, rid, how, back))); } catch { /* the clock still has it */ }
 }
 function track(next, text, opts = {}) {
     if (next === live) return toast("That change can't be made now");
-    if (opts.hurt) setRosterStatus(opts.hurt, opts.how); else rosterUndo.push(null);
-    rosterUndo = rosterUndo.slice(-TR.UNDO_MAX);
+    let ros = null;
+    if (opts.hurt) ros = setRosterStatus(opts.hurt, opts.how);
+    else if (opts.heal && !next.hurt[opts.heal.rid] && readRoster().find(p => p.id === opts.heal.rid)?.status === opts.heal.how) ros = setRosterStatus(opts.heal.rid, "");
+    if (ros) next = { ...next, past: next.past.map((x, i) => (i === next.past.length - 1 ? { ...x, ros } : x)) };
     apply(next);
     $("lvUndoT").textContent = text; $("lvUndo").hidden = false;
     clearTimeout(undoT); undoT = setTimeout(() => { $("lvUndo").hidden = true; }, 8000);
 }
 function undoLast() {
-    const r = rosterUndo.pop();
-    if (r) { try { localStorage.setItem(KEYS.roster, R.serializeRoster(R.setStatus(readRoster(), r.rid, r.status, r.back))); } catch {} }
+    if (!(live.past || []).length) { $("lvUndo").hidden = true; return; }
+    const r = live.past[live.past.length - 1].ros;
+    if (r) writeStatus(readRoster(), r.rid, r.status, r.back);
     apply(TR.undo(live, now()));
     $("lvUndo").hidden = true; toast("Taken back");
 }
@@ -247,16 +323,11 @@ const started = l => l.status !== "ready" || l.period > 0 || l.us > 0 || l.them 
 function saveGame() {
     if (!live || !started(live)) return;
     try {
-        const log = GL.parseLog(localStorage.getItem(KEYS.games) || "");
-        const ids = [...new Set([...squad, ...Object.keys(live.played || {})])];
-        const rec = GL.fromLive(live, { opp: opp(), ids, played: rid => L.playedMs(live, now(), rid), keep: GL.findGame(log, date) });
+        const log = readLog();
+        const ids = [...new Set([...squad, ...Object.keys(live.played || {})])], playedOf = rid => L.playedMs(live, now(), rid);
+        const rec = GL.fromLive(live, { opp: opp(), ids, played: playedOf });
         if (rec) localStorage.setItem(KEYS.games, GL.serializeLog(GL.saveGame(log, rec)));
     } catch { /* the clock still has it on this device */ }
-}
-function timelineItem(e, name, against) {
-    const li = h("li", "lv-tl-" + (e.k === "card" ? "c" + e.c : e.k));
-    li.append(h("span", "lv-log-m", e.m + "′"), h("span", "", TR.eventText(e, x => name(x) || "?", against)));
-    return li;
 }
 function drawRecap() {
     const fin = L.isFinal(live);
@@ -271,10 +342,15 @@ function drawRecap() {
     // How it went (2026-12-20): every goal, sub, card and injury with its minute. Saved with the game too.
     const tl = $("lvRecapTl"); tl.replaceChildren();
     $("lvRecapTlH").hidden = !(live.events || []).length;
-    for (const e of live.events || []) tl.append(timelineItem(e, label, opp()));
+    (live.events || []).forEach((e, i) => tl.append(eventRow(e, i, "lv-tl-" + (e.k === "card" ? "c" + e.c : e.k))));
+    // The next game: a second one today if there is one, or a way to add it. The saved one is never started over.
+    const other = T.gamesOn(readTeam(), date).find(s => T.gameNo(s) !== no && !played(s)), more = $("lvMore"), full = !T.nextGameNo(readTeam(), date);
+    more.hidden = !other && full;
+    more.href = other ? `playbook-live.html?${S.gameQuery(other)}` : `playbook-game.html?date=${date}&g=new`;
+    more.textContent = other ? `Go to game ${T.gameNo(other)}${S.opponent(other) ? `, vs ${S.opponent(other)}` : ""}` : "Add another game that day";
     const bars = $("lvRecapMins"); bars.replaceChildren();
     const total = game.minutes * game.periods;
-    const ids = [...new Set([...squad, ...Object.keys(live.played || {})])].filter(id => mins(id) > 0).sort((a, b) => mins(b) - mins(a) || label(a).localeCompare(label(b)));
+    const ids = [...new Set([...squad, ...Object.keys(live.played || {})])].filter(nameOf).sort((a, b) => mins(b) - mins(a) || label(a).localeCompare(label(b)));
     for (const id of ids) {
         const r = h("div", "lv-bar"), track = h("span", "lv-bar-t"), fill = h("span", "lv-bar-f" + (mins(id) < 15 ? " low" : ""));
         fill.style.width = Math.min(100, Math.round(mins(id) / total * 100)) + "%"; track.append(fill);
@@ -297,7 +373,6 @@ function frame() {
 
 function wire() {
     $("lvMain").onclick = () => {
-        if (L.isFinal(live)) return apply(L.newLive(game, date));
         if (L.isOver(live, now())) {
             let next = L.nextPeriod(live, game, now()); buzzed = -1; keepAwake(false); closeSheet();
             // The plan's lineup for the next period never puts a player marked Out or sent off back on,
@@ -310,11 +385,20 @@ function wire() {
                 return sbConfirm(`This game is on ${new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, not today. The minutes will be saved to that game. Start the clock anyway?`, { title: "Not game day yet", confirmLabel: "Start anyway" })
                     .then(ok => { if (ok) { startEarlyOk = true; $("lvMain").click(); } });
             }
-            keepAwake(true); return apply(L.start(live, now()));
+            return stopOther().then(ok => { if (ok) { keepAwake(true); apply(L.start(live, now())); } });
         }
         if (live.status === "running") { keepAwake(false); return apply(L.pause(live, now())); }
         keepAwake(true); apply(L.resume(live, now()));
     };
+    $("lvEnd").onclick = () => {
+        const what = $("lvEnd").dataset.do;
+        if (what === "end") { keepAwake(false); closeSheet(); return apply(L.endPeriod(live, now())); }
+        if (what === "keep") { if (live.early?.status === "running") keepAwake(true); return apply(L.keepPlaying(live)); }
+        apply(L.reopen(live));
+    };
+    $("lvUndoLast").onclick = undoLast;
+    $("lvLogAll").onclick = () => { logAll = true; drawField(); };
+    $("lvWhoB").onclick = swapAway;
     $("lvMinute").onclick = () => apply(L.addMinute(live, now(), 1));
     $("usUp").onclick = () => openGoalFor();
     $("themUp").onclick = () => track(TR.goalAgainst(live, game, now()), `${opp() || "Their"} goal, ${live.us}–${live.them + 1}`);
@@ -323,9 +407,18 @@ function wire() {
     $("lvReset").onclick = async () => {
         if (!(await sbConfirm("The clock, the score and this game's saved minutes and goals go back to the start.", { title: "Reset the clock?", confirmLabel: "Reset", danger: true }))) return;
         buzzed = -1; keepAwake(false);
-        try { localStorage.setItem(KEYS.games, GL.serializeLog(GL.removeGame(GL.parseLog(localStorage.getItem(KEYS.games) || ""), date))); } catch {}
-        rosterUndo = []; live = L.newLive(game, date); save(); render();
+        try { localStorage.setItem(KEYS.games, GL.serializeLog(GL.removeGame(readLog(), key))); } catch {}
+        live = L.newLive(game, date, no); save(); render();
     };
+}
+
+// Two games on one day share this phone's one clock: say so before a new one takes over from one still going.
+async function stopOther() {
+    let o = null;
+    try { o = L.parseLive(localStorage.getItem(KEYS.live) || ""); } catch { /* none */ }
+    if (live.period > 0 || !o || L.fits(o, date, game, no) || o.date !== today || o.status === "final" || (o.status === "ready" && !o.period)) return true;
+    const s = T.findSession(team, o.date, "game", o.n || 1), vs = s ? S.opponent(s) : "";
+    return sbConfirm(`Your other game today${vs ? `, vs ${vs},` : ""} is still going at ${o.us}–${o.them}. Its score and minutes so far stay saved, but its clock stops here.`, { title: "Start this game?", confirmLabel: "Start this one" });
 }
 
 function toast(msg) { const t = $("toast"); if (!t) return; t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
@@ -337,10 +430,18 @@ if (roster.length) {
         saved = L.parseLive(raw);
         if (saved) saved = { ...saved, ...TR.cleanTrack(JSON.parse(raw)) }; // goals, subs and hurts kept since 2026-12-20
     } catch { /* none */ }
-    live = L.fits(saved, date, game) ? saved : L.newLive(game, date);
+    // A game already saved opens as it was saved (2026-12-29): Start used to replace it with 0-0. A finished
+    // clock takes score and scorers fixed since on the Players page; one deleted there starts clean.
+    const rec = GL.findGame(readLog(), key), mine = L.fits(saved, date, game, no);
+    // A blank scorer filled in on the Players page during the game comes back to the clock here.
+    if (mine && !L.isFinal(saved)) live = rec && rec.goals.length === saved.scorers.length ? { ...saved, scorers: saved.scorers.map((g, i) => (g.by ? g : rec.goals[i])) } : saved;
+    else if (rec) live = mine ? { ...saved, us: rec.us, them: rec.them, scorers: rec.goals, events: rec.events || saved.events } : L.fromSaved(rec, game, date, no);
+    else live = L.newLive(game, date, no);
     if (!live.onField || !live.onField.length) live = { ...live, onField: L.rowOf(game, live.period) }; // a clock saved before live subs
     if (live.status === "running") keepAwake(true);
     wire();
     tick = setInterval(frame, 500);
 }
+// Back from the game plan: read the lineup again. The clock itself is saved, so nothing is lost.
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 render();

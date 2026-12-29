@@ -1,4 +1,5 @@
 import "./shell.js";
+import * as G from "./gameModel.js";
 import * as T from "./teamModel.js";
 import * as R from "./rosterModel.js";
 import * as S from "./sampleModel.js";
@@ -200,7 +201,17 @@ function wire() {
         if (!s) return toast("Take attendance first");
         const next = roster.map(p => (s.marks[p.id] ? { ...p, here: s.marks[p.id] === "here" || s.marks[p.id] === "late" } : p));
         try { localStorage.setItem(KEYS.roster, R.serializeRoster(next)); roster = next; } catch {}
-        toast("Lineup now uses who came");
+        // A lineup already saved for that day goes by who came too (2026-12-29): it used to keep the absent players.
+        const plans = T.gamesOn(team, s.date).filter(g => g.game);
+        const names = new Set(); let t = team;
+        for (const g of plans) {
+            const m = T.gameMarks(team, g), use = Object.keys(m).length ? m : s.marks;
+            for (const r of G.awayIn(g.game, use)) names.add(r);
+            t = T.setGame(t, g.id, G.useMarks(g.game, use));
+        }
+        if (plans.length) save(t);
+        const out = [...names].map(r => roster.find(p => p.id === r)?.name).filter(Boolean);
+        toast(out.length ? `${out.join(", ")} out of the lineup. Fill the open ${out.length === 1 ? "spot" : "spots"} on Game plan.` : "Lineup now uses who came");
     };
     $("suggest").onclick = () => {
         const sid = ensure(), s = T.findSession(team, day.date, day.kind); // ensure() first: it may add the day to team

@@ -1043,3 +1043,7 @@ Adding a name already on the roster (quick add, paste, More, Add player, or a re
 
 ## 2026-12-28: Playbook skill tests, who is left off (branch `claude/project-thread-r4gssa`, no rules change)
 The Skills page names who is left off and why, instead of a count that was wrong once a player was Out or deleted (`whoTests` / `whoLine` in `skillModel.js`, same rule as the Game page). Players with no mark yet are on the list, a number already typed keeps its row, and "Show everyone" brings back a late arrival.
+
+## 2026-12-29: Playbook, the game fixes (branch `playbook-game-fixes`, no rules change)
+
+The nine "before the first game" fixes from the audit: end a half early, saved games can't be started over, planned starters start the half after an early sub, any tap can be fixed later, Undo after filling a spot takes back the right thing, absent players leave a saved lineup, a new formation keeps its players, readable names in the Day look, and more than one game a day. New tests in `tests/playbookGameDay.test.mjs`. Details in `docs/APP_REFERENCE.md`.

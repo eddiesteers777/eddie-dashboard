@@ -24,10 +24,14 @@ test("junk schedule fields are dropped on load", () => {
     const s = T.loadTeam(text).sessions[0];
     assert.equal(s.time, undefined); assert.equal(s.site, undefined); assert.equal(s.opp, undefined); assert.equal(s.place, undefined); assert.equal(s.planId, undefined);
 });
-test("only one game and one practice per day", () => {
+test("one practice per day, and a tournament day holds up to four games", () => {
     let r = S.saveItem(T.emptyTeam(), game);
+    const p = S.saveItem(r.team, { date: game.date, kind: "practice" });
+    assert.ok(p.id); assert.equal(S.saveItem(p.team, { date: game.date, kind: "practice" }).error, "taken");
+    for (const opp of ["B", "C", "D"]) r = S.saveItem(r.team, { ...game, opp });
+    assert.deepEqual(T.gamesOn(r.team, game.date).map(s => [T.gameNo(s), s.opp]), [[1, "Opponent A"], [2, "B"], [3, "C"], [4, "D"]]);
     assert.equal(S.saveItem(r.team, game).error, "taken");
-    assert.ok(S.saveItem(r.team, { date: game.date, kind: "practice" }).id);
+    assert.deepEqual(T.loadTeam(T.serializeTeam(r.team)), r.team);
 });
 test("editing changes the details and refuses a date that is taken", () => {
     let r = S.saveItem(T.emptyTeam(), game); const id = r.id;
@@ -35,7 +39,10 @@ test("editing changes the details and refuses a date that is taken", () => {
     const s = r.team.sessions.find(x => x.id === id);
     assert.equal(s.date, "2027-02-05"); assert.equal(s.opp, "Opponent B"); assert.equal(s.site, undefined);
     const two = S.saveItem(r.team, { date: "2027-02-09", kind: "game", opp: "C" });
-    assert.equal(S.saveItem(two.team, { id, date: "2027-02-09", kind: "game" }).error, "taken");
+    const moved = S.saveItem(two.team, { id, date: "2027-02-09", kind: "game", opp: "Opponent B" }).team; // onto another game's day: game 2
+    assert.deepEqual(T.gamesOn(moved, "2027-02-09").map(x => [T.gameNo(x), x.opp]), [[1, "C"], [2, "Opponent B"]]);
+    const pr = S.saveItem(moved, { date: "2027-02-10", kind: "practice" }), pr2 = S.saveItem(pr.team, { date: "2027-02-11", kind: "practice" });
+    assert.equal(S.saveItem(pr2.team, { id: pr2.id, date: "2027-02-10", kind: "practice" }).error, "taken");
 });
 test("nextGame skips past games and games with no details", () => {
     let t = S.saveItem(T.emptyTeam(), { ...game, date: "2027-01-28" }).team;
