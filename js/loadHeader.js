@@ -252,7 +252,9 @@ fetch("components/header.html")
                 // and it means a background sync later in the
                 // session never yanks the page out from under
                 // something the user is mid-typing.
-                if (applied > 0 || plansChanged) {
+                // Never on a Playbook page: it shows none of this data, and a reload would stop a beep
+                // test or a mile in the middle (js/playbook/cloud.js brings Playbook work down itself).
+                if ((applied > 0 || plansChanged) && !/\/playbook(-[a-z]+)?(\.html)?$/.test(location.pathname)) {
                     window.location.reload();
                 } else if (cachedRole() !== "coach") {
                     // Clients: put the coach's next two weeks on their COROS watch

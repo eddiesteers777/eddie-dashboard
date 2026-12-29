@@ -58,7 +58,9 @@ export function gameTotals(log, r) {
     return { games: rows.length, timed: timed.length, mins, perGame: timed.length ? Math.round(mins / timed.length) : null, g: rows.reduce((n, x) => n + x.g, 0), a: rows.reduce((n, x) => n + x.a, 0) };
 }
 
-// ---- fitness (results are kept by first name, like the Fitness page) ----
+// ---- fitness (results are kept by the player's roster name, like the Fitness page) ----
+// data.names (rosterModel.testNames) tells two players with exactly the same name apart.
+export const fitName = (data, p) => (data.names && data.names.get(p.id)) || p.name;
 export function fitnessOf(results, name, goals) {
     const days = results.filter(x => lc(x.name) === lc(name)).sort((a, b) => a.date.localeCompare(b.date));
     const miles = days.filter(d => d.mile && d.mile.seconds && !d.mile.dnf);
@@ -112,10 +114,10 @@ export function profile(data, r) {
     const p = data.roster.find(x => x.id === r);
     if (!p) return null;
     return {
-        player: p, status: p.status || "", back: p.back || "",
+        player: p, fitName: fitName(data, p), status: p.status || "", back: p.back || "",
         att: attendanceOf(data.team, r, data.today), owed: runsOwed(data.team, r),
         totals: gameTotals(data.log, r), games: gamesOf(data.log, r),
-        fit: fitnessOf(data.results, p.name, data.goals), skills: skillsOf(data.skills, r)
+        fit: fitnessOf(data.results, fitName(data, p), data.goals), skills: skillsOf(data.skills, r)
     };
 }
 // The closest next mark across the player's skills, Anchor Board's "next lock": { name, next, left } or null.
@@ -133,7 +135,7 @@ export function nextGoal(prof) {
 export function rows(data) {
     const retest = teamTests(data);
     return data.roster.map(p => {
-        const t = gameTotals(data.log, p.id), f = fitnessOf(data.results, p.name, data.goals), a = attendanceOf(data.team, p.id, data.today);
+        const t = gameTotals(data.log, p.id), f = fitnessOf(data.results, fitName(data, p), data.goals), a = attendanceOf(data.team, p.id, data.today);
         const first = data.skills.skills[0];
         const b = first ? K.bestOf(data.skills, first.id, p.id) : null;
         return {
@@ -150,7 +152,7 @@ export function rows(data) {
 // after the first is the retest; a player with nothing on or after it has not been retested.
 export function teamTests(data) {
     const out = { mile: null, beep: null, agility: null, firstMile: null, firstBeep: null, firstAgility: null };
-    const names = new Set(data.roster.map(p => lc(p.name)));
+    const names = new Set(data.roster.map(p => lc(fitName(data, p))));
     for (const k of ["mile", "beep", "agility"]) {
         const tested = data.results.filter(x => names.has(lc(x.name)) && x[k] && (k === "beep" ? x.beep.level || x.beep.shuttle !== undefined : k === "agility" ? F.agilityBest(x.agility) !== null : true));
         const people = new Set(tested.map(x => lc(x.name))).size;
@@ -189,7 +191,7 @@ export function worthALook(data) {
     const tests = teamTests(data);
     for (const k of ["mile", "beep", "agility"]) {
         if (!tests[k]) continue;
-        const missing = data.roster.filter(p => p.status !== "out" && !data.results.some(x => lc(x.name) === lc(p.name) && x[k] && x.date >= tests[k])).map(p => p.name);
+        const missing = data.roster.filter(p => p.status !== "out" && !data.results.some(x => lc(x.name) === lc(fitName(data, p)) && x[k] && x.date >= tests[k])).map(p => p.name);
         if (missing.length) items.push({ kind: "test", text: `${listNames(missing)} ${missing.length === 1 ? "has" : "have"} no ${TEST_WORD[k]} retest`, sub: `Team retest was ${shortDate(tests[k])}` });
     }
     return items.slice(0, 3);
@@ -205,7 +207,7 @@ export function leaders(data, board, n = 5) {
             val = board === "goals" ? t.g : board === "assists" ? t.a : t.perGame;
             if (!val) val = null; else text = String(val);
         } else if (board === "mile" || board === "beep") {
-            const f = fitnessOf(data.results, p.name, data.goals)[board];
+            const f = fitnessOf(data.results, fitName(data, p), data.goals)[board];
             if (f) { val = board === "mile" ? -f.best : f.best; text = board === "mile" ? mileText(f.best) : beepText(f.best); }
         } else {
             const b = K.bestOf(data.skills, board, p.id);
@@ -225,16 +227,16 @@ export function boards(data) {
 // middle of their bests, and how many met the coach's goals. null before a retest.
 export function fitnessSince(data) {
     const tests = teamTests(data), out = {};
-    const counts = F.goalCounts(data.results.filter(x => data.roster.some(p => lc(p.name) === lc(x.name))), data.goals);
+    const counts = F.goalCounts(data.results.filter(x => data.roster.some(p => lc(fitName(data, p)) === lc(x.name))), data.goals);
     for (const k of ["mile", "beep", "agility"]) {
         if (!tests[k]) { out[k] = null; continue; }
         if (k === "agility") {
-            const f = data.roster.map(p => fitnessOf(data.results, p.name, data.goals).agility).filter(Boolean);
+            const f = data.roster.map(p => fitnessOf(data.results, fitName(data, p), data.goals).agility).filter(Boolean);
             const first = median2(f.map(x => x.first)), best = median2(f.map(x => x.best));
             out.agility = { first, best, firstText: agilityText(first), bestText: agilityText(best), goal: null, met: 0, tested: f.length, since: tests.firstAgility };
             continue;
         }
-        const f = data.roster.map(p => fitnessOf(data.results, p.name, data.goals)[k]).filter(Boolean);
+        const f = data.roster.map(p => fitnessOf(data.results, fitName(data, p), data.goals)[k]).filter(Boolean);
         // A beep score is a level and a shuttle, so its middle is a real player's score, never an average.
         const mid = k === "mile" ? median : lowMid;
         const first = mid(f.map(x => x.first)), best = mid(f.map(x => x.best));
@@ -251,7 +253,7 @@ export function recentBests(data) {
         if (p) out.push({ rid: p.id, name: p.name, what: b.name.toLowerCase(), now: String(b.v), was: String(b.prev), d: b.d });
     }
     for (const p of data.roster) {
-        const days = data.results.filter(x => lc(x.name) === lc(p.name)).sort((a, b) => a.date.localeCompare(b.date));
+        const days = data.results.filter(x => lc(x.name) === lc(fitName(data, p))).sort((a, b) => a.date.localeCompare(b.date));
         const miles = days.filter(d => d.mile && d.mile.seconds && !d.mile.dnf && d.mile.nonstop);
         const last = miles[miles.length - 1];
         if (last && last.date >= since && miles.length >= 2) {

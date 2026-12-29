@@ -33,6 +33,16 @@ export function openSession(team, date, kind = "practice") {
     const sessions = [...team.sessions, { id, date, kind, label: "", marks: {}, duty: {}, captain: "" }].slice(-400);
     return { team: { ...team, sessions }, id };
 }
+// What the calendar has that day: a practice first, then conditioning, then a game (a practice when there is nothing).
+const onCalendar = (team, date) => ["practice", "conditioning", "game", "other"].find(k => team.sessions.some(s => s.date === date && s.kind === k && !s.cancelled)) || "";
+export const kindOn = (team, date) => onCalendar(team, date) || "practice";
+// Marking a day the calendar doesn't have adds it, and it then counts as held (2026-12-28). When the team
+// keeps a calendar (something ahead, or a day with a time) and this day and kind aren't on it:
+// { kind: what is there instead, or "" }. Otherwise null, and the day is simply opened.
+export function offCalendar(team, date, kind, today) {
+    if (findSession(team, date, kind) || !team.sessions.some(s => s.date > today || s.time)) return null;
+    return { kind: onCalendar(team, date) };
+}
 export const sortedSessions = team => [...team.sessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id.localeCompare(a.id)));
 export function deleteSession(team, sid) {
     return { ...team, sessions: team.sessions.filter(s => s.id !== sid), runs: team.runs.filter(r => r.sid !== sid) };

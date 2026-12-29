@@ -1,5 +1,6 @@
 import "./shell.js";
 import * as R from "./rosterModel.js";
+import * as F from "./fitnessModel.js";
 import * as T from "./teamModel.js";
 import * as S from "./sampleModel.js";
 import { KEYS, migrateOldKeys, applyTheme } from "./store.js";
@@ -11,7 +12,16 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 
 let roster = [], editing = null;
 function read() { try { return R.parseRoster(localStorage.getItem(KEY) || "") || []; } catch { return []; } }
-function write(list) { roster = list; try { localStorage.setItem(KEY, R.serializeRoster(list)); } catch { toast("Couldn't save on this device"); } render(); }
+// Fitness results are saved by name, so when a name changes the results go with it (2026-12-28).
+function keepResults(list) {
+    try {
+        const had = F.parse(localStorage.getItem(KEYS.baseline) || ""), before = R.testNames(roster);
+        const next = F.followRoster(F.adoptNames(had, [...before.values()]), before, R.testNames(list));
+        if (next !== had) localStorage.setItem(KEYS.baseline, F.serialize(next));
+    } catch { /* the results stay under the old name */ }
+}
+// `other`: a different list altogether (a restored file), so nothing is a renamed player.
+function write(list, { other = false } = {}) { if (!other) keepResults(list); roster = list; try { localStorage.setItem(KEY, R.serializeRoster(list)); } catch { toast("Couldn't save on this device"); } render(); }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
 
 const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)); } catch { return T.emptyTeam(); } };
@@ -126,7 +136,7 @@ function wire() {
         const inc = R.parseRoster(await file.text());
         $("moreDlg").close();
         if (!inc) return toast("That isn't a roster file");
-        write(inc); toast(`Restored ${inc.length} players`);
+        write(inc, { other: true }); toast(`Restored ${inc.length} players`);
     };
 }
 

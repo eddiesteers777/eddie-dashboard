@@ -197,3 +197,55 @@ test("5-10-5: merges on first sync and reads in each player's change", async () 
     assert.equal(F.byPlayer(l)[0].change.agility, "5-10-5: 0.20 s faster than the first test");
     assert.match(F.summaryText(l), /5-10-5 5\.60/);
 });
+
+// ---- 2026-12-28: before the January 5 tests ----
+test("mile times without a colon, for the phone's number pad", () => {
+    for (const [t, s] of [["830", 510], ["1005", 605], ["8.30", 510], ["8 30", 510], [" 8:30 ", 510]]) assert.equal(F.parseClock(t), s, t);
+    for (const t of ["8", "30", "875", "12345", ""]) assert.equal(F.parseClock(t), null, t);
+});
+
+test("players are saved under their whole name, and two with one name stay apart", async () => {
+    const R = await import("../js/playbook/rosterModel.js");
+    const list = [{ id: "r1", name: "Jackson M", num: 4 }, { id: "r2", name: "Jackson T", num: 5 }, { id: "r3", name: "Sam", num: 7 }, { id: "r4", name: "sam", num: null }];
+    assert.deepEqual([...R.testNames(list).values()], ["Jackson M", "Jackson T", "Sam #7", "sam (2)"]);
+    assert.equal(new Set([...R.testNames([{ id: "r1", name: "Sam", num: 7 }, { id: "r2", name: "Sam", num: 7 }]).values()]).size, 2);
+});
+
+test("older results under a first name go to the one player it can be", () => {
+    const d = "2027-01-05", l = [{ name: "Ava", date: d, mile: { seconds: 400, nonstop: true } }, { name: "Jackson", date: d, mile: { seconds: 500, nonstop: true } }];
+    const out = F.adoptNames(l, ["Ava B", "Jackson M", "Jackson T"]);
+    assert.deepEqual(out.map(x => x.name), ["Ava B", "Jackson"], "two Jacksons: left as it is, never guessed");
+    assert.equal(F.adoptNames(out, ["Ava B"]).length, 2);
+    assert.equal(F.rosterName("ava", ["Ava B", "Ben"]), "Ava B");
+    assert.equal(F.rosterName("Visitor", ["Ava B"]), "Visitor");
+    // A row already under the whole name joins it, nothing is dropped.
+    const j = F.adoptNames([...l, { name: "Ava B", date: d, beep: { level: 5, shuttle: 1 } }], ["Ava B"]);
+    assert.deepEqual(j.find(x => x.name === "Ava B"), { name: "Ava B", date: d, mile: { seconds: 400, nonstop: true }, beep: { level: 5, shuttle: 1 } });
+});
+
+test("a corrected name keeps its results; swapped names swap", () => {
+    const d = "2027-01-05", l = [{ name: "Avah", date: d, mile: { seconds: 400, nonstop: true } }, { name: "Ben", date: d, mile: { seconds: 500, nonstop: true } }];
+    const before = new Map([["r1", "Avah"], ["r2", "Ben"]]);
+    assert.deepEqual(F.followRoster(l, before, new Map([["r1", "Ava"], ["r2", "Ben"]])).map(x => x.name), ["Ava", "Ben"]);
+    assert.deepEqual(F.followRoster(l, before, new Map([["r1", "Ben"], ["r2", "Avah"]])).map(x => [x.name, x.mile.seconds]), [["Ben", 400], ["Avah", 500]]);
+    assert.equal(F.followRoster(l, before, new Map([["r1", "Avah"]])), l, "a deleted player's results are left alone");
+});
+
+test("5-10-5: skipped twice is left out, so an absent player can't block the line", () => {
+    const d = "2027-01-05", names = ["Ava", "Ben"];
+    let l = F.setTry([], "Ava", d, 1, 5.5);
+    assert.deepEqual(F.nextRunner(names, l, d, ["Ben"]), { name: "Ben", n: 1 });
+    assert.deepEqual(F.nextRunner(names, l, d, ["Ben", "Ben"]), { name: "Ava", n: 2 });
+    l = F.setTry(l, "Ava", d, 2, 5.4);
+    assert.equal(F.nextRunner(names, l, d, ["Ben", "Ben"]), null);
+    assert.deepEqual(F.leftOut(["Ben", "Ava", "ben"]), ["ben"]);
+});
+
+test("a running beep test survives a reload and ends with its time", () => {
+    const now = 1.8e12, b = F.beepOut(F.newBeep(now, "2027-01-05"), "Ava");
+    const text = F.serializeBeep(b);
+    assert.deepEqual(F.parseBeep(text, now + 60000), b);
+    assert.ok(F.isOut(b, "ava") && !F.isOut(F.beepBackIn(b, "Ava"), "Ava"));
+    assert.equal(F.parseBeep(text, now + (F.beepLength() + 1) * 1000), null);
+    assert.equal(F.parseBeep("junk", now), null);
+});

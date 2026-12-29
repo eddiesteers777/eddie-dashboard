@@ -2,6 +2,7 @@ import "./shell.js";
 import * as T from "./teamModel.js";
 import * as R from "./rosterModel.js";
 import * as S from "./sampleModel.js";
+import { sbChoose } from "../ui.js";
 import { KEYS } from "./store.js";
 
 const $ = id => document.getElementById(id);
@@ -10,12 +11,10 @@ const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)
 const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.roster) || "") || []; } catch { return []; } };
 
 let team = readTeam(), roster = readRoster();
-let day = { date: T.todayKey(), kind: "practice" };
-// Today's scheduled day decides the kind (a conditioning day opens as conditioning, a game day as the game).
-{
-    const today = team.sessions.filter(x => x.date === day.date && !x.cancelled);
-    if (!today.some(x => x.kind === "practice")) { const k = today.find(x => x.kind === "conditioning") || today.find(x => x.kind === "game"); if (k) day.kind = k.kind; }
-}
+// The scheduled day decides the kind (a conditioning day opens as conditioning, a game day as the game),
+// for today and for any other day picked (2026-12-28). The Week page can ask for one by name.
+let day = { date: T.todayKey(), kind: T.kindOn(team, T.todayKey()) };
+{ const k = new URLSearchParams(location.search).get("kind"); if (k && T.findSession(team, day.date, k)) day.kind = k; }
 let pickJob = null, contacts = {}, conRid = null;
 try { contacts = T.parseContacts(localStorage.getItem(KEYS.contacts) || ""); } catch {}
 
@@ -28,10 +27,20 @@ function save(next) {
 const fmt = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const nameOf = rid => roster.find(p => p.id === rid)?.name || "";
 const current = () => T.findSession(team, day.date, day.kind);
-// A day is only saved once something is marked on it.
-function ensure() {
+// A day is only saved once something is marked on it. A day the calendar doesn't have asks first, so a
+// wrong date never adds a practice that didn't happen. -> the day's id, or null when the coach said no.
+async function ensure() {
     const s = current();
     if (s) return s.id;
+    const odd = T.offCalendar(team, day.date, day.kind, T.todayKey());
+    if (odd) {
+        const what = { practice: "a practice", conditioning: "a conditioning day", game: "a game", other: "a day" }, full = new Date(day.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+        const has = odd.kind ? `${full} is ${what[odd.kind]} on your calendar.` : `${full} has nothing on your calendar.`;
+        const pick = await sbChoose(`${has} Taking attendance here adds ${what[day.kind]}.`, { title: `Add ${what[day.kind]}?`, stack: true, choices: [...(odd.kind ? [{ value: "swap", label: `Use the ${T.KIND_LABELS[odd.kind].toLowerCase()}`, primary: true }] : []), { value: "add", label: `Add ${what[day.kind]}`, primary: !odd.kind }] });
+        if (pick === "swap") { day.kind = odd.kind; return current().id; }
+        if (pick !== "add") { render(); return null; }
+        if (current()) return current().id;
+    }
     const r = T.openSession(team, day.date, day.kind);
     team = r.team;
     return r.id;
@@ -64,7 +73,7 @@ function render() {
         b.type = "button";
         b.setAttribute("aria-label", `${p.name}: ${mark ? T.MARK_LABELS[mark] : "not marked"}. Tap to change.`);
         b.append(h("b", "", p.name), h("small", "", mark ? T.MARK_LABELS[mark] : (s && Object.keys(s.marks).length ? "Not marked" : "Tap if not here")));
-        b.onclick = () => { const sid = ensure(); save(T.quickTap(team, sid, ids, p.id)); };
+        b.onclick = async () => { const sid = await ensure(); if (sid) save(T.quickTap(team, sid, ids, p.id)); };
         li.append(b); att.append(li);
     }
 
@@ -178,11 +187,11 @@ function wire() {
         save(r.team); toast("Sample team removed");
     };
     for (const k of T.KINDS) $("kind").add(new Option(T.KIND_LABELS[k], k));
-    $("date").onchange = e => { if (e.target.value) { day.date = e.target.value; render(); } };
+    $("date").onchange = e => { if (e.target.value) { day = { date: e.target.value, kind: T.kindOn(team, e.target.value) }; render(); } };
     $("kind").onchange = e => { day.kind = e.target.value; render(); };
     $("past").onchange = e => { const s = team.sessions.find(x => x.id === e.target.value); if (s) { day = { date: s.date, kind: s.kind }; render(); } };
-    $("label").onchange = e => { if (!e.target.value.trim() && !current()) return; const sid = ensure(); save(T.setLabel(team, sid, e.target.value)); };
-    $("allHere").onclick = () => { const sid = ensure(); save(T.markAll(team, sid, roster.map(p => p.id), "here")); };
+    $("label").onchange = async e => { const text = e.target.value; if (!text.trim() && !current()) return; const sid = await ensure(); if (sid) save(T.setLabel(team, sid, text)); };
+    $("allHere").onclick = async () => { const sid = await ensure(); if (sid) save(T.markAll(team, sid, roster.map(p => p.id), "here")); };
     $("toLineup").onclick = () => {
         const s = current();
         if (!s) return toast("Take attendance first");
@@ -190,8 +199,9 @@ function wire() {
         try { localStorage.setItem(KEYS.roster, R.serializeRoster(next)); roster = next; } catch {}
         toast("Lineup now uses who came");
     };
-    $("suggest").onclick = () => {
-        const sid = ensure(), s = T.findSession(team, day.date, day.kind); // ensure() first: it may add the day to team
+    $("suggest").onclick = async () => {
+        const sid = await ensure(); if (!sid) return;
+        const s = T.findSession(team, day.date, day.kind); // ensure() first: it may add the day to team
         const filled = team.jobs.every(j => (s.duty[j.id] || []).length) && Boolean(s.captain);
         const b = $("suggest");
         if (filled && b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Tap again to re-pick all"; setTimeout(() => { b.dataset.arm = ""; b.textContent = "Pick who is next"; }, 3500); return; }
@@ -200,7 +210,7 @@ function wire() {
         if (filled || !s.captain) next = T.suggestCaptain(next, sid, roster);
         save(next);
     };
-    const setPicked = ids => { const sid = ensure(); save(pickJob === "captain" ? T.setCaptain(team, sid, ids[0] || "") : T.setDuty(team, sid, pickJob, ids)); $("pickDlg").close(); };
+    const setPicked = async ids => { $("pickDlg").close(); const sid = await ensure(); if (sid) save(pickJob === "captain" ? T.setCaptain(team, sid, ids[0] || "") : T.setDuty(team, sid, pickJob, ids)); };
     $("pickDone").onclick = () => setPicked(pickedIds());
     $("pickClear").onclick = () => setPicked([]);
     $("settings").onclick = openSettings;
@@ -240,3 +250,8 @@ function wire() {
 
 wire();
 render();
+// Another device's attendance or roster arrived: show it here instead of reloading the page.
+document.addEventListener("pb-synced", e => {
+    if (document.querySelector("dialog[open]") || document.activeElement?.matches?.("input,textarea,select")) return;
+    team = readTeam(); roster = readRoster(); render(); e.preventDefault();
+});

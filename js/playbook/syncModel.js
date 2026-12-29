@@ -1,7 +1,8 @@
 // Southbound Playbook: the pure rules for cloud sync (no browser, no Firebase here).
 // The cloud copy is one document: { keys: { "<storage key>": { v: "<text>" | null, at: <ms> } } }.
 // Per key, whichever side changed since the last sync wins; a key changed on both
-// sides keeps the newer one. The first time an account meets a device that already holds
+// sides is joined item by item (mergeModel.js), and only the same item changed twice goes to the
+// newer side. The first time an account meets a device that already holds
 // work, the two sets can be combined (mergeStates) so nothing is lost.
 import { KEYS } from "./store.js";
 import * as L from "./boardLibrary.js";
@@ -13,6 +14,7 @@ import * as FM from "./fitnessModel.js";
 import * as GL from "./gameLogModel.js";
 import * as SK from "./skillModel.js";
 import * as CM from "./conditioningModel.js";
+import { mergeText, clashingIds, renameIds } from "./mergeModel.js";
 import { parseBoard, serialize } from "./boardModel.js";
 
 export const SYNC_KEYS = Object.freeze([KEYS.board, KEYS.boardId, KEYS.library, KEYS.drills, KEYS.practice, KEYS.practiceId, KEYS.practices, KEYS.roster, KEYS.team, KEYS.baseline, KEYS.conditioning, KEYS.goals, KEYS.games, KEYS.skills, KEYS.effort]);
@@ -25,27 +27,44 @@ const bytes = s => (s == null ? 0 : new TextEncoder().encode(s).length);
 export const hasWork = state => SYNC_KEYS.some(k => norm(state?.[k]) != null);
 
 // What to do for each key. local/snapshot: { key: text|null }. remote: { key: { v, at } } or {}.
-// Returns { push: { key: text|null }, apply: { key: text|null }, tooBig: [keys] }.
+// Returns { push: { key: text|null }, apply: { key: text|null }, tooBig: [keys], ids: Map }. `ids` are
+// ids that changed on this device because the other side had used them too (mergeModel.clashingIds).
 export function planSync({ local, snapshot = {}, remote = {}, localTimes = {} }) {
     const push = {}, apply = {}, tooBig = [];
+    const ids = clashingIds({ local, base: snapshot, remote: Object.fromEntries(SYNC_KEYS.map(k => [k, remote[k] ? norm(remote[k].v) : null])) });
     for (const k of SYNC_KEYS) {
-        const l = norm(local[k]);
+        const mine = norm(local[k]);
+        const l = renameIds(mine, ids);
         const s = norm(snapshot[k]);
         const r = remote[k] ? norm(remote[k].v) : undefined; // undefined = the cloud has never heard of this key
         const localChanged = l !== s;
         const remoteChanged = r !== undefined && r !== s;
         if (localChanged && remoteChanged && l !== r) {
-            // Both sides edited: the newer edit wins.
             const lt = Number(localTimes[k]) || 0, rt = Number(remote[k].at) || 0;
-            if (lt >= rt) push[k] = l; else apply[k] = r;
+            const both = mergeText(k, s, l, r, lt >= rt) ?? (lt >= rt ? l : r);
+            if (both !== r) push[k] = both;
+            if (both !== mine) apply[k] = both;
         } else if (localChanged) {
             if (l !== r) push[k] = l;
+            if (l !== mine) apply[k] = l;
         } else if (remoteChanged && r !== l) {
             apply[k] = r;
         }
-        if (k in push && bytes(push[k]) > MAX_VALUE_BYTES) { tooBig.push(k); delete push[k]; }
+        if (k in push && bytes(push[k]) > MAX_VALUE_BYTES) { tooBig.push(k); delete push[k]; delete apply[k]; }
     }
-    return { push, apply, tooBig };
+    return { push, apply, tooBig, ids };
+}
+
+// Changes kept from a session that ended (sb-playbook-unsent), put back onto the account's copy.
+// stash: { at, keys: { key: text|null }, base?: { key: text|null } } where base is what the account
+// held when they were made. Returns the account's values with the changes in, { key: text|null }.
+export function withStash(remote, stash) {
+    const acct = Object.fromEntries(SYNC_KEYS.map(k => [k, remote[k] ? norm(remote[k].v) : null]));
+    if (!stash) return acct;
+    const local = { ...acct }, snapshot = { ...acct }, localTimes = {};
+    for (const k of SYNC_KEYS) if (k in stash.keys) { local[k] = norm(stash.keys[k]); snapshot[k] = stash.base && k in stash.base ? norm(stash.base[k]) : null; localTimes[k] = stash.at; }
+    const p = planSync({ local, snapshot, remote, localTimes });
+    return Object.fromEntries(SYNC_KEYS.map(k => [k, k in p.push ? p.push[k] : acct[k]]));
 }
 
 export function docBytes(keys) {
@@ -127,7 +146,7 @@ export function mergeStates(local, remote) {
         const rt = TM.loadTeam(norm(remote[KEYS.team]));
         let team = norm(local[KEYS.team]) ? TM.loadTeam(local[KEYS.team]) : { ...rt, jobs: [], sessions: [], runs: [] };
         const localSessionIds = new Set(team.sessions.map(x => x.id));
-        const jobMap = new Map(), sessionMap = new Map();
+        const jobMap = new Map(), sessionMap = new Map(), took = new Set();
         const rid = r => rosterMap.get(r) || r;
         for (const j of rt.jobs) {
             const same = team.jobs.find(x => x.name.toLowerCase() === j.name.toLowerCase());
@@ -138,7 +157,16 @@ export function mergeStates(local, remote) {
         }
         for (const s of rt.sessions) {
             const same = TM.findSession(team, s.date, s.kind);
-            if (same) { sessionMap.set(s.id, same.id); continue; }
+            if (same) {
+                sessionMap.set(s.id, same.id);
+                // The account's marks and details fill in what this device doesn't have for that day.
+                const marks = {}, duty = {};
+                for (const [p, m] of Object.entries(s.marks)) if (!same.marks[rid(p)]) { marks[rid(p)] = m; took.add(same.id + "|" + rid(p)); }
+                for (const [jid, rids] of Object.entries(s.duty)) duty[jobMap.get(jid) || jid] = rids.map(rid);
+                const { id: _i, marks: _m, duty: _d, captain, label, ...rest } = s;
+                team = { ...team, sessions: team.sessions.map(x => (x.id === same.id ? { ...rest, ...x, label: x.label || label, captain: x.captain || (captain ? rid(captain) : ""), marks: { ...x.marks, ...marks }, duty: { ...duty, ...x.duty } } : x)) };
+                continue;
+            }
             const id = team.sessions.some(x => x.id === s.id) ? freshId("s", new Set(team.sessions.map(x => x.id))) : s.id;
             sessionMap.set(s.id, id);
             const marks = {}, duty = {};
@@ -146,10 +174,10 @@ export function mergeStates(local, remote) {
             for (const [jid, rids] of Object.entries(s.duty)) duty[jobMap.get(jid) || jid] = rids.map(rid);
             team = { ...team, sessions: [...team.sessions, { ...s, id, marks, duty, captain: s.captain ? rid(s.captain) : "" }] };
         }
-        // Runs come along only for days that were added from the other side.
+        // Runs come along only for days, or marks, that came from the other side.
         for (const r of rt.runs) {
             const sid = sessionMap.get(r.sid);
-            if (!sid || localSessionIds.has(sid)) continue;
+            if (!sid || (localSessionIds.has(sid) && !took.has(sid + "|" + rid(r.rid)))) continue;
             team = { ...team, runs: [...team.runs, { ...r, id: freshId("x", new Set(team.runs.map(x => x.id))), sid, rid: rid(r.rid) }] };
         }
         out[KEYS.team] = TM.serializeTeam(team);

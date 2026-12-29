@@ -20,7 +20,8 @@ const blankRow = () => ({ name: "", rounds: 1, work: "", rest: "" });
 const today = todayIso();
 // Blocks: the saved copy is clean; `rows` is the day being edited, half-typed rows included.
 let days = C.parseDays(get(KEYS.conditioning) || "");
-let day = C.dayKeyFor(today);
+const asked = new URLSearchParams(location.search).get("day"); // the Week page opens the next conditioning day's block
+let day = C.DAYS.some(d => d.k === asked) ? asked : C.dayKeyFor(today);
 let rows = [];
 let editing = false;
 const loadRows = () => { rows = days[day].length ? days[day].map(x => ({ ...x })) : [blankRow()]; };
@@ -129,6 +130,7 @@ function frame() {
     if (!run.pausedAt) raf = requestAnimationFrame(frame);
 }
 function showRun() {
+    document.documentElement.dataset.pbLive = "clock"; // no reload under a running block (cloud.js, shell.js)
     ph = C.phases(run.block); lastIndex = -1; lastTick = -1;
     $("cdEdit").hidden = true; $("cdRun").hidden = false;
     $("cdPause").textContent = run.pausedAt ? "Resume" : "Pause";
@@ -147,7 +149,7 @@ async function begin() {
 }
 function end(seconds) {
     cancelAnimationFrame(raf); releaseAudio(ctx); ctx = null; keepAwake(false);
-    run = null; saveRun();
+    run = null; saveRun(); delete document.documentElement.dataset.pbLive;
     $("cdRun").hidden = true; $("cdEdit").hidden = false;
     if (seconds > 0) { $("efMin").value = C.minutesFor(seconds); $("efDate").value = today; renderEffort(); $("cdEffort").scrollIntoView({ behavior: "smooth", block: "start" }); }
 }

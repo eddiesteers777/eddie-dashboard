@@ -58,6 +58,7 @@
   <section class="ft-card" aria-labelledby="ftDateH">
     <h2 id="ftDateH">Test day</h2>
     <label class="ft-field"><span>Date</span><input id="ftDate" type="date"></label>
+    <div class="ft-away" id="ftAway" hidden><p class="pb-hint" id="ftAwayWho"></p><div class="ft-btns"><button class="pb-btn" id="ftAwayAll" type="button">Show everyone</button><a class="pb-btn" href="playbook-team.html">Attendance</a></div></div>
   </section>
 
   <section class="ft-card" aria-labelledby="ftMileH">
@@ -72,8 +73,8 @@
     <p class="pb-hint" id="mlNone" hidden>No players found on this device. Add first names below, or <a href="playbook-roster.html">build your roster</a> (a roster saved in Safari is not shared with the home-screen app).</p>
     <label class="ft-field"><span>Add someone not on your roster</span><span class="ft-row"><input id="mlAddName" type="text" maxlength="40" placeholder="First name" autocomplete="off"><button class="pb-btn" id="mlAdd" type="button">Add</button></span></label>
     <details class="ft-more"><summary>Type a time instead</summary>
-      <label class="ft-field"><span>Player (first name)</span><input id="ftMileName" type="text" list="ftNames" maxlength="40" autocomplete="off"></label>
-      <label class="ft-field"><span>Time (m:ss)</span><input id="ftMileTime" type="text" inputmode="numeric" placeholder="8:30" maxlength="5" autocomplete="off"></label>
+      <label class="ft-field"><span>Player</span><input id="ftMileName" type="text" list="ftNames" maxlength="40" autocomplete="off"></label>
+      <label class="ft-field"><span>Time (830 means 8:30)</span><input id="ftMileTime" type="text" inputmode="numeric" placeholder="830" maxlength="5" autocomplete="off"></label>
       <label class="ft-check"><input id="ftMileNonstop" type="checkbox" checked><span>Ran it without stopping</span></label>
       <button class="pb-btn pb-primary ft-wide" id="ftMileSave" type="button">Save mile</button>
     </details>
@@ -81,12 +82,14 @@
 
   <section class="ft-card" aria-labelledby="ftBeepH">
     <h2 id="ftBeepH">Beep test</h2>
-    <p class="pb-hint">Run 20 m lines. Start at 8.5 km/h, a little faster every level. Keep the phone's sound up. When a player misses the line twice, tap their name.</p>
+    <p class="pb-hint">Run 20 m lines. Start at 8.5 km/h, a little faster every level. Keep the phone's sound up. When a player misses the line twice, tap their name. Tap it again to put them back in or fix the score.</p>
     <div class="ft-beep" id="ftBeep" role="timer" aria-live="off">
       <div class="ft-level" id="ftLevel">Ready</div>
       <div class="ft-meta" id="ftMeta">Level 1 starts at 8.5 km/h</div>
     </div>
     <div class="ft-btns"><button class="pb-btn" id="ftSound" type="button">Test sound</button><button class="pb-btn pb-primary" id="ftStart" type="button">Start beep test</button><button class="pb-btn" id="ftStop" type="button" hidden>Stop</button></div>
+    <button class="pb-btn pb-primary ft-wide" id="ftResume" type="button" hidden>Turn the beeps back on</button>
+    <p class="pb-hint" id="ftResumeNote" hidden>The test is still going. The page reloaded, so the beeps are off until you tap.</p>
     <p class="pb-hint" id="ftDiag" hidden></p>
     <div class="ft-out" id="ftOut" aria-label="Players still running"></div>
     <label class="ft-field"><span>Someone not on your roster</span><span class="ft-row"><input id="ftOutName" type="text" maxlength="40" placeholder="First name" autocomplete="off"><button class="pb-btn" id="ftOutAdd" type="button">Out</button></span></label>
@@ -104,7 +107,7 @@
       <div class="ft-btns"><button class="pb-btn" id="agRedo" type="button" disabled>Redo last</button><button class="pb-btn" id="agSkip" type="button">Skip</button><button class="pb-btn" id="agType" type="button">Type a time</button></div>
       <div class="ft-row" id="agTypeRow" hidden><input id="agTypeIn" type="text" inputmode="decimal" placeholder="5.62" maxlength="5" autocomplete="off" aria-label="Time in seconds"><button class="pb-btn pb-primary" id="agTypeSave" type="button">Save</button></div>
     </div>
-    <div class="cm-empty" id="agDone" hidden><b>Everyone has run both tries</b>Tap a time in the table to change it.</div>
+    <div class="cm-empty" id="agDone" hidden><b id="agDoneT">Everyone has run both tries</b><span id="agDoneS">Tap a time in the table to change it.</span></div>
     <p class="pb-hint" id="agNone" hidden>No players found on this device. <a href="playbook-roster.html">Build your roster</a> first (a roster saved in Safari is not shared with the home-screen app).</p>
     <div class="ag-table-wrap"><table class="ag-tbl" id="agTbl" hidden><thead><tr><th scope="col">Player</th><th scope="col">Try 1</th><th scope="col">Try 2</th><th scope="col">Best</th></tr></thead><tbody id="agBody"></tbody></table></div>
     <p class="pb-hint" id="agNote" hidden>Seconds. Roster order, never ranked.</p>

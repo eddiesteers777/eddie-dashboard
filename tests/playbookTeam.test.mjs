@@ -178,3 +178,15 @@ test("quick attendance: first tap marks everyone here and the tapped player late
     t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
     assert.equal(t.sessions[0].marks.p2, "here");
 });
+
+test("2026-12-28: a day takes its type from the calendar, and a day that isn't on it asks first", async () => {
+    const M = await import("../js/playbook/teamModel.js");
+    let t = M.openSession(M.emptyTeam(), "2027-01-05", "conditioning").team; t = M.openSession(t, "2027-01-07", "practice").team;
+    assert.equal(M.kindOn(t, "2027-01-05"), "conditioning"); assert.equal(M.kindOn(t, "2027-01-06"), "practice");
+    const today = "2027-01-06";
+    assert.equal(M.offCalendar(t, "2027-01-05", "conditioning", today), null);
+    assert.deepEqual(M.offCalendar(t, "2027-01-05", "practice", today), { kind: "conditioning" });
+    assert.deepEqual(M.offCalendar(t, "2027-01-06", "practice", today), { kind: "" });
+    assert.equal(M.offCalendar(M.emptyTeam(), "2027-01-06", "practice", today), null, "no calendar kept: just open the day");
+    assert.equal(M.offCalendar(t, "2027-01-08", "practice", "2027-01-08"), null, "nothing ahead and no times: not a calendar");
+});

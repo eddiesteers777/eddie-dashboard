@@ -87,3 +87,14 @@ test("todayView: a practice today gives attendance count and runs owed", async (
     assert.deepEqual(w.owed, ["Sam"]);
     assert.equal(w.runsOwed, 2);
 });
+
+test("2026-12-28: the next conditioning day shows, and a day with both gives both", async () => {
+    const W = await import("../js/playbook/weekModel.js");
+    const s = (id, date, kind, time) => ({ id, date, kind, time, label: "", marks: {}, duty: {}, captain: "" });
+    const team = { runs: [], jobs: [], sessions: [s("s1", "2027-01-05", "conditioning", "15:30"), s("s2", "2027-01-07", "practice", "16:30"), s("s3", "2027-01-07", "conditioning", "9:30")] };
+    const v = W.weekView(team, new Date("2027-01-04T20:00:00"));
+    assert.equal(v.conditioning.when, "Tue Jan 5 · 3:30 PM"); assert.equal(v.empty, false); assert.equal(v.practice.id, "s2");
+    assert.equal(W.weekView({ ...team, sessions: team.sessions.slice(0, 1) }, new Date("2027-01-04T20:00:00")).empty, false);
+    assert.deepEqual(W.todayViews(team, [], new Date("2027-01-07T08:00:00")).map(x => x.kind), ["conditioning", "practice"], "earlier first");
+    assert.deepEqual(W.todayViews(team, [], new Date("2027-01-06T08:00:00")), []);
+});

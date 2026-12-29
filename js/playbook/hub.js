@@ -2,9 +2,10 @@ import "./shell.js";
 import { glance, dayLabel } from "./glance.js";
 import { KIND_LABELS, loadTeam } from "./teamModel.js";
 import { continueCard } from "./continueModel.js";
-import { weekView, todayView } from "./weekModel.js";
+import { weekView, todayViews } from "./weekModel.js";
 import { parseRoster } from "./rosterModel.js";
 import { parsePracticeList } from "./practiceModel.js";
+import { parseDays, dayKeyFor, totalSeconds, minutesFor } from "./conditioningModel.js";
 import { KEYS } from "./store.js";
 
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -32,8 +33,8 @@ function drawWeek() {
     const cards = [];
     // Practice or conditioning today: three steps for the field, first.
     const roster = parseRoster(read(KEYS.roster) || "") || [];
-    const t = todayView(team, roster);
-    if (t) {
+    const days = todayViews(team, roster), t = days[0] || null;
+    days.forEach((t, i) => {
         const plan = t.planId ? parsePracticeList(read(KEYS.practices) || "").find(x => x.id === t.planId) : null;
         const c = h("section", "wk-card wk-today");
         const kind = t.kind === "conditioning" ? "Conditioning" : "Practice";
@@ -48,14 +49,14 @@ function drawWeek() {
         };
         const attSub = !roster.length ? "Add your roster first" : t.marked ? `${t.came} of ${t.total} here` : "Everyone starts as here. Tap who isn't.";
         steps.append(
-            step(1, roster.length ? "playbook-team.html?today=1" : "playbook-roster.html", "Take attendance", attSub, roster.length ? `${t.marked ? t.came : "–"}/${t.total}` : "", !t.marked),
+            step(1, roster.length ? `playbook-team.html?kind=${t.kind}` : "playbook-roster.html", "Take attendance", attSub, roster.length ? `${t.marked ? t.came : "–"}/${t.total}` : "", !t.marked),
             t.kind === "conditioning"
                 ? step(2, "playbook-conditioning.html", "Run conditioning", "Your block, with the timer and beeps", "", !!t.marked)
                 : step(2, plan ? `playbook-run.html?plan=${encodeURIComponent(plan.id)}` : "playbook-practice.html", plan ? "Run practice" : "Plan today's practice", plan ? `${plan.practice.items.length} drills · ${plan.practice.total} min` : "No plan attached yet", "", !!t.marked),
-            step(3, "playbook-team.html#runsSec", "Make-up runs owed", t.owed.length ? t.owed.slice(0, 4).join(", ") + (t.owed.length > 4 ? ` +${t.owed.length - 4}` : "") : "Nobody owes a run", String(t.runsOwed))
+            ...(i < days.length - 1 ? [] : [step(3, "playbook-team.html#runsSec", "Make-up runs owed", t.owed.length ? t.owed.slice(0, 4).join(", ") + (t.owed.length > 4 ? ` +${t.owed.length - 4}` : "") : "Nobody owes a run", String(t.runsOwed))])
         );
         c.append(steps); cards.push(c);
-    }
+    });
     if (v.game) {
         const g = v.game, c = h("section", "wk-card game");
         c.append(h("div", "wk-k", (g.thisWeek ? "" : "Coming up · ") + (g.when || "Next game")), h("h2", "", g.title), h("div", "wk-count", g.count),
@@ -64,13 +65,25 @@ function drawWeek() {
         act.append(g.hasLineup ? link(`playbook-live.html?date=${g.date}`, "pb-btn pb-primary", "Game clock") : link(`playbook-game.html?date=${g.date}`, "pb-btn pb-primary", "Set lineup"), g.hasLineup ? link(`playbook-game.html?date=${g.date}`, "pb-btn", "Game plan") : link("playbook-season.html", "pb-btn", "Details"));
         c.append(act); cards.push(c);
     }
-    if (v.practice && !(t && t.kind === "practice" && v.practice.id === t.sid)) {
+    if (v.practice && !days.some(x => x.sid === v.practice.id)) {
         const p = v.practice, plan = p.planId ? parsePracticeList(read(KEYS.practices) || "").find(x => x.id === p.planId) : null;
         const c = h("section", "wk-card prac");
         c.append(h("div", "wk-k", p.thisWeek ? "Next practice" : "Coming up · next practice"), h("h2", "", p.when), h("div", "wk-meta", plan ? `${plan.name} · ${plan.practice.total} min` : "No plan yet"));
         const act = h("div", "wk-act");
         act.append(plan ? link(`playbook-run.html?plan=${encodeURIComponent(plan.id)}`, "pb-btn pb-primary", "Run practice") : link("playbook-practice.html", "pb-btn pb-primary", "Plan it"), link("playbook-season.html", "pb-btn", "Edit"));
         c.append(act); cards.push(c);
+    }
+    // The next conditioning day, with that weekday's block (2026-12-28: the night before said "Nothing scheduled").
+    if (v.conditioning && !days.some(x => x.sid === v.conditioning.id)) {
+        const p = v.conditioning, k = dayKeyFor(p.date), block = parseDays(read(KEYS.conditioning) || "")[k], n = block.length;
+        const c = h("section", "wk-card prac");
+        c.append(h("div", "wk-k", p.thisWeek ? "Next conditioning" : "Coming up · next conditioning"), h("h2", "", p.when),
+            h("div", "wk-meta", [p.note, n ? `${n} exercise${n === 1 ? "" : "s"} · about ${minutesFor(totalSeconds(block))} min` : "No block yet"].filter(Boolean).join(" · ")));
+        const act = h("div", "wk-act");
+        act.append(link(`playbook-conditioning.html?day=${k}`, "pb-btn pb-primary", n ? "Open the block" : "Plan it"), link("playbook-season.html", "pb-btn", "Edit"));
+        c.append(act);
+        const at = v.practice && !days.some(x => x.sid === v.practice.id) && v.practice.date > p.date ? cards.length - 1 : cards.length;
+        cards.splice(at, 0, c); // soonest first
     }
     if (v.empty && !t) {
         const c = h("section", "wk-card wk-empty");
@@ -81,7 +94,7 @@ function drawWeek() {
         if (all) all.open = true; // first visit: show what the tools are
     }
     // Nothing left this week but something later: say so first, so a game weeks away never reads as this week's.
-    if (!t && !v.empty && !(v.game && v.game.thisWeek) && !(v.practice && v.practice.thisWeek)) {
+    if (!t && !v.empty && !(v.game && v.game.thisWeek) && !(v.practice && v.practice.thisWeek) && !(v.conditioning && v.conditioning.thisWeek)) {
         const n = h("p", "wk-none", "Nothing else scheduled this week.");
         cards.unshift(n);
     }
