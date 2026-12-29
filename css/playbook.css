@@ -607,7 +607,15 @@ html.sb-typing .rn-dock{display:none}
 .rn-btns{display:flex;gap:8px;margin-top:12px}
 .rn-btns .pb-btn{flex:1 1 0;min-height:48px;padding:0 8px;white-space:nowrap}
 .rn-btns .rn-sq{flex:0 0 48px}
-.rn-btns .rn-wide{flex:1 1 100%}
+.pr-save{display:flex;gap:8px;flex-wrap:wrap}
+.pr-save .pb-btn{flex:1 1 auto;min-height:48px}
+.pr-limit{color:var(--pb-text);font-weight:600}
+.rn-btns .rn-go{flex:3 1 0}
+@media(max-width:480px){.rn-btns{flex-wrap:wrap}.rn-btns .pb-primary:not(.rn-go){flex:1 1 100%;min-height:52px}}
+.rn-undo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;color:var(--pb-muted)}
+.rn-undo[hidden]{display:none}
+.rn-undo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rn-undo .pb-btn{flex:0 0 auto;min-height:44px;padding:0 18px}
 @media(min-width:900px){.rn-run{flex-direction:row;align-items:flex-start;max-width:none}.rn-list{flex:1}.rn-dock{flex:0 0 400px;position:sticky;top:90px;bottom:auto}}
 @media print{.rn-dock{display:none}}
 /* Run practice v2 (2026-12-20, option A): drag handle, up next, end time, came-back card, saved list */

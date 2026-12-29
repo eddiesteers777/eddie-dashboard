@@ -1,5 +1,5 @@
 // Playbook practice planner: pure model (no DOM). Turns drills + today's limits into a timed plan.
-import { TOPICS } from "./drillModel.js";
+import { TOPICS, minuteLimit } from "./drillModel.js";
 
 export const EQUIPMENT = Object.freeze([
     ["goals", "Full-size goals"], ["smallGoals", "Small goals"], ["cones", "Cones"], ["pinnies", "Pinnies"], ["balls", "Enough balls"]
@@ -31,6 +31,7 @@ export function drillFits(drill, { players, equipment, gameInDays, recovery }) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // Make the planned minutes add up to `total` (grow or shrink fairly; drop drills only as a last resort).
+// An item with a `max` never grows past it (a drill's own limit, like 5 minutes of heading).
 export function fitMinutes(items, total) {
     let out = items.map(i => ({ ...i }));
     const sum = () => out.reduce((a, i) => a + i.minutes, 0);
@@ -43,7 +44,7 @@ export function fitMinutes(items, total) {
     guard = 0;
     const order = out.map((_, i) => i).reverse(); // extra time goes to the last blocks first (the game-like ones)
     while (sum() < total && guard++ < 500) {
-        const idx = order.find(i => out[i].minutes < MAX_ITEM);
+        const idx = order.find(i => out[i].minutes < (out[i].max || MAX_ITEM));
         if (idx === undefined) break;
         out[idx].minutes += 1;
         order.push(order.shift()); // rotate so growth is shared
@@ -68,7 +69,7 @@ export function suggestPlan({ drills, total = 75, players = 18, equipment, focus
         return null;
     };
     const items = [];
-    const add = d => d && items.push({ drillId: d.id, minutes: d.minutes });
+    const add = d => d && items.push(planItem(d));
     add(pick("Warm-up", "warm-up"));
     const n = total <= 45 ? 1 : total <= 60 ? 2 : total <= 80 ? 3 : 4;
     const wanted = (focus.length ? focus : ["Passing", "Possession", "Finishing", "Defending"]).slice(0, n);
@@ -79,7 +80,7 @@ export function suggestPlan({ drills, total = 75, players = 18, equipment, focus
     mid.forEach(add);
     add(pick(gameInDays === 1 ? ["Set pieces", "Tactical shape", "Small-sided"] : ["Small-sided", "Transitions", "Possession"], "closing game"));
     if (gameInDays === 1) notes.push("Game tomorrow: no high-intensity drills, finishing on set pieces and shape.");
-    return { items: fitMinutes(items, total), notes };
+    return { items: fitMinutes(items, total).map(({ drillId, minutes }) => ({ drillId, minutes })), notes };
 }
 
 export const planTotal = items => items.reduce((a, i) => a + i.minutes, 0);
@@ -106,7 +107,8 @@ export function moveItem(items, index, dir) {
     return out;
 }
 export const removeItem = (items, index) => items.filter((_, i) => i !== index);
-export const addItem = (items, drill) => [...items, { drillId: drill.id, minutes: drill.minutes }];
+const planItem = drill => { const max = minuteLimit(drill); return max ? { drillId: drill.id, minutes: Math.min(drill.minutes, max), max } : { drillId: drill.id, minutes: drill.minutes }; };
+export const addItem = (items, drill) => { const { drillId, minutes } = planItem(drill); return [...items, { drillId, minutes }]; };
 
 // Every piece of equipment the plan uses, as readable names.
 export function planEquipment(items, drillsById) {
@@ -146,6 +148,29 @@ export function savePractice(list, practice, id, now = Date.now()) {
     if (id && list.some(p => p.id === id)) return { id, list: list.map(p => (p.id === id ? { ...p, name, updatedAt: now, practice } : p)) };
     const nid = "p" + (1 + Math.max(0, ...list.map(p => Number(p.id.slice(1)) || 0)));
     return { id: nid, list: [{ id: nid, name, updatedAt: now, practice }, ...list].slice(0, 100) };
+}
+// The plan to run for a saved practice (2026-12-28). While it is the one open in the planner, that is what
+// the planner shows, saved or not, so a drill cut at the field is gone from the run too. A copy that was
+// moved to another day is the next practice, not this one.
+export function planInUse(list, id, draft, openId, today = "") {
+    const hit = (list || []).find(p => p.id === id);
+    if (!hit) return null;
+    const open = openId === id && draft && draft.items.length > 0 && (draft.date === hit.practice.date || draft.date === today);
+    return open ? { ...hit, name: draft.title || hit.name, practice: draft } : hit;
+}
+// Read what is saved in this browser. get(key) gives the saved text; keys = { practices, practice, practiceId }.
+export function readPlan(get, keys, id, today = "") {
+    let draft = null;
+    try { draft = parsePractice(JSON.parse(get(keys.practice) || "null")); } catch { /* a broken draft is no draft */ }
+    return planInUse(parsePracticeList(get(keys.practices) || ""), id, draft, get(keys.practiceId) || "", today);
+}
+// A new practice gets a name you can tell apart: "Practice", then "Practice, Thu Jan 7", then "... 2".
+export function freshName(list, title, dayText = "") {
+    const taken = new Set((list || []).map(p => p.name)), base = title || "Practice";
+    if (!taken.has(base)) return base;
+    const dated = dayText && !base.endsWith(", " + dayText) ? `${base.slice(0, 44)}, ${dayText}` : base;
+    if (!taken.has(dated)) return dated;
+    for (let n = 2; ; n++) { const t = `${dated.slice(0, 55)} ${n}`; if (!taken.has(t)) return t; }
 }
 export const deletePractice = (list, id) => list.filter(p => p.id !== id);
 export function parsePracticeList(text) {
