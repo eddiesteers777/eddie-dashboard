@@ -341,3 +341,16 @@ test("5-10-5 on the team view", async () => {
     const nb = P.recentBests(data);
     assert.deepEqual(nb.map(b => `${b.name} ${b.what} ${b.now} ${b.was}`).sort(), ["Ava 5-10-5 5.60 5.90", "Eli 5-10-5 6.00 6.10"]);
 });
+
+test("skill tests: who is on the list and who is left off always adds up to the roster", () => {
+    const st = K.setEntry(K.emptySkills(), "juggle", "r6", "2027-01-20", 12);
+    const roster = [{ id: "r1", name: "Ava" }, { id: "r2", name: "Eli", status: "out" }, { id: "r3", name: "Sam" }, { id: "r4", name: "New", here: true }, { id: "r5", name: "Leo", here: false }, { id: "r6", name: "Max" }];
+    // r8 and r9 were deleted from the roster after attendance; Eli is marked here but Out.
+    const sessions = [{ date: "2027-01-20", marks: { r1: "here", r2: "here", r3: "absent", r6: "absent", r8: "here", r9: "here" } }, { date: "2027-01-20", cancelled: true, marks: { r3: "here" } }];
+    const who = K.whoTests({ roster, sessions, st, date: "2027-01-20", today: "2027-01-20" });
+    assert.deepEqual(who.list.map(p => p.name), ["Ava", "New", "Max"]);
+    assert.equal(K.whoLine(who), "3 players, from attendance. Left off: Eli (out), Sam (absent), Leo (not here).");
+    // an older day ignores today's check box; no attendance leaves only Out off
+    assert.equal(K.whoLine(K.whoTests({ roster, sessions, st, date: "2027-01-13", today: "2027-01-20" })), "5 players. Left off: Eli (out).");
+    assert.equal(K.whoLine(K.whoTests({ roster: [], sessions, st, date: "2027-01-20", today: "2027-01-20" })), "");
+});

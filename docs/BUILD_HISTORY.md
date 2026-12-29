@@ -1040,3 +1040,6 @@ The name column on Players stays put while the numbers scroll sideways, the Game
 
 ## 2026-12-28: Playbook roster, same name twice (branch `claude/project-thread-r4gssa`, no rules change)
 Adding a name already on the roster (quick add, paste, More, Add player, or a rename) asks first. A paste with some new names offers "Add only the N new". Sample players don't count (`splitRepeats` in `rosterModel.js`).
+
+## 2026-12-28: Playbook skill tests, who is left off (branch `claude/project-thread-r4gssa`, no rules change)
+The Skills page names who is left off and why, instead of a count that was wrong once a player was Out or deleted (`whoTests` / `whoLine` in `skillModel.js`, same rule as the Game page). Players with no mark yet are on the list, a number already typed keeps its row, and "Show everyone" brings back a late arrival.

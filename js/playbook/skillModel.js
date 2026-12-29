@@ -98,3 +98,27 @@ export function mergeSkills(mine, theirs) {
     return { skills: skills.slice(0, MAX_SKILLS), entries: [...mine.entries, ...theirs.entries.filter(e => !have.has(key(e)))].slice(-MAX_ENTRIES) };
 }
 export const remapSkills = (st, to) => ({ ...st, entries: st.entries.map(e => ({ ...e, r: to(e.r) || e.r })) });
+
+// Who is tested on a day, and who is left off and why (2026-12-28 audit: the count could be wrong, or below
+// zero, once a player was Out or deleted). Same rule as the Game page: here or late is in, absent or
+// excused is not, and a player with no mark that day goes by "Here today" on the roster (today only).
+// Someone marked Out is left off. A number already typed that day always keeps its row.
+// -> { list, left: [{ name, why }], marked: true when attendance was taken }
+export function whoTests({ roster, sessions, st, date, today }) {
+    const held = sessions.filter(s => s.date === date && !s.cancelled && Object.keys(s.marks || {}).length);
+    const list = [], left = [];
+    for (const p of roster) {
+        const marks = held.map(s => s.marks[p.id]).filter(Boolean);
+        const why = p.status === "out" ? "out"
+            : marks.some(m => m === "here" || m === "late") ? ""
+            : marks.length ? marks[marks.length - 1]
+            : date === today && p.here === false ? "not here" : "";
+        if (!why || st.entries.some(e => e.r === p.id && e.d === date)) list.push(p); else left.push({ name: p.name, why });
+    }
+    return { list, left, marked: held.length > 0 };
+}
+export function whoLine({ list, left, marked }) {
+    if (!list.length && !left.length) return "";
+    const names = left.slice(0, 4).map(p => `${p.name} (${p.why})`).join(", ") + (left.length > 4 ? ` and ${left.length - 4} more` : "");
+    return `${list.length} ${list.length === 1 ? "player" : "players"}${marked ? ", from attendance" : ""}.${left.length ? ` Left off: ${names}.` : ""}`;
+}

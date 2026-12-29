@@ -10,17 +10,11 @@ const params = new URLSearchParams(location.search);
 let skill = K.skillOf(data.skills, params.get("skill")) ? params.get("skill") : data.skills.skills[0]?.id || "";
 $("skDate").value = T.todayKey();
 
-// Who is tested: on a day attendance was taken, the players marked here or late; otherwise everyone
-// not marked Out on the roster.
+// Who is tested is whoTests in skillModel.js; "Show everyone" adds the players it leaves off (someone turned up late).
+let everyone = false;
 function players() {
-    const date = $("skDate").value;
-    const marked = data.team.sessions.filter(s => s.date === date && !s.cancelled && Object.keys(s.marks || {}).length);
-    const out = new Set(data.roster.filter(p => p.status === "out").map(p => p.id));
-    if (marked.length) {
-        const here = new Set(marked.flatMap(s => Object.entries(s.marks).filter(([, m]) => m === "here" || m === "late").map(([r]) => r)));
-        return { list: data.roster.filter(p => here.has(p.id) && !out.has(p.id)), from: "attendance", left: data.roster.length - here.size };
-    }
-    return { list: data.roster.filter(p => !out.has(p.id)), from: "roster", left: out.size };
+    const who = K.whoTests({ roster: data.roster, sessions: data.team.sessions, st: data.skills, date: $("skDate").value, today: data.today });
+    return everyone ? { ...who, list: data.roster } : who;
 }
 
 function drawChips() {
@@ -39,7 +33,9 @@ function draw() {
     $("skHint").textContent = s ? s.hint : "Add a skill to test below.";
     const date = $("skDate").value;
     const who = players();
-    $("skWho").textContent = !s ? "" : who.from === "attendance" ? `${who.list.length} here, from attendance${who.left ? `. ${who.left} left off` : ""}.` : `${who.list.length} players${who.left ? `, ${who.left} out left off` : ""}.`;
+    $("skWho").textContent = !s ? "" : everyone ? `All ${who.list.length} players.` : K.whoLine(who);
+    $("skAll").hidden = !s || !who.left.length;
+    $("skAll").textContent = everyone ? "Hide players left off" : "Show everyone";
     const list = $("skList"); list.replaceChildren();
     $("skEmpty").hidden = data.roster.length > 0;
     list.hidden = !s || !who.list.length;
@@ -102,5 +98,6 @@ $("skAddForm").onsubmit = e => {
     if (!saveSkills(data.skills)) return toast("Couldn't save on this device");
     e.target.reset(); draw(); toast("Skill added");
 };
-$("skDate").onchange = () => draw();
+$("skDate").onchange = () => { everyone = false; draw(); };
+$("skAll").onclick = () => { everyone = !everyone; draw(); };
 draw();
