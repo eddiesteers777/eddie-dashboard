@@ -22,12 +22,12 @@ function draw() {
     const out = [];
 
     const s = P.season(data);
-    if (s.games || s.next) {
+    if (s.games) { // no empty record before the first saved game (2026-12-29)
         const strip = h("section", "pd-strip");
         const cell = (k, v, sub, cls) => { const c = h("div", "pd-cell"); c.append(h("span", "pd-k", k), h("b", cls || "", v), h("small", "", sub)); return c; };
         strip.append(
-            cell("Record", s.games ? `${s.w}–${s.l}–${s.t}` : "–", s.games ? "won, lost, tied" : "no games saved"),
-            cell("Goals", s.games ? `${s.gf}–${s.ga}` : "–", "for, against"),
+            cell("Record", `${s.w}–${s.l}–${s.t}`, "won, lost, tied"),
+            cell("Goals", `${s.gf}–${s.ga}`, "for, against"),
             s.next ? cell("Next game", dayWord(s.next), [s.next.opp ? (s.next.away ? "at " : "vs ") + s.next.opp : "", timeText(s.next.time)].filter(Boolean).join(", ") || P.shortDate(s.next.date), "pd-gold") : cell("Next game", "–", "none on the schedule")
         );
         out.push(strip);
@@ -86,7 +86,7 @@ function draw() {
         s5.append(chips); out.push(s5);
     }
 
-    out.push(link("playbook-players.html", "pb-btn pb-primary pd-all", `See all ${data.roster.length} players`));
+    out.push(link("playbook-players.html", "pb-btn pd-all", `See all ${data.roster.length} players`));
     box.replaceChildren(...out);
 }
 try { draw(); } catch (e) { console.warn("Southbound: Playbook dashboard.", e); }

@@ -1,7 +1,7 @@
 // Southbound Playbook home ("This week"): what is next, from the team schedule (pure; tests/playbookWeek.test.mjs).
 // Dates are "YYYY-MM-DD" and times "HH:MM" in the coach's own time.
 import { todayKey, pendingRuns, gameNo } from "./teamModel.js";
-import { nextGame, opponent, daysBetween, addDays } from "./seasonModel.js";
+import { nextGame, opponent, daysBetween, addDays, weekStart, isGame } from "./seasonModel.js";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -65,6 +65,33 @@ export function todayViews(team, roster, now = new Date()) {
         .sort((a, b) => (a.time || "99").padStart(5, "0").localeCompare((b.time || "99").padStart(5, "0"))).map(s => dayView(team, roster, s));
 }
 export const todayView = (team, roster, now = new Date()) => todayViews(team, roster, now)[0] || null;
+const KINDS = ["practice", "conditioning", "game"];
+const byTime = (a, b) => (a.time || "99").padStart(5, "0").localeCompare((b.time || "99").padStart(5, "0")) || gameNo(a) - gameNo(b);
+// One day for the Week page (2026-12-29): its practices, conditioning and games, earliest first, cancelled ones too.
+export function dayViews(team, roster, date) {
+    return team.sessions.filter(s => s.date === date && KINDS.includes(s.kind)).sort(byTime).map(s => {
+        const opp = opponent(s);
+        return { ...dayView(team, roster, s), cancelled: !!s.cancelled, ...(isGame(s) ? { n: gameNo(s), title: opp ? `${s.site === "away" ? "at" : "vs"} ${opp}` : "Game", arrive: s.arrive ? timeText(s.arrive) : "", where: where(s), hasLineup: !!s.game && s.game.lineups.flat().some(Boolean) } : {}) };
+    });
+}
+// The seven days on the strip, Monday first, each with the kinds on it (cancelled ones left out).
+export function weekStrip(team, date) {
+    const mon = weekStart(date);
+    return Array.from({ length: 7 }, (_, i) => { const d = addDays(mon, i); return { date: d, kinds: [...new Set(team.sessions.filter(s => s.date === d && KINDS.includes(s.kind) && !s.cancelled).sort(byTime).map(s => s.kind))] }; });
+}
+// What is next after the picked day, one line each: the next game first, then the soonest other days, up to `max`.
+export function comingUp(team, date, { today = date, played, max = 1 } = {}) {
+    const after = date > today ? date : today, from = addDays(after, 1);
+    const g = nextGame(team, from, played)?.session;
+    const next = k => team.sessions.filter(s => s.kind === k && !s.cancelled && s.date >= from).sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b))[0];
+    const rest = [next("practice"), next("conditioning")].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b));
+    return [g, ...rest].filter(Boolean).slice(0, max).sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b)).map(s => {
+        const days = daysBetween(today, s.date), opp = opponent(s);
+        return { id: s.id, kind: s.kind, date: s.date, planId: s.planId || "", note: s.note || "", time: timeText(s.time), days,
+            lead: isGame(s) ? `${days} ${days === 1 ? "day" : "days"}` : days < 7 ? DAYS[new Date(s.date + "T12:00:00").getDay()] : dayText(s.date).slice(4),
+            title: isGame(s) ? (opp ? `${s.site === "away" ? "at" : "vs"} ${opp}` : "Game") : s.kind === "conditioning" ? "Conditioning" : "Practice" };
+    });
+}
 function dayView(team, roster, s) {
     const ids = new Set(roster.map(p => p.id));
     const marks = Object.entries(s.marks || {}).filter(([rid]) => ids.has(rid));

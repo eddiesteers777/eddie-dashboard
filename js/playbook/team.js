@@ -15,7 +15,8 @@ let team = readTeam(), roster = readRoster();
 // The scheduled day decides the kind: a conditioning day opens as conditioning, a game day as the game.
 let day = { date: T.todayKey(), kind: T.kindForDate(team, T.todayKey()) };
 // A day with both practice and conditioning: the Week page asks for one by name.
-{ const k = new URLSearchParams(location.search).get("kind"); if (k && T.findSession(team, day.date, k)) day.kind = k; }
+// It can also ask for an earlier day (2026-12-29).
+{ const q = new URLSearchParams(location.search), k = q.get("kind"), d = q.get("date"); if (d && d < day.date && T.sortedSessions(team).some(s => s.date === d)) day = { date: d, kind: T.kindForDate(team, d) }; if (k && T.findSession(team, day.date, k)) day.kind = k; }
 let pickJob = null, contacts = {}, conRid = null;
 try { contacts = T.parseContacts(localStorage.getItem(KEYS.contacts) || ""); } catch {}
 

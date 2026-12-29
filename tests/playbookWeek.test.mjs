@@ -97,3 +97,20 @@ test("2026-12-28: the next conditioning day shows, and a day with both gives bot
     assert.deepEqual(W.todayViews(team, [], new Date("2027-01-07T08:00:00")).map(x => x.kind), ["conditioning", "practice"], "earlier first");
     assert.deepEqual(W.todayViews(team, [], new Date("2027-01-06T08:00:00")), []);
 });
+
+test("2026-12-29: the week strip, one day's list and what is coming up", async () => {
+    const W = await import("../js/playbook/weekModel.js");
+    const s = (id, date, kind, time, x = {}) => ({ id, date, kind, time, label: "", marks: {}, duty: {}, captain: "", ...x });
+    const team = { runs: [], jobs: [], sessions: [s("p1", "2027-02-01", "practice", "15:30"), s("p2", "2027-02-02", "practice", "15:30", { cancelled: true }), s("g2", "2027-02-04", "game", "18:00", { opp: "West", n: 2 }), s("g1", "2027-02-04", "game", "9:00", { opp: "East", site: "away" }), s("c1", "2027-02-04", "conditioning", "07:00"), s("p3", "2027-02-08", "practice", "15:30"), s("g3", "2027-02-09", "game", "17:00", { opp: "North" })] };
+    const strip = W.weekStrip(team, "2027-02-04");
+    assert.deepEqual([strip[0].date, strip[6].date], ["2027-02-01", "2027-02-07"]);
+    assert.deepEqual(strip.map(d => d.kinds.join("+")), ["practice", "", "", "conditioning+game", "", "", ""], "a cancelled practice has no dot");
+    const day = W.dayViews(team, [{ id: "a", name: "Eli" }], "2027-02-04");
+    assert.deepEqual(day.map(d => d.sid), ["c1", "g1", "g2"], "earliest first");
+    assert.equal(day[1].title, "at East"); assert.equal(day[2].n, 2); assert.equal(day[1].hasLineup, false);
+    assert.equal(W.dayViews(team, [], "2027-02-02")[0].cancelled, true);
+    assert.deepEqual(W.comingUp(team, "2027-02-04").map(x => [x.id, x.lead]), [["g3", "5 days"]]);
+    assert.deepEqual(W.comingUp(team, "2027-02-04", { max: 3 }).map(x => [x.id, x.lead]), [["p3", "Mon"], ["g3", "5 days"]], "soonest first");
+    assert.deepEqual(W.comingUp(team, "2027-02-01", { today: "2027-02-04" }).map(x => x.id), ["g3"], "a past day still looks ahead of today");
+    assert.deepEqual(W.comingUp(team, "2027-02-09"), []);
+});

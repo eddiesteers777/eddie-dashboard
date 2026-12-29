@@ -1069,3 +1069,11 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Computer: the calendar is wider, each event shows its name on one line and its time under it ("Away 5pm"), conditioning reads "Cond.".
 - Every size: game day says "Today", not "0 days". Every Playbook page scrolls its tab row so the current tab shows (`nav.js`).
 - Checked in Chromium with made-up data: signed out and a stand-in coach, 375 to 1280 wide, light and dark, empty and full, 5- and 6-week months, add a game from the sheet, widen the window. Static tests pass. Not run: a real iPhone, Eddie's account, smoke, full a11y, rules tests. On a very short phone screen (553 tall) the last weeks need a scroll.
+
+## 2026-12-29: Playbook Week page, week strip then today (branch `claude/project-thread-r4gssa`, no rules change)
+
+- Eddie picked option B of three mock-ups. `playbook.html` opens with seven day buttons (`#wkStrip`, a dot per practice, conditioning or game), the picked day's heading beside the More button, its cards, then the next game as one line. An empty day shows up to three coming lines. Pure rules in `js/playbook/weekModel.js` (`dayViews`, `weekStrip`, `comingUp`), drawing in `hub.js`.
+- Game day has steps like practice: attendance, lineup, game clock. A second game that day skips attendance. A finished game shows "Game saved".
+- Past days show who came and link to that day's attendance (`playbook-team.html?date=&kind=`, earlier days only). Season takes `?date=…&open` and `?paste`, then cleans the address.
+- The record strip waits for the first saved game. The tool list under "What's in the Playbook" shows only signed out (Quick tools has the same links). Signed out with a schedule, the title is small and the sign-in note sits at the bottom.
+- Checked in Chromium with made-up data: signed out and a stand-in coach, 375 to 1280 wide, light and dark, empty, practice, conditioning, game and day-off weeks. Static tests pass. Not run: a real iPhone, Eddie's account, smoke, full a11y, rules tests.

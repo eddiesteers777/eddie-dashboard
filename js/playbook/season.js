@@ -390,4 +390,10 @@ function wire() {
     window.addEventListener("pageshow", () => { team = readTeam(); today = T.todayKey(); render(); });
 }
 { const n = S.nextGame(team, today, played()); if (n && !team.sessions.some(s => s.date === today && s.kind !== "other")) selected = n.session.date; }
+// Links from the Week page: ?date=2027-02-04&open shows that day, ?paste opens the schedule box. The address is then
+// cleaned, so a refresh or Back doesn't open it again.
+const ask = new URLSearchParams(location.search);
+if (/^\d{4}-\d{2}-\d{2}$/.test(ask.get("date") || "") && !Number.isNaN(Date.parse(ask.get("date") + "T12:00:00"))) selected = ask.get("date");
 wire(); render();
+if (ask.has("paste")) openPaste(); else if (ask.has("open")) revealDay();
+if (ask.size) history.replaceState(null, "", location.pathname);
