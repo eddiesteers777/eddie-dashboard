@@ -67,29 +67,41 @@ export function duplicateNumbers(list) {
     return [...by].filter(([, n]) => n.length > 1).map(([num, names]) => ({ num, names }));
 }
 
-// "Marcus 10 MID" lines -> players. Number and position are optional, in any order after the name.
+// "Marcus 10 MID" lines -> players. Number and position are optional, before or after the name
+// ("10 Marcus", "#10 Marcus", "10. Marcus", "GK Sam"; 2026-12-28 audit). With a number on both sides,
+// the one after the name is the shirt ("1. Marcus 10"). Lines numbered 1. 2. 3. are a list, not shirts.
 // Several players can share a line when separated by commas or semicolons ("Marcus, Eli 7, Sam GK").
 // A spreadsheet paste works too (tabs count as spaces).
+const BULK_POS = ["GK", "DEF", "MID", "FWD"];
+const isNum = w => /^#?\d{1,2}$/.test(w), isPos = w => BULK_POS.includes(w.toUpperCase());
+const LISTED = /^\s*(\d{1,2})[.)]\s*(?=[^\s\d.)])/;
 export function parseBulk(text) {
     const out = [];
-    for (const raw of String(text || "").split("\n")) {
-        // A piece that is only a number or position ("4", "def") belongs to the name before it.
+    let lines = String(text || "").split("\n").filter(l => l.trim());
+    if (lines.length > 1 && lines.every((l, i) => Number((l.match(LISTED) || [])[1]) === i + 1)) lines = lines.map(l => l.replace(LISTED, ""));
+    for (const raw of lines) {
+        // A piece that is only a number or position ("4", "def") belongs to the name before it. On a line
+        // that starts with one ("10, Marcus, 7, Eli"), a number belongs to the name after it.
         const chunks = [];
+        let wait = "", first = null;
         for (const c of raw.split(/[;,]/)) {
             const t = c.trim();
             if (!t) continue;
-            const detail = t.split(/\s+/).every(w => /^#?\d{1,2}$/.test(w) || ["GK", "DEF", "MID", "FWD"].includes(w.toUpperCase()));
-            if (detail && chunks.length) chunks[chunks.length - 1] += " " + t; else chunks.push(t);
+            const words = t.split(/\s+/), detail = words.every(w => isNum(w) || isPos(w));
+            if (first === null) first = detail;
+            if (!detail) { chunks.push(wait ? wait + " " + t : t); wait = ""; }
+            else if (!chunks.length || (first && words.some(isNum))) wait = wait ? wait + " " + t : t;
+            else chunks[chunks.length - 1] += " " + t;
         }
+        if (wait && chunks.length) chunks[chunks.length - 1] += " " + wait;
         for (const chunk of chunks) {
-            const tokens = chunk.trim().split(/\s+/).filter(Boolean);
-            if (!tokens.length) continue;
+            // "10. Marcus", "10) Marcus", "10-Marcus", "#10: Marcus" -> "10 Marcus"
+            const tokens = chunk.replace(/^#?(\d{1,2})\s*[.):\u2013-]\s*(?=[^\s\d])/, "$1 ").split(/\s+/).filter(t => t && !/^[-\u2013]$/.test(t));
             let num = null, pos = "Any";
             const name = [];
             for (const t of tokens) {
-                const up = t.toUpperCase().replace(/^#/, "");
-                if (/^\d{1,2}$/.test(up) && name.length) num = Number(up);
-                else if (name.length && ["GK", "DEF", "MID", "FWD"].includes(up)) pos = up;
+                if (isNum(t)) num = Number(t.replace("#", ""));
+                else if (isPos(t)) pos = t.toUpperCase();
                 else name.push(t);
             }
             if (name.length) out.push({ name: name.join(" "), num, pos });

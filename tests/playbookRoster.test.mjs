@@ -22,3 +22,18 @@ test("here today lasts one day; Out stays", async () => {
     const again = X.serializeRoster(X.setHere(next, "r1", false), "2027-01-19");
     assert.equal(X.parseRoster(again, "2027-01-19")[0].here, false);
 });
+
+test("a pasted team keeps the number when it comes before the name", async () => {
+    const { parseBulk } = await import("../js/playbook/rosterModel.js");
+    const short = t => parseBulk(t).map(p => `${p.name}|${p.num}|${p.pos}`);
+    for (const t of ["10 Marcus", "#10 Marcus", "10. Marcus", "10) Marcus", "10-Marcus", "10 - Marcus", "#10: Marcus", "10\tMarcus", "10, Marcus", "Marcus 10", "Marcus - 10", "1. Marcus 10"])
+        assert.deepEqual(short(t), ["Marcus|10|Any"], t);
+    assert.deepEqual(short("10 Marcus MID\n7 Eli\r\nGK Sam 1"), ["Marcus|10|MID", "Eli|7|Any", "Sam|1|GK"]);
+    assert.deepEqual(short("10 Marcus, 7 Eli, Sam GK"), ["Marcus|10|Any", "Eli|7|Any", "Sam|null|GK"]);
+    assert.deepEqual(short("10, Marcus, MID, 7, Eli"), ["Marcus|10|MID", "Eli|7|Any"]);
+    assert.deepEqual(short("Marcus, 10, mid\nEli, 7"), ["Marcus|10|MID", "Eli|7|Any"]);
+    assert.deepEqual(short("1. Marcus\n2. Eli\n3. Martin P 15"), ["Marcus|null|Any", "Eli|null|Any", "Martin P|15|Any"]);
+    assert.deepEqual(short("10. Marcus\n7. Eli"), ["Marcus|10|Any", "Eli|7|Any"]);
+    assert.deepEqual(short("10\nGK\n"), [], "a number alone is not a player");
+    assert.deepEqual(short("0 Sam\nMartin M\nAnne-Marie 4"), ["Sam|0|Any", "Martin M|null|Any", "Anne-Marie|4|Any"]);
+});

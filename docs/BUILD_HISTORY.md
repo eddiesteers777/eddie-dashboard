@@ -1034,3 +1034,6 @@ The second list from Eddie's Playbook audit, on his yes: eight problems to fix b
 
 ## 2026-12-28: Playbook stats table on a phone (branch `claude/project-thread-r4gssa`, no rules change)
 The name column on Players stays put while the numbers scroll sideways, the Games table on a player's page has space between Min, G and A, and the player page's "All players" and "Run a skill test" links are 44px tall. Signed in, "All players" is a link again (`boot.js` had flattened it to text).
+
+## 2026-12-28: Playbook roster paste, number first (branch `claude/project-thread-r4gssa`, no rules change)
+`parseBulk` reads "10 Marcus", "#10 Marcus", "10. Marcus" and "GK Sam" as well as "Marcus 10 GK". Lines numbered 1. 2. 3. are treated as a list, not shirt numbers. A number on its own line is no longer added as a player.
