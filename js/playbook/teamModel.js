@@ -25,6 +25,19 @@ export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMo
 
 // ---- sessions ----
 export function findSession(team, date, kind) { return team.sessions.find(s => s.date === date && s.kind === kind) || null; }
+// What attendance opens as on a date: what is on the schedule that day (cancelled days don't count).
+export function kindForDate(team, date) {
+    const on = team.sessions.filter(s => s.date === date && !s.cancelled).map(s => s.kind);
+    return ["practice", "conditioning", "game", "other"].find(k => on.includes(k)) || "practice";
+}
+// Taking attendance on a day that isn't on the schedule adds that day to the season. Says so first
+// (2026-12-28 audit). Quiet for a coach who keeps no schedule.
+export function offSchedule(team, date, kind) {
+    if (findSession(team, date, kind)) return null;
+    if (!team.sessions.some(s => s.kind !== "other" && (s.time || s.opp || s.planId || s.note))) return null;
+    const other = team.sessions.find(s => s.date === date && !s.cancelled);
+    return { other: other ? other.kind : "" };
+}
 export function openSession(team, date, kind = "practice") {
     if (!isDate(date) || !KINDS.includes(kind)) return { team, id: null };
     const have = findSession(team, date, kind);

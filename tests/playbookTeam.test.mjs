@@ -178,3 +178,19 @@ test("quick attendance: first tap marks everyone here and the tapped player late
     t = T.quickTap(t, o.id, ["p1", "p2", "p3"], "p2");
     assert.equal(t.sessions[0].marks.p2, "here");
 });
+
+// ---- 2026-12-28 audit ----
+test("attendance opens as what is scheduled that day, and warns before adding a day", () => {
+    const team = { ...T.emptyTeam(), sessions: [
+        { id: "s1", date: "2027-01-05", kind: "conditioning", label: "", marks: {}, duty: {}, captain: "", time: "15:30" },
+        { id: "s2", date: "2027-01-19", kind: "practice", label: "", marks: {}, duty: {}, captain: "", time: "15:30", cancelled: true },
+        { id: "s3", date: "2027-02-05", kind: "game", label: "", marks: {}, duty: {}, captain: "", opp: "Pelham" }
+    ] };
+    assert.equal(T.kindForDate(team, "2027-01-05"), "conditioning");
+    assert.equal(T.kindForDate(team, "2027-02-05"), "game");
+    assert.equal(T.kindForDate(team, "2027-01-17"), "practice");
+    assert.equal(T.offSchedule(team, "2027-01-05", "conditioning"), null);
+    assert.deepEqual(T.offSchedule(team, "2027-01-05", "practice"), { other: "conditioning" });
+    assert.deepEqual(T.offSchedule(team, "2027-01-17", "practice"), { other: "" });
+    assert.equal(T.offSchedule(T.emptyTeam(), "2027-01-17", "practice"), null); // no schedule kept: no warning
+});

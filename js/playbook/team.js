@@ -10,12 +10,8 @@ const readTeam = () => { try { return T.loadTeam(localStorage.getItem(KEYS.team)
 const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.roster) || "") || []; } catch { return []; } };
 
 let team = readTeam(), roster = readRoster();
-let day = { date: T.todayKey(), kind: "practice" };
-// Today's scheduled day decides the kind (a conditioning day opens as conditioning, a game day as the game).
-{
-    const today = team.sessions.filter(x => x.date === day.date && !x.cancelled);
-    if (!today.some(x => x.kind === "practice")) { const k = today.find(x => x.kind === "conditioning") || today.find(x => x.kind === "game"); if (k) day.kind = k.kind; }
-}
+// The scheduled day decides the kind: a conditioning day opens as conditioning, a game day as the game.
+let day = { date: T.todayKey(), kind: T.kindForDate(team, T.todayKey()) };
 let pickJob = null, contacts = {}, conRid = null;
 try { contacts = T.parseContacts(localStorage.getItem(KEYS.contacts) || ""); } catch {}
 
@@ -50,6 +46,12 @@ function render() {
     $("printTitle").textContent = `${T.KIND_LABELS[day.kind]} · ${fmt(day.date)}${s && s.label ? " · " + s.label : ""}`;
     const unmarked = roster.length - c.here - c.late - c.absent - c.excused;
     $("counts").textContent = [`${c.here} here`, c.late && `${c.late} late`, c.absent && `${c.absent} absent`, c.excused && `${c.excused} excused`, unmarked > 0 && `${unmarked} not marked`].filter(Boolean).join(" · ");
+
+    const off = T.offSchedule(team, day.date, day.kind), warn = $("offDay"), what = T.KIND_LABELS[day.kind].toLowerCase();
+    warn.hidden = !off;
+    warn.textContent = !off ? "" : off.other
+        ? `${fmt(day.date)} is on the schedule as ${off.other === "other" ? "something else" : off.other}. Marking a player here adds a separate ${what} to your season.`
+        : `Nothing is scheduled on ${fmt(day.date)}. Marking a player adds ${what === "other" ? "a day" : "a " + what} to your season.`;
 
     const past = $("past"); past.replaceChildren(new Option("Choose…", ""));
     for (const x of T.sortedSessions(team).filter(x => x.date <= T.todayKey())) { // earlier days only, not games scheduled ahead
@@ -178,7 +180,7 @@ function wire() {
         save(r.team); toast("Sample team removed");
     };
     for (const k of T.KINDS) $("kind").add(new Option(T.KIND_LABELS[k], k));
-    $("date").onchange = e => { if (e.target.value) { day.date = e.target.value; render(); } };
+    $("date").onchange = e => { if (e.target.value) { day = { date: e.target.value, kind: T.kindForDate(team, e.target.value) }; render(); } };
     $("kind").onchange = e => { day.kind = e.target.value; render(); };
     $("past").onchange = e => { const s = team.sessions.find(x => x.id === e.target.value); if (s) { day = { date: s.date, kind: s.kind }; render(); } };
     $("label").onchange = e => { if (!e.target.value.trim() && !current()) return; const sid = ensure(); save(T.setLabel(team, sid, e.target.value)); };
