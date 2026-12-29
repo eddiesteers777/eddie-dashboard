@@ -1,6 +1,6 @@
 // Southbound Playbook home ("This week"): what is next, from the team schedule (pure; tests/playbookWeek.test.mjs).
 // Dates are "YYYY-MM-DD" and times "HH:MM" in the coach's own time.
-import { todayKey } from "./teamModel.js";
+import { todayKey, pendingRuns } from "./teamModel.js";
 import { nextGame, opponent, daysBetween, addDays } from "./seasonModel.js";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -38,7 +38,7 @@ export function weekEnd(date) {
     return addDays(date, (7 - d.getDay()) % 7);
 }
 
-// The next scheduled game and the next practice, plus whether there is anything to show.
+// The next scheduled game, practice and conditioning day, plus whether there is anything to show.
 // Each says whether it falls in this week (Monday to Sunday), so "This week" means this week.
 export function weekView(team, now = new Date()) {
     const today = todayKey(now);
@@ -48,23 +48,29 @@ export function weekView(team, now = new Date()) {
         const s = ng.session, opp = opponent(s);
         game = { id: s.id, date: s.date, title: opp ? `${s.site === "away" ? "at" : "vs"} ${opp}` : "Game", when: [dayText(s.date), timeText(s.time)].filter(Boolean).join(" · "), count: countdown(s.date, s.time, now), arrive: s.arrive ? timeText(s.arrive) : "", where: where(s), hasLineup: !!s.game && s.game.lineups.flat().some(Boolean), thisWeek: s.date <= weekEnd(today) };
     }
-    const p = team.sessions.filter(s => s.kind === "practice" && !s.cancelled && s.date >= today).sort((a, b) => a.date.localeCompare(b.date) || (a.time || "99").localeCompare(b.time || "99"))[0];
-    const practice = p ? { id: p.id, date: p.date, planId: p.planId || "", when: [dayText(p.date), timeText(p.time)].filter(Boolean).join(" · "), count: countdown(p.date, p.time, now), thisWeek: p.date <= weekEnd(today) } : null;
-    return { game, practice, empty: !game && !practice };
+    const upNext = kind => {
+        const p = team.sessions.filter(s => s.kind === kind && !s.cancelled && s.date >= today).sort((a, b) => a.date.localeCompare(b.date) || (a.time || "99").localeCompare(b.time || "99"))[0];
+        return p ? { id: p.id, date: p.date, planId: p.planId || "", note: p.note || "", when: [dayText(p.date), timeText(p.time)].filter(Boolean).join(" · "), count: countdown(p.date, p.time, now), thisWeek: p.date <= weekEnd(today) } : null;
+    };
+    const practice = upNext("practice"), conditioning = upNext("conditioning");
+    return { game, practice, conditioning, empty: !game && !practice && !conditioning };
 }
 
 // Today (2026-12-20): on a practice or conditioning day the Week page leads with three steps for the
 // field: take attendance, run it, and who owes a make-up run. roster: [{id, name}]. Null on other days.
-export function todayView(team, roster, now = new Date()) {
+// A day with both gives both, the earlier one first (2026-12-28).
+export function todayViews(team, roster, now = new Date()) {
     const today = todayKey(now);
-    const pick = k => team.sessions.find(s => s.date === today && s.kind === k && !s.cancelled);
-    const s = pick("practice") || pick("conditioning");
-    if (!s) return null;
+    return ["practice", "conditioning"].map(k => team.sessions.find(s => s.date === today && s.kind === k && !s.cancelled)).filter(Boolean)
+        .sort((a, b) => (a.time || "99").padStart(5, "0").localeCompare((b.time || "99").padStart(5, "0"))).map(s => dayView(team, roster, s));
+}
+export const todayView = (team, roster, now = new Date()) => todayViews(team, roster, now)[0] || null;
+function dayView(team, roster, s) {
     const ids = new Set(roster.map(p => p.id));
     const marks = Object.entries(s.marks || {}).filter(([rid]) => ids.has(rid));
     const came = marks.filter(([, m]) => m === "here" || m === "late").length;
     const nameOf = rid => (roster.find(p => p.id === rid) || {}).name || "";
-    const open = (team.runs || []).filter(r => !r.done && ids.has(r.rid) && nameOf(r.rid));
+    const open = pendingRuns(team).filter(r => ids.has(r.rid) && nameOf(r.rid));
     const owed = [...new Set(open.map(r => nameOf(r.rid)))];
     // runsOwed counts runs, not players, so it matches the "Runs owed" tile on the same page.
     return { sid: s.id, kind: s.kind, date: s.date, when: timeText(s.time), place: s.place || "", note: s.note || "", planId: s.planId || "", total: roster.length, marked: marks.length, came, owed, runsOwed: open.length };

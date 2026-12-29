@@ -1,6 +1,7 @@
 // Fitness results over time: each player's own tests, newest first. No ranking.
 import "./shell.js";
 import * as F from "./fitnessModel.js";
+import * as R from "./rosterModel.js";
 import { KEYS } from "./store.js";
 
 const $ = id => document.getElementById(id);
@@ -9,6 +10,7 @@ const toast = msg => { const t = $("toast"); if (!t) return; t.textContent = msg
 
 let results = [], goals = { mile: null, beep: null };
 try { results = F.parse(localStorage.getItem(KEYS.baseline) || ""); } catch {}
+try { results = F.adoptNames(results, [...R.testNames(R.parseRoster(localStorage.getItem(KEYS.roster) || "") || []).values()]); } catch {}
 try { goals = F.parseGoals(localStorage.getItem(KEYS.goals) || ""); } catch {}
 const players = F.byPlayer(results);
 
@@ -24,7 +26,7 @@ function drawGoals() {
 $("gSave").onclick = () => {
     const mt = $("gMile").value.trim(), bt = $("gBeep").value.trim();
     const mile = mt ? F.parseClock(mt) : null, beep = bt ? F.parseBeepScore(bt) : null;
-    if ((mt && !(mile > 0)) || (bt && !beep)) return toast(mt && !(mile > 0) ? "Mile goal looks like 8:00" : "Beep goal looks like 6.4");
+    if ((mt && !(mile > 0)) || (bt && !beep)) return toast(mt && !(mile > 0) ? "Type the mile goal like 800 or 8:00" : "Beep goal looks like 6.4");
     goals = { mile: mile > 0 ? Math.round(mile) : null, beep };
     try { localStorage.setItem(KEYS.goals, F.serializeGoals(goals)); } catch { return toast("Couldn't save on this device"); }
     drawGoals(); drawList(); toast("Goals saved");

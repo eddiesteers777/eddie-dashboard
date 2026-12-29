@@ -20,6 +20,7 @@ export const KEYS = Object.freeze({
     condRun: "sb-playbook-cond-run", // device only: a conditioning block being run right now
     seedsOffered: "sb-playbook-seeds-offered", // device only: how many starter drills this device has been offered
     mileRun: "sb-playbook-mile-run", // device only: a mile test being run right now
+    beepRun: "sb-playbook-beep-run", // device only: a beep test being run right now (2026-12-28)
     live: "sb-playbook-live", // device only: the Game day clock for the game being played
     run: "sb-playbook-run", // device only: a practice being run right now
     theme: "sb-playbook-theme"

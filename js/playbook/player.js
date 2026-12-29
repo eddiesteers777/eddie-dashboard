@@ -62,17 +62,17 @@ function draw() {
     if (f.mile) {
         const sub = [f.mile.tests > 1 ? `Day 1 was ${P.mileText(f.mile.first)}` : `Tested ${P.shortDate(f.mile.firstDate)}`, f.goals.mile && f.met.mile ? `goal ${P.mileText(f.goals.mile)} met` : "", f.mile.nonstop ? "" : "walked"].filter(Boolean).join(" · ");
         fit.append(row("Mile", sub, P.mileText(f.mile.best), "pf-num", P.mileChange(f.mile)));
-        const t = trend(m.player.name, "mile", "Mile", P.mileText); if (t) fit.append(t);
+        const t = trend(m.fitName, "mile", "Mile", P.mileText); if (t) fit.append(t);
     }
     if (f.beep) {
         const sub = [f.beep.tests > 1 ? `Day 1 was ${P.beepText(f.beep.first)}` : `Tested ${P.shortDate(f.beep.firstDate)}`, f.goals.beep && f.met.beep ? `goal ${P.beepText(f.goals.beep.level * 100 + f.goals.beep.shuttle)} met` : ""].filter(Boolean).join(" · ");
         fit.append(row("Beep test", sub, P.beepText(f.beep.best), "pf-num", P.beepChange(f.beep)));
-        const t = trend(m.player.name, "beep", "Beep test", P.beepText); if (t) fit.append(t);
+        const t = trend(m.fitName, "beep", "Beep test", P.beepText); if (t) fit.append(t);
     }
     if (f.agility) {
         const sub = f.agility.tests > 1 ? `Day 1 was ${P.agilityText(f.agility.first)}` : `Tested ${P.shortDate(f.agility.firstDate)}`;
         fit.append(row("5-10-5", sub, P.agilityText(f.agility.best), "pf-num", P.agilityChange(f.agility)));
-        const t = trend(m.player.name, "agility", "5-10-5", P.agilityText); if (t) fit.append(t);
+        const t = trend(m.fitName, "agility", "5-10-5", P.agilityText); if (t) fit.append(t);
     }
     if (!f.mile && !f.beep && !f.agility) fit.append(h("p", "pb-hint", "No fitness tests yet. They come from the Fitness page."));
 

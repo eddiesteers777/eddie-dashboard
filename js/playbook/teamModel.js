@@ -105,7 +105,9 @@ export function setRunDone(team, runId, done, now = Date.now()) {
     return { ...team, runs: team.runs.map(r => (r.id === runId ? { ...r, done: Boolean(done), doneAt: done ? now : 0 } : r)) };
 }
 export function setRunText(team, runId, owed) { return { ...team, runs: team.runs.map(r => (r.id === runId ? { ...r, owed: str(owed, 40) || r.owed } : r)) }; }
-export const pendingRuns = team => team.runs.filter(r => !r.done);
+// A practice that was cancelled was not missed: its runs and marks don't count unless it is restored (2026-12-28).
+export const isHeld = s => !!s && !s.cancelled;
+export const pendingRuns = team => { const off = new Set((team.sessions || []).filter(s => s.cancelled).map(s => s.id)); return (team.runs || []).filter(r => !r.done && !off.has(r.sid)); };
 export function runsByPlayer(team) {
     const m = new Map();
     for (const r of pendingRuns(team)) m.set(r.rid, [...(m.get(r.rid) || []), r]);
@@ -116,14 +118,15 @@ export function runsByPlayer(team) {
 // Excused days don't count against anyone. Late counts as attended.
 export function attendance(team, rid) {
     let here = 0, late = 0, absent = 0, excused = 0;
-    for (const s of team.sessions) {
+    const held = team.sessions.filter(isHeld);
+    for (const s of held) {
         const m = s.marks[rid];
         if (m === "here") here++; else if (m === "late") late++; else if (m === "absent") absent++; else if (m === "excused") excused++;
     }
     const counted = here + late + absent;
     // Misses in a row, newest first; excused and unmarked days don't break or add to it.
     let streak = 0;
-    for (const s of [...team.sessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))) {
+    for (const s of [...held].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))) {
         const m = s.marks[rid];
         if (m === "absent") streak++; else if (m === "here" || m === "late") break;
     }

@@ -4,7 +4,8 @@ import { cachedRole } from "../role.js";
 // owner-only sync area the app already uses (firestore.rules: match /users/{uid}/sync/{docId}).
 // Rules are in js/playbook/syncModel.js; this file is the browser side (storage, Firestore, status).
 import { KEYS } from "./store.js";
-import { SYNC_KEYS, planSync, mergeStates, hasWork, docBytes, MAX_DOC_BYTES } from "./syncModel.js";
+import { SYNC_KEYS, planSync, mergeStates, withStash, hasWork, docBytes, MAX_DOC_BYTES } from "./syncModel.js";
+import { renameIds } from "./mergeModel.js";
 
 const OWNER = "sb-playbook-owner";    // the account this device's work is linked to
 const SNAP = "sb-playbook-synced";    // what the cloud held after the last sync
@@ -19,7 +20,7 @@ const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStor
 const readJson = k => { try { return JSON.parse(get(k) || "{}") || {}; } catch { return {}; } };
 const readLocal = () => Object.fromEntries(SYNC_KEYS.map(k => [k, get(k)]));
 
-let uid = null, fs = null, ref = null, busy = null, pageStarted = false, paused = false;
+let uid = null, fs = null, ref = null, store = null, busy = null, pageStarted = false, paused = false;
 let lastRead = null, lastRemote = {}; // for the opt-in check (?pbcheck): how the last account read went
 let state = "checking"; // checking | guest | syncing | synced | offline | toobig | paused | signedout
 const LABELS = { checking: "", guest: "This device only · Sign in", syncing: "Syncing…", synced: "Saved", offline: "Offline — will sync", toobig: "Too big to sync", paused: "Sync paused", signedout: "Signed out · Sign in" };
@@ -41,13 +42,14 @@ const setState = s => { state = s; show(); };
 
 // Pages read the device copy once when they open. When newer work lands (from the account or from
 // another tab), the page opens again by itself, unless that would lose something on screen: typing,
-// an open dialog, or a live clock or practice. Then it asks with a Refresh banner instead.
-const LIVE_PAGES = /playbook-(live|run)\.html$/;
+// an open dialog, or a live clock, test or practice. Then it asks with a Refresh banner instead.
+// A page that can take new work in place says so by cancelling "pb-synced" (fitness.js, team.js).
+const LIVE_PAGES = /playbook-(live|run)(\.html)?$/;
 function safeToReopen() {
     const a = document.activeElement;
     if (a && a.matches && a.matches("input,textarea,select,[contenteditable='true']")) return false;
     if (document.querySelector("dialog[open]")) return false;
-    if (LIVE_PAGES.test(location.pathname)) return false;
+    if (LIVE_PAGES.test(location.pathname) || document.documentElement.dataset.pbLive) return false;
     try {
         const last = Number(sessionStorage.getItem("sb-pb-reopen") || 0);
         if (Date.now() - last < 15000) return false; // never loop
@@ -56,6 +58,9 @@ function safeToReopen() {
     return true;
 }
 function newerWork() {
+    let taken = false;
+    try { taken = !document.dispatchEvent(new CustomEvent("pb-synced", { cancelable: true })); } catch (e) { console.warn("Southbound Playbook: page refresh.", e); }
+    if (taken) { behind = {}; return; }
     if (document.hidden) { reopenWhenShown = true; return; }
     if (safeToReopen()) location.reload();
     else banner();
@@ -73,29 +78,58 @@ function banner() {
 
 function applyKeys(map) {
     let n = 0;
-    for (const [k, v] of Object.entries(map)) { put(k, v); n++; }
+    for (const [k, v] of Object.entries(map)) {
+        const was = get(k);
+        if ((was ?? null) === (v ?? null)) continue;
+        if (pageStarted) behind[k] = { page: behind[k] ? behind[k].page : was, now: v };
+        put(k, v); n++;
+    }
     if (n && pageStarted) newerWork();
+}
+// Ids that changed because another device had used them too: the parts kept only on this device follow.
+function followIds(ids) {
+    if (!ids || !ids.size) return;
+    for (const k of [KEYS.contacts, KEYS.live, KEYS.run]) { const v = get(k); if (v != null) put(k, renameIds(v, ids)); }
+}
+
+// A page still showing an older copy (its Refresh banner is up) saves its whole list over the newer
+// one. behind[k] = { page: what the page last read, now: what is really saved }. When the saved text is
+// no longer `now`, the page wrote: its change is joined onto the newer copy instead of replacing it.
+let behind = {};
+const seen = new Map(); // key -> the text last looked at, so an edit is timed when it happens
+function settle() {
+    if (!uid) return;
+    const wrote = Object.keys(behind).filter(k => (get(k) ?? null) !== (behind[k].now ?? null));
+    if (wrote.length) {
+        const local = readLocal(), snapshot = { ...local }, remote = {}, localTimes = {};
+        for (const k of wrote) { snapshot[k] = behind[k].page; remote[k] = { v: behind[k].now ?? null, at: 0 }; localTimes[k] = 1; }
+        const plan = planSync({ local, snapshot, remote, localTimes });
+        for (const k of wrote) behind[k] = { page: local[k], now: k in plan.apply ? plan.apply[k] : local[k] };
+        for (const [k, v] of Object.entries(plan.apply)) put(k, v);
+        followIds(plan.ids);
+    }
+    // When this device last changed each key, kept even with no signal, so "newer" means the edit and
+    // not the moment the phone got back online.
+    if (get(OWNER) !== uid) return;
+    const snap = readJson(SNAP), times = readJson(TIMES), was = JSON.stringify(times);
+    for (const k of SYNC_KEYS) {
+        const v = get(k) ?? null;
+        if (v === (snap[k] ?? null)) delete times[k];
+        else if (!times[k] || (seen.has(k) && seen.get(k) !== v)) times[k] = Date.now();
+        seen.set(k, v);
+    }
+    if (JSON.stringify(times) !== was) put(TIMES, JSON.stringify(times));
 }
 
 // Unsent changes kept from a session that ended (js/auth.js). Only for the same account, and only
-// for a while. They go back on the device marked with the time they were made, so the usual rule
-// decides between them and anything newer in the account.
+// for a while. They go back onto the account's copy item by item (syncModel.withStash), so anything newer
+// in the account, and anything done on this device since, stays too.
 function readStash() {
     const st = readJson(STASH);
     if (!st.uid || !st.keys) return null;
     if (Date.now() - (st.at || 0) > STASH_DAYS * 864e5) { put(STASH, null); return null; }
     return st;
 }
-function restoreStash() {
-    const st = readStash();
-    if (!st || st.uid !== uid) return false;
-    const times = readJson(TIMES);
-    for (const [k, v] of Object.entries(st.keys)) if (SYNC_KEYS.includes(k)) { put(k, v); times[k] = st.at; }
-    put(TIMES, JSON.stringify(times));
-    put(STASH, null);
-    return true;
-}
-
 // The notice after a session ended (or a sign-out): the account's work is safe, nothing here mixes in.
 function signedOutNotice(fallback = null) {
     const mark = readJson(SIGNEDOUT).at ? readJson(SIGNEDOUT) : (fallback || {});
@@ -118,10 +152,13 @@ function signedOutNotice(fallback = null) {
 const LIMIT_MS = 12000;
 const limit = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("timed out"), { code: "timeout" })), LIMIT_MS))]);
 
+// Always the account itself, never the copy Firestore keeps on this phone: with no signal that copy
+// still answers, and the label would say Saved for work that has not left the device (2026-12-28).
+const fresh = snap => { if (snap.metadata && snap.metadata.fromCache) throw Object.assign(new Error("offline copy"), { code: "unavailable" }); return snap; };
 async function readRemote() {
     const t0 = Date.now();
     try {
-        const snap = await limit(fs.getDoc(ref));
+        const snap = fresh(await limit((fs.getDocFromServer || fs.getDoc)(ref)));
         lastRemote = snap.exists() ? snap.data().keys || {} : {};
         lastRead = { ok: true, ms: Date.now() - t0, hadDoc: snap.exists() };
         return lastRemote;
@@ -132,18 +169,36 @@ async function readRemote() {
     }
 }
 
+const entries = changes => { const now = Date.now(); return Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, { v, at: now }])); };
 async function pushKeys(changes, remote) {
-    const now = Date.now();
-    const keys = {};
-    for (const [k, v] of Object.entries(changes)) keys[k] = { v, at: now };
-    const after = { ...remote, ...keys };
-    if (docBytes(after) > MAX_DOC_BYTES) return false;
-    await limit(fs.setDoc(ref, { keys, updatedAt: now }, { merge: true }));
+    const keys = entries(changes);
+    if (docBytes({ ...remote, ...keys }) > MAX_DOC_BYTES) return false;
+    await limit(fs.setDoc(ref, { keys, updatedAt: Date.now() }, { merge: true }));
     return true;
+}
+// Read, join and write as one step, so two phones saving in the same second can't overwrite each other.
+// plan(remote) is worked out again on whatever the account holds at that moment.
+async function commit(plan, remote) {
+    if (!fs.runTransaction || !store) { const p = plan(remote); return { p, remote, ok: !Object.keys(p.push).length || await pushKeys(p.push, remote) }; }
+    try {
+        return await limit(fs.runTransaction(store, async tx => {
+            const snap = await tx.get(ref), now = snap.exists() ? snap.data().keys || {} : {};
+            const p = plan(now), keys = entries(p.push);
+            if (!Object.keys(keys).length) return { p, remote: now, ok: true };
+            if (docBytes({ ...now, ...keys }) > MAX_DOC_BYTES) return { p, remote: now, ok: false };
+            tx.set(ref, { keys, updatedAt: Date.now() }, { merge: true });
+            return { p, remote: now, ok: true };
+        }));
+    } catch (e) {
+        if (!e || e.code !== "permission-denied") throw e;
+        const p = plan(remote); // the account has no Playbook yet: nothing to clash with
+        return { p, remote, ok: await pushKeys(p.push, remote) };
+    }
 }
 
 async function firstLink(local, remote) {
-    const remoteVals = Object.fromEntries(SYNC_KEYS.map(k => [k, remote[k] ? remote[k].v : null]));
+    const stash = readStash(), mine = stash && stash.uid === uid ? stash : null;
+    let remoteVals = withStash(remote, mine);
     const both = hasWork(local) && hasWork(remoteVals);
     let result;
     if (!both) result = hasWork(remoteVals) ? remoteVals : local;
@@ -151,7 +206,7 @@ async function firstLink(local, remote) {
     else {
         const { sbChoose } = await import("../ui.js");
         const pick = await sbChoose("This device already has Playbook work, and so does your account. What should happen?", {
-            title: "Combine your Playbook work?",
+            title: "Combine your Playbook work?", stack: true,
             choices: [
                 { label: "Combine both", value: "merge", primary: true },
                 { label: "Use my account's copy", value: "account" },
@@ -160,49 +215,58 @@ async function firstLink(local, remote) {
             cancelLabel: "Decide later"
         });
         if (!pick) { paused = true; setState("paused"); return false; }
+        // The question can sit there a while: read the account again before joining.
+        remote = await readRemote(); remoteVals = withStash(remote, mine); local = readLocal();
         result = pick === "merge" ? mergeStates(local, remoteVals) : pick === "account" ? remoteVals : local;
     }
     const changes = {}, apply = {};
     for (const k of SYNC_KEYS) {
         const want = result[k] ?? null;
         if (want !== (local[k] ?? null)) apply[k] = want;
-        if (want !== (remoteVals[k] ?? null)) changes[k] = want;
+        if (want !== (remote[k] ? remote[k].v ?? null : null)) changes[k] = want;
     }
     applyKeys(apply);
     if (Object.keys(changes).length && !(await pushKeys(changes, remote))) { setState("toobig"); return false; }
     put(OWNER, uid);
     put(SNAP, JSON.stringify(readLocal()));
     put(TIMES, "{}");
+    if (mine) put(STASH, null);
     return true;
 }
 
 async function runSync() {
-    if (!uid || !fs || paused) return;
-    if (navigator.onLine === false) { setState("offline"); return; }
+    if (!uid || paused) return;
+    settle();
+    if (!fs || navigator.onLine === false) { setState("offline"); return; }
     setState("syncing");
     try {
         const remote = await readRemote();
-        const local = readLocal();
         if (get(OWNER) !== uid) {
-            if (!(await firstLink(local, remote))) return;
+            if (!(await firstLink(readLocal(), remote))) return;
             put(SIGNEDOUT, null);
-            if (!restoreStash()) { setState("synced"); return; }
-            Object.assign(local, readLocal());
+            setState("synced"); return;
         }
-        const snapshot = readJson(SNAP), times = readJson(TIMES);
-        const now = Date.now();
-        for (const k of SYNC_KEYS) if ((local[k] ?? null) !== (snapshot[k] ?? null) && !times[k]) times[k] = now;
-        const plan = planSync({ local, snapshot, remote, localTimes: times });
-        applyKeys(plan.apply);
-        let ok = !plan.tooBig.length;
-        if (Object.keys(plan.push).length) ok = (await pushKeys(plan.push, remote)) && ok;
-        const next = readLocal();
-        for (const k of plan.tooBig) next[k] = snapshot[k] ?? null; // retry, and keep saying so
-        const stillBig = plan.tooBig.length || !ok;
-        // Keys the cloud now agrees with are in sync; anything unsent stays marked as changed.
-        put(SNAP, JSON.stringify(next));
-        put(TIMES, JSON.stringify(Object.fromEntries(Object.entries(times).filter(([k]) => (next[k] ?? null) !== (readLocal()[k] ?? null)))));
-        setState(stillBig ? "toobig" : "synced");
+        settle();
+        const local = readLocal(), snapshot = readJson(SNAP), times = readJson(TIMES);
+        const work = r => planSync({ local, snapshot, remote: r, localTimes: times });
+        const first = work(remote);
+        const done = Object.keys(first.push).length ? await commit(work, remote) : { p: first, remote, ok: true };
+        const plan = done.p;
+        // What the account holds now, key by key. Nothing here can have a different copy and say Saved.
+        const cloud = Object.fromEntries(SYNC_KEYS.map(k => [k, done.ok && k in plan.push ? plan.push[k] : done.remote[k] ? done.remote[k].v ?? null : snapshot[k] ?? null]));
+        const want = Object.fromEntries(SYNC_KEYS.map(k => [k, k in plan.apply ? plan.apply[k] : local[k]]));
+        // A tap made while that was on its way is joined on top, never overwritten.
+        const now = readLocal(), late = SYNC_KEYS.filter(k => (now[k] ?? null) !== (local[k] ?? null));
+        if (late.length) {
+            const p = planSync({ local: now, snapshot: { ...now, ...Object.fromEntries(late.map(k => [k, local[k]])) }, remote: Object.fromEntries(late.map(k => [k, { v: want[k] ?? null, at: 0 }])), localTimes: Object.fromEntries(late.map(k => [k, 1])) });
+            for (const k of late) want[k] = k in p.apply ? p.apply[k] : now[k];
+        }
+        put(SNAP, JSON.stringify(Object.fromEntries(SYNC_KEYS.map(k => [k, done.ok || !(k in plan.push) ? cloud[k] : snapshot[k] ?? null]))));
+        followIds(plan.ids);
+        applyKeys(want);
+        settle();
+        const big = plan.tooBig.length || !done.ok;
+        setState(big ? "toobig" : SYNC_KEYS.some(k => (get(k) ?? null) !== (cloud[k] ?? null)) ? "syncing" : "synced");
     } catch (e) {
         console.warn("Southbound Playbook: sync did not finish.", e);
         setState("offline");
@@ -281,14 +345,27 @@ export async function startSync({ waitMs = 20000, quickMs = 2500 } = {}) {
     if (!user) { cover(false); setState(get(SIGNEDOUT) ? "signedout" : "guest"); if (get(SIGNEDOUT)) signedOutNotice(); else guestNote(); return; }
     uid = user.uid;
     if (get(OWNER) && get(OWNER) !== uid) { for (const k of [...SYNC_KEYS, OWNER, SNAP, TIMES]) put(k, null); }
+    settle();
+    setInterval(settle, 2000);
+    window.addEventListener("pagehide", settle);
     // Nothing of this account's on the device yet: wait for it behind a loading cover.
     const mustWait = get(OWNER) !== uid || !hasWork(readLocal());
     if (mustWait) cover(true, "Loading your Playbook…");
-    try {
+    const connect = async () => {
         const [{ db }, mod] = await Promise.all([import("../firebase.js"), import(FS)]);
-        fs = mod; ref = mod.doc(db, "users", uid, "sync", "playbook");
+        fs = mod; store = db; ref = mod.doc(db, "users", uid, "sync", "playbook");
         watchSession(auth);
-    } catch { cover(false); setState("offline"); return; }
+    };
+    // Opened with no signal: keep the work here, and connect once there is one.
+    try { await connect(); } catch {
+        cover(false); setState("offline"); pageStarted = true;
+        const again = async () => {
+            try { await connect(); } catch { if (safeToReopen()) location.reload(); return; }
+            window.removeEventListener("online", again); syncNow(); keepSyncing();
+        };
+        window.addEventListener("online", again);
+        return;
+    }
     const first = syncNow();
     const slow = setTimeout(() => { if (mustWait) cover(true, "Still loading your Playbook. Your connection is slow…"); }, 6000);
     await Promise.race([first, new Promise(r => setTimeout(r, mustWait ? waitMs : quickMs))]);
@@ -297,6 +374,10 @@ export async function startSync({ waitMs = 20000, quickMs = 2500 } = {}) {
     if (mustWait && state === "syncing") notice("Your account is slow to answer. This page fills in when it arrives.");
     if (state === "offline" && mustWait) notice("Can't reach your account right now. Showing what's on this device. It syncs when you're back online.");
     pageStarted = true;
+    keepSyncing();
+}
+
+function keepSyncing() {
     setInterval(() => { if (!document.hidden) syncNow(); }, 20000);
     // A change made on this page goes up within a few seconds, and the label stays honest meanwhile.
     setInterval(() => {
@@ -310,7 +391,11 @@ export async function startSync({ waitMs = 20000, quickMs = 2500 } = {}) {
     window.addEventListener("pagehide", () => { syncNow(); });
     window.addEventListener("online", () => syncNow());
     // Another tab changed the Playbook: this page's lists are out of date.
-    window.addEventListener("storage", e => { if (e.key && SYNC_KEYS.includes(e.key)) newerWork(); });
+    window.addEventListener("storage", e => {
+        if (!e.key || !SYNC_KEYS.includes(e.key)) return;
+        behind[e.key] = { page: behind[e.key] ? behind[e.key].page : e.oldValue, now: e.newValue };
+        newerWork();
+    });
 }
 
 // A guest's work is on this device only, and the page says so once, near the top.

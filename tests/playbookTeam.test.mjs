@@ -195,3 +195,17 @@ test("attendance opens as what is scheduled that day, and warns before adding a 
     assert.deepEqual(T.offSchedule(team, "2027-01-17", "practice"), { other: "" });
     assert.equal(T.offSchedule(T.emptyTeam(), "2027-01-17", "practice"), null); // no schedule kept: no warning
 });
+
+test("a cancelled practice owes nobody a run and counts for nothing until it is restored", async () => {
+    const S = await import("../js/playbook/seasonModel.js"), W = await import("../js/playbook/weekModel.js"), P = await import("../js/playbook/profileModel.js");
+    const o = T.openSession(T.emptyTeam(), "2027-01-19", "practice");
+    const t = T.setMark(o.team, o.id, "r1", "absent"), off = S.setCancelled(t, o.id, true);
+    assert.equal(T.pendingRuns(t).length, 1);
+    assert.equal(T.pendingRuns(off).length, 0);
+    assert.equal(P.runsOwed(off, "r1"), 0);
+    assert.equal(T.attendance(off, "r1").counted, 0);
+    assert.equal(T.attendance(off, "r1").streak, 0);
+    const c = T.openSession(off, "2027-01-19", "conditioning");
+    assert.equal(W.todayView(c.team, [{ id: "r1", name: "Ava" }], new Date("2027-01-19T09:00:00")).runsOwed, 0);
+    assert.equal(T.pendingRuns(S.setCancelled(off, o.id, false)).length, 1); // restored: the run is back
+});

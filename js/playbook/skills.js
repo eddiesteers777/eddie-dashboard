@@ -14,7 +14,7 @@ $("skDate").value = T.todayKey();
 // not marked Out on the roster.
 function players() {
     const date = $("skDate").value;
-    const marked = data.team.sessions.filter(s => s.date === date && Object.keys(s.marks || {}).length);
+    const marked = data.team.sessions.filter(s => s.date === date && !s.cancelled && Object.keys(s.marks || {}).length);
     const out = new Set(data.roster.filter(p => p.status === "out").map(p => p.id));
     if (marked.length) {
         const here = new Set(marked.flatMap(s => Object.entries(s.marks).filter(([, m]) => m === "here" || m === "late").map(([r]) => r)));

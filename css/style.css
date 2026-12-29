@@ -3026,6 +3026,8 @@ body.has-bottomnav .sb-toast-host{ bottom:96px; }
 }
 @media (max-width:480px){
     .sb-dialog-actions .sb-btn{ flex:1 1 0; }
+    .sb-dialog-actions.is-stack{ flex-direction:column-reverse; flex-wrap:nowrap; }
+    .sb-dialog-actions.is-stack .sb-btn{ flex:0 0 auto; width:100%; min-height:48px; }
 }
 
 .sb-loading{ display:flex; flex-direction:column; gap:10px; padding:4px 0; }

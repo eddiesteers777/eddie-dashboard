@@ -137,7 +137,7 @@ export function parseSchedule(text, today = todayKey()) {
         }
         let site = "";
         if (/\s(@|at|away)\s/i.test(rest)) site = "away"; else if (/\s(vs\.?|v\.?|home)\s/i.test(rest)) site = "home"; else if (/\sneutral\s/i.test(rest)) site = "neutral";
-        const opp = rest.replace(/\s(@|at|away|vs\.?|v\.?|home|neutral)\s/gi, " ").replace(/\s(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*\.?\s/gi, " ").replace(/\s-+\s/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+        const opp = rest.replace(/\s(@|at|away|vs\.?|v\.?|home|neutral)\s/gi, " ").replace(/\s(mon(day)?|tue(s|sday)?|wed(s|nesday)?|thu(r|rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?)\.?(?=\s)/gi, " ").replace(/\s-+\s/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
         games.push({ date, opp, site, time });
     }
     return { games, skipped };

@@ -29,18 +29,38 @@ try { buildNav(tabs); } catch (e) { console.warn("Southbound: Playbook nav fallb
 
 const clear = document.getElementById("pbClear");
 const clearText = () => (isSignedIn() ? "Clear everything (device and account)" : "Clear everything on this device");
+// Typing the word is the only way through (2026-12-28: a double tap used to erase the season).
+let asking = false;
 if (clear) clear.addEventListener("click", async () => {
-    if (clear.dataset.arm !== "1") {
-        clear.dataset.arm = "1"; clear.textContent = "Tap again to erase everything";
-        setTimeout(() => { clear.dataset.arm = ""; clear.textContent = clearText(); }, 3500);
-        return;
-    }
-    clearAll();
-    clear.dataset.arm = ""; clear.textContent = "Clearing…";
-    await afterClear();
-    clear.textContent = "Cleared";
-    setTimeout(() => { clear.textContent = clearText(); }, 2000);
+    if (asking) return;
+    asking = true;
+    try { await eraseAll(); } finally { asking = false; }
 });
+async function eraseAll() {
+    const { sbPrompt } = await import("../ui.js");
+    const where = isSignedIn() ? "on this device and in your account, so on every device you sign in on" : "on this device";
+    const word = await sbPrompt(`This erases the roster, attendance, fitness results, games, practices and boards ${where}. It can't be undone. Type CLEAR to go ahead.`, { title: "Erase everything?", placeholder: "CLEAR", confirmLabel: "Erase everything", cancelLabel: "Keep it", maxLength: 10 });
+    if (word === null) return;
+    if (word.trim().toUpperCase() !== "CLEAR") { clear.textContent = "Nothing was erased"; setTimeout(() => { clear.textContent = clearText(); }, 2500); return; }
+    clearAll();
+    clear.textContent = "Clearing…";
+    await afterClear();
+    location.reload(); // the lists on screen are gone now too
+}
+
+// A page left open overnight (2026-12-28): when the phone comes back on another day, open the page
+// again so it is on today. Not while a clock runs, a dialog is open or something is being typed.
+const dayNow = () => new Date().toDateString();
+const openedOn = dayNow();
+function newDay() {
+    if (document.hidden || dayNow() === openedOn) return;
+    if (document.documentElement.dataset.pbLive === "clock" || /playbook-(live|run)(\.html)?$/.test(location.pathname)) return;
+    if (document.querySelector("dialog[open]") || document.activeElement?.matches?.("input,textarea,select,[contenteditable='true']")) return;
+    location.reload();
+}
+document.addEventListener("visibilitychange", newDay);
+window.addEventListener("pageshow", newDay);
+setInterval(newDay, 30000);
 
 await startSync();
 if (clear) clear.textContent = clearText();

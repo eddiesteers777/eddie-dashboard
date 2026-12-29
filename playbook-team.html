@@ -76,8 +76,9 @@
     <section class="tm-sec tm-att" aria-labelledby="hAtt">
       <div class="tm-att-row"><p class="tm-counts" id="counts"></p><button type="button" class="pb-btn" id="allHere">Everyone here</button></div>
       <p class="pb-hint pb-warn" id="offDay" role="status" hidden></p>
+      <p class="pb-hint pb-warn" id="offCancel" hidden>This practice was cancelled, so there is no attendance to take and nobody owes a run for it. If it is back on, restore it on <a class="pb-warn-a" href="playbook-season.html">Season</a>.</p>
       <ul class="tm-list tm-quick" id="att"></ul>
-      <p class="pb-hint tm-quick-hint">Tap only who is missing; everyone else is marked here. One tap is absent, two is late, three is excused.</p>
+      <p class="pb-hint tm-quick-hint" id="quickHint">Tap only who is missing; everyone else is marked here. One tap is absent, two is late, three is excused.</p>
     </section>
 
     <section class="tm-sec" id="runsSec" aria-labelledby="hRuns">
@@ -86,7 +87,7 @@
       <ul class="tm-list" id="runs"></ul>
     </section>
 
-    <section class="tm-sec" aria-labelledby="hDuty">
+    <section class="tm-sec" id="dutySec" aria-labelledby="hDuty">
       <div class="tm-sec-head"><h2 id="hDuty">Duty</h2>
         <div class="tm-sec-btns"><button class="pb-btn pb-primary" id="suggest">Pick who is next</button></div></div>
       <p class="pb-hint">Rotates fairly through the players who came, so nobody repeats until everyone has had a turn.</p>

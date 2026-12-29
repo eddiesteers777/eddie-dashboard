@@ -17,7 +17,7 @@ import { trail } from "./signInTrail.js";
 import { withTimeout } from "./syncTimeout.js";
 import { retryOnNetworkError } from "./signInRetry.js";
 import { buildAuthUrl, newState, useRedirectSignIn } from "./googleRedirect.js";
-import { unsentPlaybookKeys } from "./playbook/unsentModel.js";
+import { unsentPlaybookKeys, unsentBase } from "./playbook/unsentModel.js";
 
 // ?signincheck shows the sign-in steps on screen (js/signInCheck.js).
 try {
@@ -198,7 +198,7 @@ function clearLinkedPlaybook() {
         const owner = localStorage.getItem("sb-playbook-owner");
         if (!owner) return;
         const unsent = unsentPlaybookKeys(localStorage);
-        if (Object.keys(unsent).length) localStorage.setItem("sb-playbook-unsent", JSON.stringify({ uid: owner, at: Date.now(), keys: unsent }));
+        if (Object.keys(unsent).length) localStorage.setItem("sb-playbook-unsent", JSON.stringify({ uid: owner, at: Date.now(), keys: unsent, base: unsentBase(localStorage, unsent) }));
         localStorage.setItem("sb-playbook-signedout", JSON.stringify({ at: Date.now(), intentional: explicitSignOut }));
         for (let i = localStorage.length - 1; i >= 0; i--) {
             const key = localStorage.key(i);

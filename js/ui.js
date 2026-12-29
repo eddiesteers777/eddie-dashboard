@@ -66,7 +66,7 @@ export function toast(message, { type = "success", duration = 3200, action = nul
 
 // ---------- Dialogs ----------
 
-function openDialog({ title, message, body = "", actions, danger = false, onOpen }) {
+function openDialog({ title, message, body = "", actions, danger = false, stack = false, onOpen }) {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = ++dialogId;
     const titleId = `sb-dialog-title-${id}`;
@@ -82,7 +82,7 @@ function openDialog({ title, message, body = "", actions, danger = false, onOpen
                 ${title ? `<h2 class="sb-dialog-title" id="${titleId}">${esc(title)}</h2>` : ""}
                 ${message ? `<p class="sb-dialog-message" id="${messageId}">${esc(message)}</p>` : ""}
                 ${body}
-                <div class="sb-dialog-actions">
+                <div class="sb-dialog-actions${stack ? " is-stack" : ""}">
                     ${actions.map(a => `<button type="${a.submit ? "submit" : "button"}" value="${a.value}" class="sb-btn ${a.className}">${esc(a.label)}</button>`).join("")}
                 </div>
             </form>`;
@@ -119,10 +119,10 @@ function openDialog({ title, message, body = "", actions, danger = false, onOpen
 }
 
 // A few labelled choices ("This week" / "Whole plan"). Resolves to the
-// chosen value, or null when cancelled.
-export async function sbChoose(message, { title = "", choices = [], cancelLabel = "Cancel" } = {}) {
+// chosen value, or null when cancelled. `stack` puts long labels one under the other on a phone.
+export async function sbChoose(message, { title = "", choices = [], cancelLabel = "Cancel", stack = false } = {}) {
     const { action } = await openDialog({
-        title, message,
+        title, message, stack,
         actions: [
             { value: "cancel", label: cancelLabel, className: "sb-btn-tertiary" },
             ...choices.map((c, i) => ({ value: `choice:${i}`, label: c.label, className: c.primary ? "sb-btn-primary" : "sb-btn-secondary" }))

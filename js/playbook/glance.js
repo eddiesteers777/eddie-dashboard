@@ -8,7 +8,7 @@ export function glance(read = k => { try { return localStorage.getItem(k); } cat
     const team = T.loadTeam(read(KEYS.team));
     // The latest day that has already happened and has marks (a scheduled game ahead has none yet).
     const today = T.todayKey();
-    const last = T.sortedSessions(team).find(s => s.date <= today && Object.keys(s.marks || {}).length) || null;
+    const last = T.sortedSessions(team).find(s => T.isHeld(s) && s.date <= today && Object.keys(s.marks || {}).length) || null;
     let lastDay = null;
     if (last) {
         const c = T.counts(team, last.id);

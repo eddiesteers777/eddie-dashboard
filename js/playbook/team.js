@@ -13,6 +13,8 @@ const readRoster = () => { try { return R.parseRoster(localStorage.getItem(KEYS.
 let team = readTeam(), roster = readRoster();
 // The scheduled day decides the kind: a conditioning day opens as conditioning, a game day as the game.
 let day = { date: T.todayKey(), kind: T.kindForDate(team, T.todayKey()) };
+// A day with both practice and conditioning: the Week page asks for one by name.
+{ const k = new URLSearchParams(location.search).get("kind"); if (k && T.findSession(team, day.date, k)) day.kind = k; }
 let pickJob = null, contacts = {}, conRid = null;
 try { contacts = T.parseContacts(localStorage.getItem(KEYS.contacts) || ""); } catch {}
 
@@ -49,7 +51,11 @@ function render() {
     const unmarked = roster.length - c.here - c.late - c.absent - c.excused;
     $("counts").textContent = [`${c.here} here`, c.late && `${c.late} late`, c.absent && `${c.absent} absent`, c.excused && `${c.excused} excused`, unmarked > 0 && `${unmarked} not marked`].filter(Boolean).join(" · ");
 
-    $("allHere").hidden = unmarked <= 0;
+    // A cancelled practice takes no attendance, so nobody owes a run for it.
+    const cancelled = !!s?.cancelled;
+    $("offCancel").hidden = !cancelled;
+    $("att").hidden = $("counts").hidden = $("quickHint").hidden = $("dutySec").hidden = cancelled;
+    $("allHere").hidden = cancelled || unmarked <= 0;
     const off = T.offSchedule(team, day.date, day.kind), warn = $("offDay"), what = T.KIND_LABELS[day.kind].toLowerCase();
     warn.hidden = !off;
     warn.textContent = !off ? "" : off.other
@@ -190,6 +196,7 @@ function wire() {
     $("allHere").onclick = () => { const sid = ensure(); save(T.markAll(team, sid, roster.map(p => p.id), "here")); };
     $("toLineup").onclick = () => {
         const s = current();
+        if (s?.cancelled) return toast("That practice was cancelled");
         if (!s) return toast("Take attendance first");
         const next = roster.map(p => (s.marks[p.id] ? { ...p, here: s.marks[p.id] === "here" || s.marks[p.id] === "late" } : p));
         try { localStorage.setItem(KEYS.roster, R.serializeRoster(next)); roster = next; } catch {}
@@ -246,3 +253,8 @@ function wire() {
 
 wire();
 render();
+// Another device's attendance or roster arrived: show it here instead of reloading the page.
+document.addEventListener("pb-synced", e => {
+    if (document.querySelector("dialog[open]") || document.activeElement?.matches?.("input,textarea,select")) return;
+    team = readTeam(); roster = readRoster(); render(); e.preventDefault();
+});

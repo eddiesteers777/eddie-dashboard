@@ -49,8 +49,9 @@ export function completed(pos) {
 }
 
 // ---- 1 mile: time as m:ss, and whether they ran it without stopping ----
+// The number pad on a phone has no colon, so "830", "8.30" and "8 30" mean 8:30 too (2026-12-28).
 export function parseClock(text) {
-    const m = /^\s*(\d{1,2}):([0-5]\d)\s*$/.exec(String(text || ""));
+    const m = /^\s*(\d{1,2})[:.,\s]?([0-5]\d)\s*$/.exec(String(text || ""));
     return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 export const clockText = sec => Number.isFinite(sec) && sec >= 0 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}` : "";
@@ -92,12 +93,71 @@ export function mergeResults(mine, theirs) {
     }
     return out.slice(-400);
 }
+// ---- names (2026-12-28) ----
+// Results are saved under the name the roster gives each player (rosterModel.testNames). Before that
+// they were saved under the first word only.
+const firstWord = s => cleanName(s).split(" ")[0].toLowerCase();
+// What a typed or older name means on this roster: the player with that name, or the only player whose
+// first name it is. Anyone else (a visitor, or a first name two players share) stays as typed.
+export function rosterName(name, names) {
+    const n = cleanName(name), low = n.toLowerCase();
+    const same = names.find(x => x.toLowerCase() === low);
+    if (same) return same;
+    const first = low.includes(" ") ? [] : names.filter(x => firstWord(x) === low);
+    return first.length === 1 ? first[0] : n;
+}
+// Renames results all at once: `to` maps a lowercase name to its new name. Two entries that end up as
+// the same player and day are combined, never dropped.
+export function renameResults(list, to) {
+    if (!to.size) return list;
+    const out = [];
+    let changed = false;
+    for (const r of list) {
+        const n = to.get(r.name.toLowerCase());
+        const row = n && n !== r.name ? (changed = true, { ...r, name: n }) : r;
+        const i = out.findIndex(x => x.date === row.date && x.name.toLowerCase() === row.name.toLowerCase());
+        if (i < 0) out.push(row); else { changed = true; out[i] = mergeResults([out[i]], [row])[0]; }
+    }
+    return changed ? out : list;
+}
+// Results saved under a first name, handed to the one roster player it can be.
+export function adoptNames(list, names) {
+    const to = new Map();
+    for (const r of list) { const n = rosterName(r.name, names); if (n.toLowerCase() !== r.name.toLowerCase()) to.set(r.name.toLowerCase(), n); }
+    return renameResults(list, to);
+}
+// After the roster changes: a player whose saved name changed (a spelling fix, a second Jackson joining)
+// keeps their results. before/after: Map(roster id -> name).
+export function followRoster(list, before, after) {
+    const to = new Map();
+    for (const [id, was] of before) { const now = after.get(id); if (now && now !== was) to.set(was.toLowerCase(), now); }
+    return renameResults(list, to);
+}
 export function parse(text) {
     try {
         const o = JSON.parse(text);
         if (!o || o.app !== "playbook-baseline" || !Array.isArray(o.results)) return [];
         return o.results.filter(r => r && cleanName(r.name) && /^\d{4}-\d{2}-\d{2}$/.test(r.date || "")).slice(-400);
     } catch { return []; }
+}
+
+// ---- a beep test being run right now (2026-12-28), kept so a reload loses nothing ----
+// { startedAt (ms, when level 1 started), date, out: [names] }. Scores are saved as results straight away.
+export const newBeep = (startedAt, date) => ({ startedAt, date, out: [] });
+export const beepLength = (sched = schedule()) => sched[sched.length - 1].at;
+export const isOut = (b, name) => !!b && b.out.some(x => sameName(x, name));
+export const beepOut = (b, name) => { const n = cleanName(name); return n && !isOut(b, n) ? { ...b, out: [...b.out, n] } : b; };
+export const beepBackIn = (b, name) => ({ ...b, out: b.out.filter(x => !sameName(x, name)) });
+export const serializeBeep = b => JSON.stringify({ app: "playbook-beep", v: 1, ...b });
+// null when there is none, or when its time has run out.
+export function parseBeep(text, now) {
+    try {
+        const o = JSON.parse(text);
+        if (!o || o.app !== "playbook-beep" || !Number.isFinite(o.startedAt) || !/^\d{4}-\d{2}-\d{2}$/.test(o.date || "")) return null;
+        const s = (now - o.startedAt) / 1000;
+        if (s < -10 || s > beepLength()) return null;
+        return { startedAt: o.startedAt, date: o.date, out: (Array.isArray(o.out) ? o.out : []).map(cleanName).filter(Boolean).slice(0, 80) };
+    } catch { return null; }
 }
 
 // ---- 1 mile run mode: one shared stopwatch, tap a name when they finish, tap "walked" to mark/unmark ----
@@ -275,12 +335,18 @@ export function setTry(list, name, date, n, seconds) {
     t[n - 1] = seconds === null ? null : cleanTry(seconds);
     return setResult(list, { name, date, test: "agility", value: { tries: t } });
 }
-// Who runs next: try 1 for everyone in order, then try 2. skipped: names passed over this session
-// (they come back after the others). -> { name, n } or null when everyone has run every try.
+// Who runs next: try 1 for everyone in order, then try 2. skipped: names passed over this session.
+// Skipped once, they come back after the others; skipped again, they are left out (2026-12-28: a
+// player who wasn't there kept coming back). -> { name, n }, or null when nobody is left to run.
+export const leftOut = skipped => {
+    const seen = new Set(), out = [];
+    for (const x of skipped) { const k = x.toLowerCase(); if (seen.has(k)) { if (!out.some(o => o.toLowerCase() === k)) out.push(x); } else seen.add(k); }
+    return out;
+};
 export function nextRunner(names, list, date, skipped = []) {
-    const sk = new Set(skipped.map(x => x.toLowerCase()));
+    const sk = new Set(skipped.map(x => x.toLowerCase())), gone = new Set(leftOut(skipped).map(x => x.toLowerCase()));
     for (let n = 1; n <= AGILITY_TRIES; n++) {
-        const open = names.filter(x => triesOf(list, x, date)[n - 1] === null);
+        const open = names.filter(x => !gone.has(x.toLowerCase()) && triesOf(list, x, date)[n - 1] === null);
         const first = open.find(x => !sk.has(x.toLowerCase())) || open[0];
         if (first) return { name: first, n };
     }

@@ -162,3 +162,12 @@ test("repeatPractices repeats conditioning with its work, next to practices", ()
     assert.equal(r.team.sessions.filter(s => s.kind === "practice").length, 3);
     assert.equal(S.repeatPractices(r.team, "2027-01-05", "2027-01-19", [2], { kind: "conditioning" }).added, 0);
 });
+
+test("parseSchedule drops weekdays but keeps opponents that start like one", async () => {
+    const S = await import("../js/playbook/seasonModel.js");
+    const opps = ["Montevallo", "Sunrise Academy", "Satsuma", "Monroe Academy", "Friendship", "Thursby", "Wedowee", "Tuesday Hill"];
+    const r = S.parseSchedule(["2/12 vs Montevallo 4:30", "2/13 @ Sunrise Academy 5:00", "2/14 vs Satsuma 4 PM", "Mon 2/15 vs Monroe Academy 4:30",
+        "Tues. 2/16 at Friendship", "Thurs 2/18 Thursby 4:30", "Wednesday, Feb 24, Wedowee"].join("\n"), "2026-12-29");
+    assert.deepEqual(r.games.map(g => g.opp), opps.slice(0, 7));
+    assert.equal(r.games[2].time, "16:00");
+});

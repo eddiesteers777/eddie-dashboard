@@ -23,6 +23,25 @@ export function normalizePlayer(p, id) {
 }
 export const setStatus = (list, id, status, back = "") => list.map(p => (p.id === id ? normalizePlayer({ ...p, status, back }, id) : p));
 
+// The name each player's fitness results are saved under (2026-12-28): the whole roster name, so
+// "Jackson M" and "Jackson T" stay two players. Two players with exactly the same name get their
+// shirt number too ("Jackson #7"), or a count when they have none. -> Map(roster id -> name)
+export function testNames(list) {
+    const low = s => s.toLowerCase(), groups = new Map(), out = new Map(), used = new Set();
+    for (const p of list) groups.set(low(p.name), [...(groups.get(low(p.name)) || []), p]);
+    for (const p of list) if (groups.get(low(p.name)).length === 1) { out.set(p.id, p.name); used.add(low(p.name)); }
+    for (const g of groups.values()) {
+        if (g.length < 2) continue;
+        g.forEach((p, i) => {
+            const own = p.num != null && g.filter(x => x.num === p.num).length === 1;
+            let n = own ? `${p.name} #${p.num}` : `${p.name} (${i + 1})`, k = g.length;
+            while (used.has(low(n))) n = `${p.name} (${++k})`;
+            out.set(p.id, n); used.add(low(n));
+        });
+    }
+    return out;
+}
+
 // `used`: ids that saved days, games, tests or contacts still point at (usedIds). A new player never
 // takes one of those, or he would inherit a deleted player's record (2026-12-28 audit).
 export const nextId = (list, used = []) => "r" + (1 + Math.max(0, ...[...list.map(p => p.id), ...used].map(id => Number(String(id).slice(1)) || 0)));

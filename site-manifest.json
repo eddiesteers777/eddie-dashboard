@@ -556,6 +556,7 @@
     "js/playbook/hub.js",
     "js/playbook/live.js",
     "js/playbook/liveModel.js",
+    "js/playbook/mergeModel.js",
     "js/playbook/nav.js",
     "js/playbook/navModel.js",
     "js/playbook/pfData.js",

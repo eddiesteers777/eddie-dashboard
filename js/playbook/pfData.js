@@ -14,7 +14,9 @@ export function loadAll(today = T.todayKey()) {
     try { team = T.loadTeam(get(KEYS.team)); } catch {}
     try { results = F.parse(get(KEYS.baseline) || ""); } catch {}
     try { goals = F.parseGoals(get(KEYS.goals) || ""); } catch {}
-    return { roster, team, results, goals, log: GL.parseLog(get(KEYS.games) || ""), skills: K.parseSkills(get(KEYS.skills) || ""), today };
+    const names = R.testNames(roster);
+    results = F.adoptNames(results, [...names.values()]);
+    return { roster, names, team, results, goals, log: GL.parseLog(get(KEYS.games) || ""), skills: K.parseSkills(get(KEYS.skills) || ""), today };
 }
 function put(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 export const saveLog = log => put(KEYS.games, GL.serializeLog(log));
