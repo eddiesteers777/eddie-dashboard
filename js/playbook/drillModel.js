@@ -32,6 +32,16 @@ export function normalizeDrill(d, id) {
     };
 }
 
+// A drill's own time limit in minutes, or 0. "A 5-minute limit only" in its setup counts, and so does
+// heading by name (2026-12-28): U.S. Soccer limits headers at ages 11 to 13, so 5 minutes is the most
+// a plan ever gives it, even in a drill the coach wrote.
+export function minuteLimit(drill) {
+    if (!drill) return 0;
+    const m = /\b(\d{1,2})[- ]minutes? limit/i.exec(`${drill.setup || ""} ${drill.how || ""}`);
+    if (m && Number(m[1]) > 0) return Number(m[1]);
+    return /\bhead(ing|ers?)\b/i.test(drill.name || "") ? 5 : 0;
+}
+
 export const emptyDrills = () => [];
 
 export function nextDrillId(list) {

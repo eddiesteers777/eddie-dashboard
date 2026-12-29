@@ -1,6 +1,7 @@
 // Tonight mode: pure model (no DOM). Headcount + minutes + a theme or a problem -> a timed draft.
 // Rules only, over the coach's own drills and their tags (drillTags.js): the same input always gives the same draft.
 import { drillFits, fitMinutes } from "./practiceModel.js";
+import { minuteLimit } from "./drillModel.js";
 import { tagsFor, activeMinutes, problemLabel } from "./drillTags.js";
 
 const TEAM_SLOTS = new Set(["Warm-up", "Technique", "Opposed", "Game", "Fitness", "Cool-down"]);
@@ -68,7 +69,7 @@ export function suggestTonight({ drills, players = 16, total = 75, theme = "", p
         }
         if (!chosen) { notes.push(`No ${slot.toLowerCase()} drill fits tonight's players and equipment.`); continue; }
         used.add(chosen.d.id);
-        items.push({ drillId: chosen.d.id, minutes: chosen.d.minutes, slot, reason: reasonFor(chosen.t, want), moving: chosen.t.moving, intensity: chosen.d.intensity });
+        items.push({ drillId: chosen.d.id, ...timeFor(chosen.d, chosen.d.minutes), slot, reason: reasonFor(chosen.t, want), moving: chosen.t.moving, intensity: chosen.d.intensity });
     }
     // Build up: the middle blocks run from easiest to hardest. Warm-up stays first, game and cool-down last.
     const mid = items.filter(i => i.slot === "Technique" || i.slot === "Opposed").sort((a, b) => RANK[a.intensity] - RANK[b.intensity]);
@@ -78,6 +79,9 @@ export function suggestTonight({ drills, players = 16, total = 75, theme = "", p
     if (gameInDays === 1) notes.push("Game tomorrow: no high-intensity drills.");
     return finish(ordered, total, notes);
 }
+
+// A drill with its own limit (heading, 5 minutes) never gets more, however long the practice is.
+const timeFor = (d, minutes) => { const max = minuteLimit(d); return max ? { minutes: Math.min(minutes, max), max } : { minutes }; };
 
 // Warm-up and cool-down keep their own minutes; the middle blocks take up the rest.
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -109,7 +113,7 @@ export function repeatLast({ practices, drills, players = 16, total = 75, today 
         const t = tagsFor(d);
         if (d.minPlayers > players) { notes.push(`Left out "${d.name}": it needs ${d.minPlayers} players.`); continue; }
         if (t.maxPlayers !== null && players > t.maxPlayers) notes.push(`"${d.name}" works best with up to ${t.maxPlayers}. Split into two groups.`);
-        kept.push({ drillId: d.id, minutes: it.minutes, slot: t.slot, reason: "From your last practice.", moving: t.moving, intensity: d.intensity });
+        kept.push({ drillId: d.id, ...timeFor(d, it.minutes), slot: t.slot, reason: "From your last practice.", moving: t.moving, intensity: d.intensity });
     }
     return { ...finish(kept, total, notes), from: { id: last.id, name: last.name, date: last.practice?.date || "" } };
 }

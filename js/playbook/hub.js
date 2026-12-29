@@ -1,10 +1,11 @@
 import "./shell.js";
 import { glance, dayLabel } from "./glance.js";
-import { KIND_LABELS, loadTeam } from "./teamModel.js";
+import { KIND_LABELS, loadTeam, todayKey } from "./teamModel.js";
 import { continueCard } from "./continueModel.js";
 import { weekView, todayViews } from "./weekModel.js";
 import { parseRoster } from "./rosterModel.js";
-import { parsePracticeList } from "./practiceModel.js";
+import { readPlan, planTotal } from "./practiceModel.js";
+import * as RUN from "./runModel.js";
 import { parseDays, dayKeyFor, totalSeconds, minutesFor } from "./conditioningModel.js";
 import { KEYS } from "./store.js";
 
@@ -24,6 +25,12 @@ try {
     }
 } catch { /* storage unavailable: no card */ }
 
+// The plan attached to a day, as the planner shows it now, and the run of it if one is going today.
+const planOf = id => { const p = id ? readPlan(read, KEYS, id, todayKey()) : null; return p ? { ...p, n: p.practice.items.length, min: planTotal(p.practice.items) || p.practice.total } : null; };
+function runOf(id) {
+    const r = RUN.parseRun(read(KEYS.run) || "");
+    return r && r.src === id && !RUN.isStale(r, Date.now()) && RUN.underway(r) ? r : null;
+}
 // This week: the next game and the next practice from the Season tab.
 function drawWeek() {
     const box = document.getElementById("wkCards");
@@ -35,7 +42,7 @@ function drawWeek() {
     const roster = parseRoster(read(KEYS.roster) || "") || [];
     const days = todayViews(team, roster), t = days[0] || null;
     days.forEach((t, i) => {
-        const plan = t.planId ? parsePracticeList(read(KEYS.practices) || "").find(x => x.id === t.planId) : null;
+        const plan = planOf(t.planId), going = plan ? runOf(plan.id) : null;
         const c = h("section", "wk-card wk-today");
         const kind = t.kind === "conditioning" ? "Conditioning" : "Practice";
         c.append(h("div", "wk-k", ["Today", kind, t.when, t.place].filter(Boolean).join(" · ")),
@@ -52,7 +59,8 @@ function drawWeek() {
             step(1, roster.length ? `playbook-team.html?kind=${t.kind}` : "playbook-roster.html", "Take attendance", attSub, roster.length ? `${t.marked ? t.came : "–"}/${t.total}` : "", !t.marked),
             t.kind === "conditioning"
                 ? step(2, "playbook-conditioning.html", "Run conditioning", "Your block, with the timer and beeps", "", !!t.marked)
-                : step(2, plan ? `playbook-run.html?plan=${encodeURIComponent(plan.id)}` : "playbook-practice.html", plan ? "Run practice" : "Plan today's practice", plan ? `${plan.practice.items.length} drills · ${plan.practice.total} min` : "No plan attached yet", "", !!t.marked),
+                : step(2, plan ? `playbook-run.html?plan=${encodeURIComponent(plan.id)}` : "playbook-practice.html", going ? (RUN.isFinished(going) ? "Practice done" : "Back to practice") : plan ? "Run practice" : "Plan today's practice",
+                    going ? `${RUN.doneCount(going)} of ${going.items.length} done${going.active >= 0 ? ` · ${going.items[going.active].name}` : ""}` : plan ? `${plan.n} drill${plan.n === 1 ? "" : "s"} · ${plan.min} min` : "No plan attached yet", "", !!t.marked || !!(going && !RUN.isFinished(going))),
             ...(i < days.length - 1 ? [] : [step(3, "playbook-team.html#runsSec", "Make-up runs owed", t.owed.length ? t.owed.slice(0, 4).join(", ") + (t.owed.length > 4 ? ` +${t.owed.length - 4}` : "") : "Nobody owes a run", String(t.runsOwed))])
         );
         c.append(steps); cards.push(c);
@@ -66,9 +74,9 @@ function drawWeek() {
         c.append(act); cards.push(c);
     }
     if (v.practice && !days.some(x => x.sid === v.practice.id)) {
-        const p = v.practice, plan = p.planId ? parsePracticeList(read(KEYS.practices) || "").find(x => x.id === p.planId) : null;
+        const p = v.practice, plan = planOf(p.planId);
         const c = h("section", "wk-card prac");
-        c.append(h("div", "wk-k", p.thisWeek ? "Next practice" : "Coming up · next practice"), h("h2", "", p.when), h("div", "wk-meta", plan ? `${plan.name} · ${plan.practice.total} min` : "No plan yet"));
+        c.append(h("div", "wk-k", p.thisWeek ? "Next practice" : "Coming up · next practice"), h("h2", "", p.when), h("div", "wk-meta", plan ? `${plan.name} · ${plan.min} min` : "No plan yet"));
         const act = h("div", "wk-act");
         act.append(plan ? link(`playbook-run.html?plan=${encodeURIComponent(plan.id)}`, "pb-btn pb-primary", "Run practice") : link("playbook-practice.html", "pb-btn pb-primary", "Plan it"), link("playbook-season.html", "pb-btn", "Edit"));
         c.append(act); cards.push(c);

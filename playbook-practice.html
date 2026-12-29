@@ -46,7 +46,7 @@
       <span class="pb-sub" id="sub"></span>
     </div>
     <div class="pb-actions">
-      <a class="pb-btn pb-primary" id="runIt" href="playbook-run.html">Run practice</a>
+      <a class="pb-btn pb-primary" id="runIt" href="playbook-run.html?plan=draft">Run practice</a>
       <button class="pb-btn" id="mine">My practices</button>
       <details class="pb-menu2 pb-menu2-pop"><summary><span>More</span></summary><div class="pb-menu2-list">
         <button class="pb-btn" id="share">Share</button>
@@ -126,7 +126,7 @@
 
   <dialog id="mineDlg" class="pb-dlg pb-dlg-wide">
     <h2>My practices</h2>
-    <button class="pb-btn pb-primary" id="saveBtn">Save this practice</button>
+    <div class="pr-save"><button class="pb-btn pb-primary" id="saveBtn">Save this practice</button><button class="pb-btn" id="saveOther" hidden></button></div>
     <ul class="pb-list" id="mineList"></ul>
     <p class="pb-hint" id="mineEmpty">No saved practices yet.</p>
     <div class="pb-dlg-foot"><button class="pb-btn" id="mineClose">Close</button></div>

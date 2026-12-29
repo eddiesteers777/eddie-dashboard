@@ -268,9 +268,14 @@ $("ftDate").value = todayIso();
 $("ftDate").onchange = () => { agForced = null; agSkipped = []; showAll = false; drawAll(); };
 $("ftAwayAll").onclick = () => { showAll = !showAll; drawAll(); };
 
-// Day 1 checklist: start a fresh Run practice from the fixed list, then open it.
-$("ftPack").onclick = () => {
-    try { localStorage.setItem(KEYS.run, RUN.serializeRun(RUN.newRun(DAY_ONE_ITEMS, "Day 1", Date.now()))); } catch { return toast("Couldn't start on this device"); }
+// Day 1 checklist: Run practice from the fixed list. Coming back to it mid-practice carries on
+// (2026-12-28: it used to start over); another practice still going asks first.
+$("ftPack").onclick = async () => {
+    let s = null; try { s = RUN.parseRun(localStorage.getItem(KEYS.run) || ""); } catch {}
+    const going = s && !RUN.isStale(s, Date.now()) && RUN.underway(s) && !RUN.isFinished(s);
+    const mine = going && (s.src === "day1" || (!s.src && s.title === "Day 1"));
+    if (going && !mine && !(await sbConfirm(`${RUN.doneCount(s)} of ${s.items.length} done. Starting the Day 1 checklist clears it.`, { title: `${s.title} is still going`, confirmLabel: "Start Day 1", cancelLabel: `Keep ${s.title}` }))) return;
+    if (!mine) try { localStorage.setItem(KEYS.run, RUN.serializeRun({ ...RUN.newRun(DAY_ONE_ITEMS, "Day 1", Date.now()), src: "day1" })); } catch { return toast("Couldn't start on this device"); }
     window.location.href = "playbook-run.html";
 };
 
