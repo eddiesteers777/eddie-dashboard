@@ -1031,3 +1031,6 @@ Sharing or sending a board whose notes or title contain a roster name (or a name
 
 ## 2026-12-28: Playbook, the practice fixes (branch `playbook-practice-fixes`, no rules change)
 The second list from Eddie's Playbook audit, on his yes: eight problems to fix before running practices with it. Run practice carries on instead of restarting; yesterday's run gives way to today's plan; saving the next plan no longer writes over the last one; heading is held to 5 minutes; planner changes reach the run; a wrong tap keeps the drill's time and has Undo; Skip; Start over keeps the same practice. The Day 1 checklist had the same restart problem and is fixed too. Details in `docs/APP_REFERENCE.md`. Tests: new cases in `tests/playbookRun.test.mjs` and `tests/playbookTonight.test.mjs`. Checked by running the real pages in a scripted browser. Not checked: the look on a phone, a real iPhone.
+
+## 2026-12-28: Playbook stats table on a phone (branch `claude/project-thread-r4gssa`, no rules change)
+The name column on Players stays put while the numbers scroll sideways, the Games table on a player's page has space between Min, G and A, and the player page's "All players" and "Run a skill test" links are 44px tall. Signed in, "All players" is a link again (`boot.js` had flattened it to text).
