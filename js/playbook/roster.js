@@ -3,6 +3,7 @@ import * as R from "./rosterModel.js";
 import * as F from "./fitnessModel.js";
 import * as T from "./teamModel.js";
 import * as S from "./sampleModel.js";
+import { sbChoose, sbConfirm } from "../ui.js";
 import { KEYS, migrateOldKeys, applyTheme } from "./store.js";
 
 const KEY = KEYS.roster;
@@ -71,11 +72,36 @@ function openEditor(id) {
     $("editor").showModal();
 }
 
-function addFrom(text) {
-    const r = R.addBulk(roster, text, usedIds());
+// The made-up sample team doesn't count: a real Sam is not the sample Sam.
+const realPlayers = () => roster.filter(p => !S.isSample(p));
+const nameList = names => { const n = [...new Set(names)]; return n.length > 4 ? `${n.slice(0, 3).join(", ")} and ${n.length - 3} more` : n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : n[0]; };
+const DIFFERENT = "If it's a different player, add a last initial so you can tell them apart.";
+// Which of these players to add, asking when a name is already there. null = changed their mind.
+async function whichToAdd(players) {
+    const { fresh, again } = R.splitRepeats(realPlayers(), players);
+    if (!again.length) return players;
+    const one = again.length === 1, names = nameList(again.map(p => p.name));
+    const pick = await sbChoose(`${names} would be on your list twice. ${one ? DIFFERENT : "Adding them again makes a second, empty record for each."}`, {
+        title: one ? "Same name twice" : `${again.length} names repeat`, stack: true, cancelLabel: "Don't add",
+        choices: [{ value: "all", label: one && !fresh.length ? "Add anyway" : "Add everyone anyway" }, ...(fresh.length ? [{ value: "new", label: fresh.length === 1 ? `Add only ${fresh[0].name}` : `Add only the ${fresh.length} new`, primary: true }] : [])]
+    });
+    return pick === "new" ? fresh : pick === "all" ? players : null;
+}
+
+// How many were added; null when the coach said no, 0 when there was nothing to add.
+let asking = false;
+async function addFrom(text) {
+    const all = R.parseBulk(text);
+    if (!all.length) return 0;
+    if (asking) return null;
+    asking = true;
+    let players;
+    try { players = await whichToAdd(all); } finally { asking = false; }
+    if (!players) return null;
+    const r = R.addBulk(roster, players, usedIds());
     if (!r.added) return 0;
     write(r.list);
-    toast(r.added === 1 ? `Added ${R.parseBulk(text)[0].name} (${roster.length} on the team)` : `Added ${r.added} players (${roster.length} on the team)`);
+    toast(r.added === 1 ? `Added ${players[0].name} (${roster.length} on the team)` : `Added ${r.added} players (${roster.length} on the team)`);
     return r.added;
 }
 
@@ -92,16 +118,17 @@ function wire() {
         write(r.roster); toast("Sample team removed");
     };
     $("addMore").onclick = () => { addOpen = true; render(); $("qName").focus(); };
-    $("quick").onsubmit = e => {
+    $("quick").onsubmit = async e => {
         e.preventDefault();
         const box = $("qName");
-        if (addFrom(box.value)) box.value = "";
+        if (await addFrom(box.value)) box.value = "";
         box.focus();
     };
     const pasteCount = () => { const n = R.parseBulk($("pasteText").value).length; $("pasteCount").textContent = n ? `${n} player${n === 1 ? "" : "s"} ready` : ""; };
     $("pasteText").oninput = pasteCount;
-    $("pasteAdd").onclick = () => {
-        if (!addFrom($("pasteText").value)) return toast("Nothing to add yet");
+    $("pasteAdd").onclick = async () => {
+        const n = await addFrom($("pasteText").value);
+        if (!n) return n === 0 && toast("Nothing to add yet");
         $("pasteText").value = ""; pasteCount(); $("paste").open = false;
     };
     $("add").onclick = () => openEditor(null);
@@ -111,10 +138,17 @@ function wire() {
         if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Tap to confirm"; setTimeout(() => { b.dataset.arm = ""; b.textContent = "Delete"; }, 3000); return; }
         write(R.deletePlayer(roster, editing)); $("editor").close(); toast("Deleted");
     };
-    $("form").onsubmit = e => {
+    $("form").onsubmit = async e => {
         e.preventDefault();
-        const f = $("form").elements;
-        const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, status: f.status.value, back: f.status.value ? f.back.value : "", here: editing ? roster.find(x => x.id === editing).here : true }, usedIds());
+        if (asking) return;
+        const f = $("form").elements, was = editing ? roster.find(x => x.id === editing) : null;
+        // A new player, or a name that was changed, that matches someone else.
+        const { again } = R.splitRepeats(realPlayers().filter(p => p.id !== editing), [{ name: f.name.value }]);
+        if (again.length && f.name.value.trim() && (!was || was.name !== f.name.value.trim())) {
+            asking = true;
+            try { if (!await sbConfirm(`${f.name.value.trim()} would be on your list twice. ${DIFFERENT}`, { title: "Same name twice", confirmLabel: "Save anyway", cancelLabel: "Go back" })) return; } finally { asking = false; }
+        }
+        const r = R.savePlayer(roster, { id: editing || "", name: f.name.value, num: f.num.value === "" ? null : f.num.value, pos: f.pos.value, note: f.note.value, status: f.status.value, back: f.status.value ? f.back.value : "", here: was ? was.here : true }, usedIds());
         if (!r.id) return toast("Add a name");
         write(r.list); $("editor").close();
         const clash = R.duplicateNumbers(r.list).find(d => d.names.includes(f.name.value.trim()));
@@ -122,7 +156,7 @@ function wire() {
     };
     $("more").onclick = () => $("moreDlg").showModal();
     $("mClose").onclick = () => $("moreDlg").close();
-    $("bulkAdd").onclick = () => { const r = R.addBulk(roster, $("bulk").value, usedIds()); if (!r.added) return toast("Nothing to add"); $("bulk").value = ""; write(r.list); $("moreDlg").close(); toast(`Added ${r.added}`); };
+    $("bulkAdd").onclick = async () => { const n = await addFrom($("bulk").value); if (!n) return n === 0 && toast("Nothing to add"); $("bulk").value = ""; $("moreDlg").close(); };
     $("allHere").onclick = () => { write(roster.map(p => ({ ...p, here: true }))); $("moreDlg").close(); };
     $("noneHere").onclick = () => { write(roster.map(p => ({ ...p, here: false }))); $("moreDlg").close(); };
     $("backup").onclick = () => {

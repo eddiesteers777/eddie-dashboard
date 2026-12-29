@@ -1037,3 +1037,6 @@ The name column on Players stays put while the numbers scroll sideways, the Game
 
 ## 2026-12-28: Playbook roster paste, number first (branch `claude/project-thread-r4gssa`, no rules change)
 `parseBulk` reads "10 Marcus", "#10 Marcus", "10. Marcus" and "GK Sam" as well as "Marcus 10 GK". Lines numbered 1. 2. 3. are treated as a list, not shirt numbers. A number on its own line is no longer added as a player.
+
+## 2026-12-28: Playbook roster, same name twice (branch `claude/project-thread-r4gssa`, no rules change)
+Adding a name already on the roster (quick add, paste, More, Add player, or a rename) asks first. A paste with some new names offers "Add only the N new". Sample players don't count (`splitRepeats` in `rosterModel.js`).
