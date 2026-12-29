@@ -1108,6 +1108,11 @@ body.pb-live-on .pb-dock-item .ui-icon{width:20px;height:20px}
 .pb-subnav::-webkit-scrollbar{display:none}
 .pb-subnav .pb-subtab{flex:1 1 auto;min-width:auto;padding:0 10px;white-space:nowrap;letter-spacing:.04em}
 
+/* The app's side menu (2026-11-25) is drawn in css/skin.css, which the Playbook doesn't load: its one-line hints, its
+   fold and close buttons and the phone's Menu button showed here unstyled and did nothing. The Playbook keeps its own
+   bar; on a phone the way back to the app is "Back to Southbound" in the ... menu (2026-12-28). */
+html.pb-app :is(.sb-side-hint,.sb-side-fold,.sb-side-close,.sb-menu-btn){display:none!important}
+
 /* ==========================================================
    COMPUTER LAYOUT (Eddie, 2026-11-12, option A). Computers only (901px and up): phones are untouched.
    1. Signed in, the app's left menu wears the foggy blue (the Playbook skips css/appLook.css, so it stayed forest green).
@@ -1119,6 +1124,22 @@ body.pb-live-on .pb-dock-item .ui-icon{width:20px;height:20px}
   html.pb-app body .eos-navbar .eos-nav-item.active,html.pb-app body .eos-navbar .eos-dropdown-trigger.section-active{background:rgba(190,230,205,.14)!important;box-shadow:inset 3px 0 0 #CFE6D6!important}
   html.pb-app body .eos-navbar .eos-nav-item.active .sb-side-ic,html.pb-app body .eos-navbar .eos-dropdown-trigger.section-active .sb-side-ic{color:#CFE6D6!important}
   html.pb-app body .eos-navbar .eos-dropdown-link.active{background:rgba(190,230,205,.14)!important;box-shadow:inset 3px 0 0 #E1BE6A!important;color:#F1E6D0!important}
+
+  /* Search from the left menu: a panel over the page. css/skin.css draws this for the rest of the app; the Playbook
+     doesn't load it, so Search did nothing here (2026-12-28). */
+  html.pb-app .eos-search-overlay{display:flex;flex-direction:column;align-items:center;position:fixed;inset:0;z-index:4000;padding:12vh 24px 24px;background:rgba(6,22,14,.6);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;color:#F1E6D0}
+  html.pb-app .eos-search-overlay.open{opacity:1;visibility:visible;transition:opacity .2s,visibility 0s}
+  html.pb-app .eos-search-overlay>*{width:min(640px,100%)}
+  html.pb-app .eos-search-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#16452D,#0C2A19);border:1px solid rgba(190,230,205,.2);box-shadow:0 18px 44px rgba(0,0,0,.4)}
+  html.pb-app .eos-search-input{flex:1;min-width:0;min-height:44px;background:none;border:0;outline:none;color:#F1E6D0;font:500 16px var(--font-body)}
+  html.pb-app .eos-search-input::placeholder{color:rgba(241,230,208,.7)}
+  html.pb-app .eos-search-close{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:rgba(190,230,205,.1);color:#F1E6D0;cursor:pointer}
+  html.pb-app .eos-search-results{display:flex;flex-direction:column;gap:2px;max-height:60vh;overflow-y:auto;margin-top:10px;padding:6px;border-radius:14px;background:linear-gradient(180deg,#16452D,#0C2A19);border:1px solid rgba(190,230,205,.2)}
+  html.pb-app .eos-search-results:empty{display:none}
+  html.pb-app .eos-search-result{display:flex;align-items:center;gap:14px;min-height:44px;padding:8px 12px;border-radius:10px;color:#F1E6D0;text-decoration:none;font:600 15px var(--font-body)}
+  html.pb-app .eos-search-result:is(:hover,:focus-visible){background:rgba(190,230,205,.14);outline:none}
+  html.pb-app .eos-search-result-icon .ui-icon{width:18px;height:18px}
+  html.pb-app .eos-search-empty{padding:12px;color:rgba(241,230,208,.8);font-size:14px}
 
   body.pb-in-app .pb-shell,body.pb-in-app .pb-page,body.pb-in-app #main.container{max-width:none!important}
   body.pb-in-app .pb-shell,body.pb-in-app #main.container{padding-left:40px!important;padding-right:40px!important}

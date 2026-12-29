@@ -1016,3 +1016,6 @@ From the audit of roster, season, boards and links. (1) Attendance re-reads the 
 
 ## 2026-12-28: Playbook Attendance, players first (option A, branch `claude/project-thread-r4gssa`, no rules change)
 Mock-ups A/B in `/mnt/project-files/playbook-audit-fixes/mockups/`; Eddie picked A. The day form, print and settings fold behind Change day and More, the tiles come first, and the first tap means Absent instead of Late (then late, excused, here). Tests updated in `tests/playbookTeam.test.mjs` and `tests/playbookWeek.test.mjs`.
+
+## 2026-12-28: Playbook left menu when signed in (branch `claude/project-thread-r4gssa`, no rules change)
+The 2026-11-25 side menu is styled only in `css/skin.css`, which Playbook pages don't load, so on Playbook pages the computer menu showed gray fold/close buttons and run-together hints, computer Search opened nothing, and the phone's Menu button opened nothing. `css/playbook.css` now hides the parts that don't belong and draws the search panel in the Playbook's green. Test in `tests/sideMenu.test.mjs`.

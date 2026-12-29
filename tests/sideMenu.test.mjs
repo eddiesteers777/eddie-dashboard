@@ -41,3 +41,10 @@ test("the side menu is drawn in colour tokens only, so it follows the colourway"
     assert.match(part4, /html\.al-on\.sb-side-min:not\(\.sb-guest\) body\{padding-left:var\(--sb-side-min\)\}/);
     assert.match(part4, /html\.al-on\.sb-drawer:not\(\.sb-guest\) body \.eos-navbar\{transform:none;visibility:visible/);
 });
+
+test("the Playbook hides the side-menu parts css/skin.css draws, and draws its own search panel", () => {
+    const pb = read("css/playbook.css");
+    assert.doesNotMatch(read("playbook-season.html"), /css\/skin\.css/); // if this ever loads, these rules can go
+    assert.match(pb, /html\.pb-app :is\(\.sb-side-hint,\.sb-side-fold,\.sb-side-close,\.sb-menu-btn\)\{display:none!important\}/);
+    assert.match(pb, /html\.pb-app \.eos-search-overlay\.open\{opacity:1;visibility:visible/);
+});
