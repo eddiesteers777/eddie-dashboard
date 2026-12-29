@@ -37,3 +37,11 @@ test("a pasted team keeps the number when it comes before the name", async () =>
     assert.deepEqual(short("10\nGK\n"), [], "a number alone is not a player");
     assert.deepEqual(short("0 Sam\nMartin M\nAnne-Marie 4"), ["Sam|0|Any", "Martin M|null|Any", "Anne-Marie|4|Any"]);
 });
+
+test("names already on the roster, or twice in one paste, are found before they are added", () => {
+    const list = [{ id: "r1", name: "Marcus" }, { id: "r2", name: "Martin M" }];
+    const { fresh, again } = R.splitRepeats(list, R.parseBulk("marcus 10\nMartin P\nEli\nEli 7\nMartin  M"));
+    assert.deepEqual(fresh.map(p => p.name), ["Martin P", "Eli"]);
+    assert.deepEqual(again.map(p => p.name), ["marcus", "Eli", "Martin M"]);
+    assert.deepEqual(R.addBulk(list, fresh).list.map(p => p.name), ["Marcus", "Martin M", "Martin P", "Eli"]);
+});

@@ -109,9 +109,18 @@ export function parseBulk(text) {
     }
     return out;
 }
+// Names about to be added that are already there, on the roster or earlier in the same paste
+// (2026-12-28 audit: pasting a team twice doubled it without a word). Capitals and spaces don't count.
+const nameKey = n => String(n || "").trim().replace(/\s+/g, " ").slice(0, 24).trim().toLowerCase();
+export function splitRepeats(list, players) {
+    const seen = new Set(list.map(p => nameKey(p.name))), fresh = [], again = [];
+    for (const p of players) { const k = nameKey(p.name); (seen.has(k) ? again : fresh).push(p); seen.add(k); }
+    return { fresh, again };
+}
+// `text`: what was typed or pasted, or players already read from it.
 export function addBulk(list, text, used = []) {
     let out = list, added = 0;
-    for (const p of parseBulk(text)) {
+    for (const p of Array.isArray(text) ? text : parseBulk(text)) {
         const r = savePlayer(out, { ...p, id: "" }, used);
         if (r.id) { out = r.list; added++; }
     }

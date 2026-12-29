@@ -1038,6 +1038,9 @@ The name column on Players stays put while the numbers scroll sideways, the Game
 ## 2026-12-28: Playbook roster paste, number first (branch `claude/project-thread-r4gssa`, no rules change)
 `parseBulk` reads "10 Marcus", "#10 Marcus", "10. Marcus" and "GK Sam" as well as "Marcus 10 GK". Lines numbered 1. 2. 3. are treated as a list, not shirt numbers. A number on its own line is no longer added as a player.
 
+## 2026-12-28: Playbook roster, same name twice (branch `claude/project-thread-r4gssa`, no rules change)
+Adding a name already on the roster (quick add, paste, More, Add player, or a rename) asks first. A paste with some new names offers "Add only the N new". Sample players don't count (`splitRepeats` in `rosterModel.js`).
+
 ## 2026-12-29: Playbook, the game fixes (branch `playbook-game-fixes`, no rules change)
 
 The nine "before the first game" fixes from the audit: end a half early, saved games can't be started over, planned starters start the half after an early sub, any tap can be fixed later, Undo after filling a spot takes back the right thing, absent players leave a saved lineup, a new formation keeps its players, readable names in the Day look, and more than one game a day. New tests in `tests/playbookGameDay.test.mjs`. Details in `docs/APP_REFERENCE.md`.
