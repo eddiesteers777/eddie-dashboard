@@ -17,7 +17,7 @@ const fmtDate = (d, o) => new Date(d + "T12:00:00").toLocaleDateString(undefined
 const fmtTime = t => { if (!t) return ""; const [hh, mm] = t.split(":").map(Number); return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`; };
 const SITE = { home: "Home", away: "Away", neutral: "Neutral" };
 
-let team = readTeam(), today = T.todayKey(), selected = today, editing = null, kind = "game", site = "", planFor = null, view = "month";
+let team = readTeam(), today = T.todayKey(), selected = today, editing = null, kind = "game", site = "", planFor = null, view = "month", rpKind = "practice";
 
 function save(next) {
     team = next;
@@ -169,7 +169,7 @@ function renderDay() {
         box.append(types);
     }
     const tools = h("div", "ss-tools2");
-    for (const [label, fn] of [["Paste schedule", openPaste], ["Repeat practices", openRepeat], ["Season dates", openWin]]) { const x = h("button", "ss-link", label); x.type = "button"; x.onclick = fn; tools.append(x); }
+    for (const [label, fn] of [["Paste schedule", openPaste], ["Repeat days", () => openRepeat()], ["Season dates", openWin]]) { const x = h("button", "ss-link", label); x.type = "button"; x.onclick = fn; tools.append(x); }
     box.append(tools);
     const rest = S.weekDays(team, S.weekStart(selected)).filter(d => d.date !== selected && d.items.length);
     if (rest.length && view === "week") {
@@ -201,7 +201,12 @@ function render() {
 
 // ---- add / edit ----
 function setKind(k) {
-    if (k === "repeat" || k === "dates") { $("ssDlg").close(); (k === "repeat" ? openRepeat : openWin)(); return; }
+    if (k === "dates") { $("ssDlg").close(); openWin(); return; }
+    // Repeat keeps the type and what was already typed (2026-12-29: conditioning used to turn into practices).
+    if (k === "repeat") {
+        const pre = { kind: kind === "conditioning" ? "conditioning" : "practice", date: $("inDate").value || selected, note: $("inNote").value, time: $("inTime").value, place: $("inPlace").value };
+        $("ssDlg").close(); openRepeat(pre); return;
+    }
     kind = k;
     $("ssKind").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
     $("fOpp").hidden = k !== "game"; $("fArrive").hidden = k !== "game"; $("ssSite").hidden = k !== "game"; $("fNote").hidden = k !== "conditioning";
@@ -251,10 +256,23 @@ function openPlans(s) {
     }
     $("ssPlanDlg").showModal();
 }
-function openRepeat() {
+function setRepeatKind(k) {
+    rpKind = k; const c = k === "conditioning";
+    $("rpKind").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
+    $("rpTitle").textContent = c ? "Repeat conditioning" : "Repeat practices";
+    $("rpHint").textContent = c ? "Adds conditioning on each chosen day. Days that already have it are skipped." : "Adds a practice on each chosen day. Days that already have one are skipped.";
+    $("rpFNote").hidden = !c; $("rpGo").textContent = c ? "Add conditioning" : "Add practices"; $("rpErr").hidden = true;
+}
+function openRepeat(pre) {
     const box = $("rpDays"); box.replaceChildren();
-    ["M", "T", "W", "T", "F", "S", "S"].forEach((l, i) => { const b = h("button", "", l); b.type = "button"; b.dataset.d = String(i + 1); b.setAttribute("aria-label", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]); b.setAttribute("aria-pressed", String(i < 5)); b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); box.append(b); });
-    $("rpFrom").value = selected; $("rpTo").value = S.addDays(selected, 27); $("rpErr").hidden = true; $("ssRepDlg").showModal();
+    const from = pre?.date || selected;
+    // Conditioning starts on just the picked weekday; practices start on Monday to Friday.
+    const wd = ((new Date(from + "T12:00:00").getDay() + 6) % 7) + 1;
+    const on = n => (pre?.kind === "conditioning" ? n === wd : n <= 5);
+    ["M", "T", "W", "T", "F", "S", "S"].forEach((l, i) => { const b = h("button", "", l); b.type = "button"; b.dataset.d = String(i + 1); b.setAttribute("aria-label", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]); b.setAttribute("aria-pressed", String(on(i + 1))); b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); box.append(b); });
+    $("rpFrom").value = from; $("rpTo").value = S.addDays(from, 27);
+    $("rpNote").value = pre?.note || ""; $("rpTime").value = pre?.time || ""; $("rpPlace").value = pre?.place || "";
+    setRepeatKind(pre?.kind || "practice"); $("ssRepDlg").showModal();
 }
 // Paste a schedule: the games show as you type, then one tap adds them.
 function pasteGames() { return S.parseSchedule($("psText").value, today); }
@@ -286,14 +304,15 @@ function saveWin() {
 }
 function doRepeat() {
     const days = [...$("rpDays").querySelectorAll("[aria-pressed=true]")].map(b => Number(b.dataset.d));
-    const r = S.repeatPractices(team, $("rpFrom").value, $("rpTo").value, days, { time: $("rpTime").value, place: $("rpPlace").value });
-    if (!days.length || !r.added) { $("rpErr").textContent = !days.length ? "Pick at least one day." : "Nothing to add. Check the dates (up to 4 months) or those days may already have practices."; $("rpErr").hidden = false; return; }
-    $("ssRepDlg").close(); selected = $("rpFrom").value; save(r.team); toast(`Added ${r.added} practices`);
+    const r = S.repeatPractices(team, $("rpFrom").value, $("rpTo").value, days, { kind: rpKind, note: $("rpNote").value, time: $("rpTime").value, place: $("rpPlace").value });
+    if (!days.length || !r.added) { $("rpErr").textContent = !days.length ? "Pick at least one day." : `Nothing to add. Check the dates (up to 4 months) or those days may already have ${rpKind === "conditioning" ? "conditioning" : "practices"}.`; $("rpErr").hidden = false; return; }
+    $("ssRepDlg").close(); selected = $("rpFrom").value; save(r.team); toast(rpKind === "conditioning" ? `Added conditioning on ${r.added} ${r.added === 1 ? "day" : "days"}` : `Added ${r.added} ${r.added === 1 ? "practice" : "practices"}`);
 }
 
 function wire() {
     $("ssAdd").onclick = $("ssE1").onclick = () => openEdit(null, "game");
-    $("ssE3").onclick = openRepeat;
+    $("ssE3").onclick = () => openRepeat();
+    $("rpKind").querySelectorAll("button").forEach(b => { b.onclick = () => setRepeatKind(b.dataset.k); });
     $("inDate").addEventListener("input", chipsReflect); $("inTime").addEventListener("input", chipsReflect);
     $("ssView").querySelectorAll("button").forEach(b => { b.onclick = () => { view = b.dataset.v; render(); }; });
     $("ssMPrev").onclick = () => { selected = S.addMonths(selected, -1); render(); };

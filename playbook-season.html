@@ -84,8 +84,10 @@
   </dialog>
 
   <dialog id="ssRepDlg" class="pb-dlg pb-dlg-wide">
-    <h2>Repeat practices</h2>
-    <p class="pb-hint">Adds a practice on each chosen day. Days that already have one are skipped.</p>
+    <h2 id="rpTitle">Repeat practices</h2>
+    <p class="pb-hint" id="rpHint">Adds a practice on each chosen day. Days that already have one are skipped.</p>
+    <div class="ss-seg" id="rpKind" role="group" aria-label="Type"><button type="button" data-k="practice" aria-pressed="true">Practice</button><button type="button" data-k="conditioning" aria-pressed="false">Conditioning</button></div>
+    <label class="ss-f" id="rpFNote" hidden>What is the work? <input id="rpNote" maxlength="60" autocomplete="off" placeholder="1 mile + beep test"></label>
     <div class="ss-two"><label class="ss-f">From <input id="rpFrom" type="date"></label><label class="ss-f">To <input id="rpTo" type="date"></label></div>
     <div class="ss-seg" id="rpDays" role="group" aria-label="Days"></div>
     <label class="ss-f">Start time (optional) <input id="rpTime" type="time"></label>

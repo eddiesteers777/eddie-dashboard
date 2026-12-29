@@ -56,7 +56,7 @@ export const setPlan = (team, sid, planId) => ({ ...team, sessions: team.session
 export function removeItem(team, sid) {
     return { ...team, sessions: team.sessions.filter(s => s.id !== sid), runs: team.runs.filter(r => r.sid !== sid) };
 }
-// Practices on chosen weekdays (1=Mon..7=Sun) from `from` to `to`, skipping days that already have one.
+// Practices (or conditioning, with extra.kind) on chosen weekdays (1=Mon..7=Sun) from `from` to `to`, skipping days that already have one.
 export function repeatPractices(team, from, to, weekdays, extra = {}) {
     if (!isDate(from) || !isDate(to) || to < from || daysBetween(from, to) > 120) return { team, added: 0 };
     let t = team, added = 0;

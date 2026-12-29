@@ -152,3 +152,13 @@ test("addGames skips a day that already has a game; gameAhead feeds the planner"
     assert.equal(S.gameAhead(a.team, "2027-01-17").days, 3);
     assert.equal(S.gameAhead(a.team, "2027-01-01").days, 0);
 });
+
+test("repeatPractices repeats conditioning with its work, next to practices", () => {
+    const practices = S.repeatPractices(T.emptyTeam(), "2027-01-05", "2027-01-19", [2]).team;
+    const r = S.repeatPractices(practices, "2027-01-05", "2027-01-19", [2], { kind: "conditioning", note: "1 mile + beep test", time: "16:00" });
+    assert.equal(r.added, 3);
+    const c = r.team.sessions.filter(s => s.kind === "conditioning");
+    assert.deepEqual(c.map(s => [s.date, s.note, s.time]), ["2027-01-05", "2027-01-12", "2027-01-19"].map(d => [d, "1 mile + beep test", "16:00"]));
+    assert.equal(r.team.sessions.filter(s => s.kind === "practice").length, 3);
+    assert.equal(S.repeatPractices(r.team, "2027-01-05", "2027-01-19", [2], { kind: "conditioning" }).added, 0);
+});
