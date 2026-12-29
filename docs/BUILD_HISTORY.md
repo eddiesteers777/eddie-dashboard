@@ -1013,3 +1013,6 @@ Eddie picked this from the colorway mockups. The Playbook still doesn't load `cs
 
 ## 2026-12-28: Playbook audit, first three fixes (branch `claude/project-thread-r4gssa`, no rules change)
 From the audit of roster, season, boards and links. (1) Attendance re-reads the schedule when the day changes (`kindForDate`), and says so before a day that isn't scheduled is added (`offSchedule`), so the 13-day practice count isn't padded by accident. (2) A new player never takes an id that saved days, games, tests or contacts still point at (`usedIds` in `rosterModel.js`). (3) On a first link, a sample player or sample day never swallows a real one of the same name or date (`mergeStates`), so "Remove sample team" can't delete a real player. A player already merged into the sample before this fix still carries the Sample note. Tests in `tests/playbookTeam.test.mjs` and `tests/playbookSync.test.mjs`.
+
+## 2026-12-28: Playbook Attendance, players first (option A, branch `claude/project-thread-r4gssa`, no rules change)
+Mock-ups A/B in `/mnt/project-files/playbook-audit-fixes/mockups/`; Eddie picked A. The day form, print and settings fold behind Change day and More, the tiles come first, and the first tap means Absent instead of Late (then late, excused, here). Tests updated in `tests/playbookTeam.test.mjs` and `tests/playbookWeek.test.mjs`.

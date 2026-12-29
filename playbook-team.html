@@ -43,11 +43,6 @@
     <div class="pb-head-text">
       <div class="pub-hero-kicker">Free tool &middot; Southbound Playbook</div>
       <h1>Team</h1>
-      <span class="pb-sub" id="summary"></span>
-    </div>
-    <div class="pb-actions">
-      <button class="pb-btn" id="print">Print today</button>
-      <button class="pb-btn" id="settings">Settings</button>
     </div>
   </header>
   <nav class="pb-tabs" aria-label="Playbook tools"><a href="playbook-board.html" class="pb-tab">Board</a><a href="playbook-drills.html" class="pb-tab">Drills</a><a href="playbook-practice.html" class="pb-tab">Practice</a><a href="playbook-season.html" class="pb-tab">Season</a><a href="playbook-roster.html" class="pb-tab">Roster</a><a href="playbook-team.html" class="pb-tab" aria-current="page">Team</a><a href="playbook-game.html" class="pb-tab">Game</a><button type="button" class="pb-tab pb-theme" data-pb-theme aria-label="Colors: Auto, follows your phone. Tap for Day." title="Colors: Auto, follows your phone. Tap for Day.">Colors: Auto</button></nav>
@@ -61,7 +56,16 @@
   <div class="pb-sample on" id="sampleBar" hidden><span>You're looking at a sample team.</span><button type="button" class="pb-btn" id="sampleRemove">Remove sample team</button></div>
 
   <div id="body">
-    <section class="tm-day" aria-label="Which day">
+    <div class="tm-bar">
+      <div class="tm-bar-t"><h2 id="hAtt">Attendance</h2><small id="dayLine"></small></div>
+      <button type="button" class="pb-btn" id="dayBtn" aria-expanded="false" aria-controls="dayBox">Change day</button>
+      <details class="pb-menu2 pb-menu2-pop"><summary><span>More</span></summary><div class="pb-menu2-list">
+        <button type="button" class="pb-btn" id="toLineup">Use for lineup</button>
+        <button type="button" class="pb-btn" id="print">Print today</button>
+        <button type="button" class="pb-btn" id="settings">Team settings</button>
+      </div></details>
+    </div>
+    <section class="tm-day" id="dayBox" aria-label="Which day" hidden>
       <label>Day <input type="date" id="date"></label>
       <label>Type <select id="kind"></select></label>
       <label>Note <input id="label" maxlength="40" placeholder="e.g. vs Pelham"></label>
@@ -69,13 +73,11 @@
     </section>
     <p class="tm-print-title" id="printTitle"></p>
 
-    <section class="tm-sec" aria-labelledby="hAtt">
-      <div class="tm-sec-head"><h2 id="hAtt">Attendance</h2>
-        <div class="tm-sec-btns"><button class="pb-btn" id="allHere">Everyone here</button><button class="pb-btn" id="toLineup">Use for lineup</button></div></div>
-      <p class="tm-counts" id="counts"></p>
+    <section class="tm-sec tm-att" aria-labelledby="hAtt">
+      <div class="tm-att-row"><p class="tm-counts" id="counts"></p><button type="button" class="pb-btn" id="allHere">Everyone here</button></div>
       <p class="pb-hint pb-warn" id="offDay" role="status" hidden></p>
-      <p class="pb-hint tm-quick-hint">Tap a name if they aren't here: the first tap marks everyone else here. Each tap moves on: late, absent, excused, here.</p>
       <ul class="tm-list tm-quick" id="att"></ul>
+      <p class="pb-hint tm-quick-hint">Tap only who is missing; everyone else is marked here. One tap is absent, two is late, three is excused.</p>
     </section>
 
     <section class="tm-sec" id="runsSec" aria-labelledby="hRuns">

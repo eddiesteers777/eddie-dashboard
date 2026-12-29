@@ -2,6 +2,7 @@ import "./shell.js";
 import * as T from "./teamModel.js";
 import * as R from "./rosterModel.js";
 import * as S from "./sampleModel.js";
+import { timeText } from "./weekModel.js";
 import { KEYS } from "./store.js";
 
 const $ = id => document.getElementById(id);
@@ -37,16 +38,18 @@ function render() {
     $("sampleBar").hidden = !S.hasSample(roster, team);
     const has = roster.length > 0;
     $("noRoster").hidden = has; $("body").hidden = !has;
-    $("print").hidden = $("settings").hidden = !has;
-    if (!has) { $("summary").textContent = ""; return; }
+    if (!has) return;
     const s = current();
     const c = s ? T.counts(team, s.id) : { here: 0, late: 0, absent: 0, excused: 0 };
     $("date").value = day.date; $("kind").value = day.kind; $("label").value = s ? s.label : "";
-    $("summary").textContent = `${T.KIND_LABELS[day.kind]} · ${fmt(day.date)}`;
     $("printTitle").textContent = `${T.KIND_LABELS[day.kind]} · ${fmt(day.date)}${s && s.label ? " · " + s.label : ""}`;
+    const today = day.date === T.todayKey();
+    $("hAtt").textContent = T.KIND_LABELS[day.kind] + (today ? " today" : "");
+    $("dayLine").textContent = [new Date(day.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }), timeText(s?.time)].filter(Boolean).join(" · ");
     const unmarked = roster.length - c.here - c.late - c.absent - c.excused;
     $("counts").textContent = [`${c.here} here`, c.late && `${c.late} late`, c.absent && `${c.absent} absent`, c.excused && `${c.excused} excused`, unmarked > 0 && `${unmarked} not marked`].filter(Boolean).join(" · ");
 
+    $("allHere").hidden = unmarked <= 0;
     const off = T.offSchedule(team, day.date, day.kind), warn = $("offDay"), what = T.KIND_LABELS[day.kind].toLowerCase();
     warn.hidden = !off;
     warn.textContent = !off ? "" : off.other
@@ -206,6 +209,7 @@ function wire() {
     $("pickDone").onclick = () => setPicked(pickedIds());
     $("pickClear").onclick = () => setPicked([]);
     $("settings").onclick = openSettings;
+    $("dayBtn").onclick = () => { const show = $("dayBox").hidden; $("dayBox").hidden = !show; $("dayBtn").setAttribute("aria-expanded", String(show)); $("dayBtn").textContent = show ? "Done" : "Change day"; };
     $("conPhone").oninput = showLinks;
     $("conCancel").onclick = () => $("conDlg").close();
     $("conSave").onclick = () => {
