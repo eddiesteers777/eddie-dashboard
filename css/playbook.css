@@ -216,7 +216,7 @@
   .pb-left h2{display:inline-block;margin:0 10px 0 0!important;vertical-align:middle}
   .pb-left .pb-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -12px;padding:2px 12px 6px;scrollbar-width:none}
   .pb-left .pb-chip{flex:none}
-  .pb-left .pb-check{display:inline-flex;vertical-align:middle;min-height:36px}
+  .pb-left .pb-check{display:inline-flex;vertical-align:middle;min-height:44px}
   #awayChips{margin-top:2px!important}
   .pb-lineup{width:100%;margin:6px 0 12px}
   .pb-tab{padding:0 10px}
@@ -839,11 +839,10 @@ html.sb-typing .rn-dock{display:none}
 .ph-row-txt b{font-weight:600}
 .ph-row-txt small{color:var(--pb-muted);font-size:13px;line-height:1.35}
 .ph-row-go{margin-left:auto;color:var(--pb-muted);font-size:20px}
-.pb-glance{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:9px 12px;border:1px solid var(--pb-raise-border);border-radius:12px;background:var(--pb-glass-bg);font-size:13px}
-.pb-stat{display:inline;min-height:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;color:var(--pb-muted);animation:none}
+.pb-glance{display:flex;flex-wrap:wrap;gap:0 16px;margin:0;padding:0 12px;border:1px solid var(--pb-raise-border);border-radius:12px;background:var(--pb-glass-bg);font-size:13px}
+.pb-stat{display:inline-flex;align-items:center;gap:.3em;min-height:44px;padding:0;border:0;background:none;box-shadow:none;border-radius:0;color:var(--pb-muted);animation:none}
 .pb-stat:hover{transform:none;border-color:transparent;color:var(--pb-text)}
 .pb-stat b{font:700 13px var(--font-body);color:var(--pb-text);letter-spacing:0}
-.pb-stat b::after{content:" "}
 .pb-stat span{display:inline;font:inherit;letter-spacing:0;text-transform:none;color:inherit}
 .ph-foot{padding-top:0}
 .ph-foot .pb-syncnote{margin:14px 0 0;font-size:13px}
@@ -1323,7 +1322,7 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 /* The name stays put while the numbers scroll sideways (2026-12-28 audit). Its own solid ground, so numbers pass under it. */
 .pf-table tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--pf-solid,#12392A);box-shadow:1px 0 0 var(--pb-line)}
 :root.pb-light .pf-table{--pf-solid:#fff}
-.pf-table thead th:nth-child(3) button,.pf-table thead th:nth-child(4) button{min-width:36px}
+.pf-table thead th:not(:first-child){padding:0}.pf-table thead button{min-width:44px}
 @media (max-width:480px){.pf-table tr>th:first-child{max-width:128px}.pf-name{overflow-wrap:anywhere}}
 .pf-name{display:flex;flex-direction:column;justify-content:center;min-height:46px;color:var(--pb-text);text-decoration:none;font:600 15px var(--font-body)}
 .pf-name small,.pf-out{font:500 11px var(--font-body);color:var(--orange,#D29470)}
@@ -1335,7 +1334,7 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-tile b{font:800 30px/1 var(--font-display)}
 .pf-tile span{font-size:12px;color:var(--pb-muted)}
 .pf-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:22px 0 8px;font:600 12px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--pb-gold-text)}
-.pf-shell .pub-hero-kicker a{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;padding-right:12px}
+.pf-shell .pub-hero-kicker a{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;padding-right:12px;position:relative;z-index:1}
 .pf-hlink{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;font:600 13px var(--font-body);letter-spacing:0;text-transform:none}
 .pf-card{border-radius:16px;border:1px solid var(--pb-line);background:var(--pb-card);padding:4px 14px}
 .pf-row{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--pb-line)}
@@ -1395,7 +1394,9 @@ button.lv-p{font:inherit;color:var(--pb-text);cursor:pointer;touch-action:manipu
 .pf-numin{width:84px;height:48px;box-sizing:border-box;border-radius:12px;border:1px solid var(--pb-line);background:var(--pb-field);color:var(--pb-text);font:600 20px var(--font-mono);text-align:center}
 .pf-numin:focus{outline:2px solid var(--gold,var(--pb-act));outline-offset:1px}
 .pf-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid var(--pb-line)}
-.ro-profile{font-size:13px}
+.ro-profile{font-size:13px;position:relative}
+/* The word is small, the place to tap is 44px: it reaches up over the position line, never into the next player. */
+.ro-profile::after{content:"";position:absolute;inset:-20px 0 -6px}
 @media (max-width:420px){.pf-tile b{font-size:26px}.pf-addform{grid-template-columns:1fr}}
 
 /* ---------- Game day tracking: tap a player on the pitch (2026-12-20) ---------- */

@@ -1059,3 +1059,6 @@ The nine "before the first game" fixes from the audit: end a half early, saved g
 
 ## 2026-12-29: Playbook board, slim top on a phone (branch `claude/project-thread-r4gssa`, no rules change)
 Eddie picked option A. Below 900px the board drops its title and page row, the board name sits at the very top, Export moves into More, and the "..." sheet lists Board, Practice, Conditioning and Season (`.pb-slim` in `css/playbook.css`, `slimTop()` in `board.js`, `.pb-menu-tools` in `nav.js`). The pitch is sized from the screen height so all of it shows above the bottom bar (260px wide at least, so a very short screen still scrolls). The signed-out "Saved on this device only" note moved to the bottom of the page. 900px and up is unchanged. Tried in Chromium at 375, 390, 430, 800 and 1280px wide; not on a real iPhone.
+
+## 2026-12-29: Playbook, small tap targets (branch `claude/project-thread-r4gssa`, no rules change)
+Every visible button, link and box on the 17 Playbook pages and their pop-ups was measured at 390px with a made-up team. The ones under 44px are now 44: Profile on the roster, the numbers line on Week, the column headings on Players, "Show opponent" on the board and "All players" on a player's page.
