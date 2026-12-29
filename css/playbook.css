@@ -1488,6 +1488,7 @@ body.pb-has-dock .dr-tray{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .wk-none{margin:0 0 4px;color:var(--pb-muted);font:500 15px var(--font-body)}
 .pb-warn{color:var(--pb-text);border-left:3px solid var(--orange,#C98A5A);padding-left:10px}
 .pb-warn[hidden]{display:none}
+#offDay{margin:0 0 16px}
 
 /* Sideline (day): gold reads as dark gold text (--gold above). Where gold was a fill, use green. */
 :root.pb-light .ss-add,:root.pb-light .ss-chip2[aria-pressed="true"],:root.pb-light .ss-shell .pb-btn.pb-primary,
