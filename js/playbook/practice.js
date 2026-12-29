@@ -8,8 +8,10 @@ import { encodePayload, practicePayload } from "./shareModel.js";
 import { shareLink, sendToClient } from "./shareUi.js";
 import { isSignedIn, isCoachUser } from "./cloud.js";
 import { gameAhead, opponent } from "./seasonModel.js";
-import { loadTeam } from "./teamModel.js";
+import { loadTeam, todayKey } from "./teamModel.js";
 import * as TN from "./tonightModel.js";
+import * as RUN from "./runModel.js";
+import { sbChoose } from "../ui.js";
 import { tagsFor, activeMinutes, PROBLEMS } from "./drillTags.js";
 
 const DRILL_KEY = KEYS.drills, CUR_KEY = KEYS.practice, LIST_KEY = KEYS.practices, ID_KEY = KEYS.practiceId;
@@ -18,6 +20,7 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 
 
 let drills = [], byId = new Map(), pr = P.newPractice(), currentId = null, notes = [];
+let builtFrom = null; // the saved practice that was open when Build made a new one: saving can still replace it
 // Tonight mode (2026-12-21): theme lives in pr.focus[0] so it is saved; the problem and the reason lines stay in memory.
 const TN_MINUTES = [45, 60, 75, 90];
 let tnMode = "theme", tnProblem = PROBLEMS[0][0], reasons = new Map(), lastBuild = "old";
@@ -31,6 +34,18 @@ const readList = () => { try { return P.parsePracticeList(localStorage.getItem(L
 function writeList(l) { try { localStorage.setItem(LIST_KEY, P.serializePracticeList(l)); return true; } catch { toast("Couldn't save on this device"); return false; } }
 function setCurrentId(id) { currentId = id; try { id ? localStorage.setItem(ID_KEY, id) : localStorage.removeItem(ID_KEY); } catch {} }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); }
+const savedAs = id => (id ? readList().find(p => p.id === id) || null : null);
+const plain = p => JSON.stringify({ ...P.parsePractice(p), variant: 0, gameInDays: 0 });
+// Work on screen that no saved practice holds.
+const unsaved = () => { const s = savedAs(currentId); return pr.items.length > 0 && (!s || plain(s.practice) !== plain(pr)); };
+// Build and Repeat make the next practice. The saved one that was open is let go, so saving never
+// writes over it by accident (2026-12-28: Wednesday's saved plan became Thursday's drills).
+function letGo() {
+    const s = savedAs(currentId); if (!s) return;
+    builtFrom = currentId; setCurrentId(null);
+    if (pr.date && pr.date < todayKey()) pr = { ...pr, date: "" };
+    if (pr.title === s.name) pr = { ...pr, title: "Practice" };
+}
 const update = patch => { pr = { ...pr, ...patch }; persist(); renderSheet(); };
 // Next game from the Season calendar (2026-12-20): set the planner's "Next game" for the practice day.
 function fromSeason() {
@@ -96,6 +111,8 @@ function renderSheet() {
         top.append(h("span", "pr-time", times[i] || `#${i + 1}`), h("b", "", d.name), h("span", "pr-mins", `${it.minutes} min`));
         const tg = tagsFor(d);
         li.append(top, h("span", "dr-tag", `${tg.slot} · ${d.intensity} · about ${activeMinutes(it.minutes, tg.moving)} active min`));
+        const max = D.minuteLimit(d);
+        if (max) li.append(h("p", "dr-meta pr-limit", it.minutes > max ? `This drill has a ${max}-minute limit. Tap −5 to bring it down.` : `${max}-minute limit`));
         if (reasons.has(d.id)) li.append(h("p", "tn-why", reasons.get(d.id)));
         if (d.space) li.append(h("p", "dr-meta", `${d.topic} · ${d.space}`));
         if (d.setup) li.append(h("p", "", d.setup));
@@ -104,8 +121,8 @@ function renderSheet() {
         if (d.easier.length) li.append(h("p", "dr-meta", "Easier: " + d.easier[0]));
         const ctl = h("div", "pr-ctl");
         const b = (label, aria, fn, dis) => { const x = h("button", "pb-btn", label); x.type = "button"; x.setAttribute("aria-label", aria); x.disabled = Boolean(dis); x.onclick = fn; ctl.append(x); };
-        b("−5", "5 minutes less", () => update({ items: P.setMinutes(pr.items, i, it.minutes - 5) }), it.minutes <= 5);
-        b("+5", "5 minutes more", () => update({ items: P.setMinutes(pr.items, i, it.minutes + 5) }));
+        b("−5", "5 minutes less", () => update({ items: P.setMinutes(pr.items, i, max && it.minutes > max ? Math.max(max, it.minutes - 5) : it.minutes - 5) }), it.minutes <= 5);
+        b("+5", "5 minutes more", () => update({ items: P.setMinutes(pr.items, i, max ? Math.min(max, it.minutes + 5) : it.minutes + 5) }), max && it.minutes >= max);
         b("↑", "Move up", () => update({ items: P.moveItem(pr.items, i, -1) }), i === 0);
         b("↓", "Move down", () => update({ items: P.moveItem(pr.items, i, 1) }), i === items.length - 1);
         b("Remove", "Remove drill", () => update({ items: P.removeItem(pr.items, i) }));
@@ -121,6 +138,7 @@ function renderSheet() {
 
 function buildTonight(variantStep) {
     const variant = variantStep ? pr.variant + 1 : 0;
+    letGo();
     const theme = tnMode === "theme" ? (pr.focus[0] || "") : "";
     const problem = tnMode === "fix" ? tnProblem : "";
     const recent = TN.recentDrillIds(readList().filter(p => p.id !== currentId), 2);
@@ -134,6 +152,7 @@ function buildTonight(variantStep) {
 function repeatLast() {
     const r = TN.repeatLast({ practices: readList(), drills, players: pr.players, total: pr.total });
     if (!r.from) return toast("Save a practice first");
+    letGo();
     notes = [`From "${r.from.name}".`, ...r.notes]; lastBuild = "old"; reasons = new Map();
     update({ items: r.items.map(({ drillId, minutes }) => ({ drillId, minutes })) });
 }
@@ -172,6 +191,7 @@ function renderTonight() {
 }
 
 function build(variantStep) {
+    letGo();
     lastBuild = "old"; reasons = new Map();
     const variant = variantStep ? pr.variant + 1 : pr.variant;
     const r = P.suggestPlan({ drills, total: pr.total, players: pr.players, equipment: pr.equipment, focus: pr.focus, gameInDays: pr.gameInDays, variant });
@@ -183,13 +203,20 @@ function build(variantStep) {
 function renderMine() {
     const list = readList(), box = $("mineList"); box.replaceChildren();
     $("mineEmpty").hidden = list.length > 0;
-    $("saveBtn").textContent = currentId && list.some(p => p.id === currentId) ? `Update "${list.find(p => p.id === currentId).name}"` : "Save this practice";
+    // Two plain choices when a saved practice is behind this one: write over it, or keep both. Moved to
+    // another day or built again, it is a new practice first.
+    const cur = savedAs(currentId), old = cur || savedAs(builtFrom), moved = cur && cur.practice.date && pr.date && cur.practice.date !== pr.date;
+    const main = $("saveBtn"), other = $("saveOther");
+    main.textContent = cur && !moved ? `Update "${cur.name}"` : old ? "Save as a new practice" : "Save this practice";
+    main.onclick = () => saveTo(cur && !moved ? cur.id : null);
+    other.hidden = !old; other.textContent = cur && !moved ? "Save as a new practice" : old ? `Replace "${old.name}"` : "";
+    other.onclick = () => saveTo(cur && !moved ? null : old.id);
     for (const it of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
         const li = h("li", "pb-item" + (it.id === currentId ? " cur" : ""));
         li.append(h("b", "", it.name), h("small", "", `${it.practice.items.length} drills · ${it.practice.total} min${it.practice.date ? " · " + it.practice.date : ""}`));
         const row = h("div", "pb-row");
         const b = (label, fn) => { const x = h("button", "pb-btn", label); x.type = "button"; x.onclick = () => fn(x); row.append(x); };
-        b("Open", () => { pr = it.practice; notes = []; reasons = new Map(); lastBuild = "old"; setCurrentId(it.id); persist(); renderSetup(); renderSheet(); $("mineDlg").close(); toast("Opened " + it.name); });
+        b("Open", () => { $("mineDlg").close(); openSaved(it); });
         b("Copy", () => { const r = P.savePractice(readList(), { ...it.practice, title: (it.name + " copy").slice(0, 60) }, null); if (writeList(r.list)) { renderMine(); toast("Copy saved"); } });
         b("Delete", x => {
             if (x.dataset.arm !== "1") { x.dataset.arm = "1"; x.textContent = "Tap to confirm"; setTimeout(() => { x.dataset.arm = ""; x.textContent = "Delete"; }, 3000); return; }
@@ -197,6 +224,31 @@ function renderMine() {
         });
         li.append(row); box.append(li);
     }
+}
+
+// Save what is on screen: over a saved practice (id), or as a new one with a name of its own.
+function saveTo(id) {
+    const list = readList();
+    if (!id) {
+        const day = new Date((pr.date || todayKey()) + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+        pr = { ...pr, title: P.freshName(list, pr.title, day) };
+    }
+    const r = P.savePractice(list, pr, id);
+    if (!writeList(r.list)) return false;
+    // A practice being run from this unsaved draft is now this saved one.
+    try { const run = RUN.parseRun(localStorage.getItem(KEYS.run) || ""); if (run && run.src === "draft") localStorage.setItem(KEYS.run, RUN.serializeRun({ ...run, src: r.id })); } catch {}
+    builtFrom = null; setCurrentId(r.id); persist(); renderMine(); renderSetup(); renderSheet(); toast(`Saved "${pr.title}"`);
+    return true;
+}
+// Open a saved practice. Work on screen that isn't saved is never dropped without asking.
+async function openSaved(it) {
+    if (it.id === currentId) return toast("Opened " + it.name);
+    if (unsaved()) {
+        const pick = await sbChoose(`"${pr.title}" has changes that aren't saved.`, { title: `Open "${it.name}"?`, stack: true, choices: [{ value: "drop", label: "Open without saving" }, { value: "save", label: "Save, then open", primary: true }] });
+        if (!pick || (pick === "save" && !saveTo(savedAs(currentId) ? currentId : null))) return;
+    }
+    pr = it.practice; notes = []; reasons = new Map(); lastBuild = "old"; builtFrom = null;
+    setCurrentId(it.id); persist(); fromSeason(); renderSetup(); renderSheet(); toast("Opened " + it.name);
 }
 
 function wire() {
@@ -228,7 +280,6 @@ function wire() {
     };
     $("mine").onclick = () => { renderMine(); $("mineDlg").showModal(); };
     $("mineClose").onclick = () => $("mineDlg").close();
-    $("saveBtn").onclick = () => { const r = P.savePractice(readList(), pr, currentId); if (writeList(r.list)) { setCurrentId(r.id); renderMine(); renderTonight(); toast("Saved"); } };
 }
 
 (() => {
@@ -236,4 +287,8 @@ function wire() {
     drills = loadDrills(); byId = new Map(drills.map(d => [d.id, d]));
     try { const c = P.parsePractice(JSON.parse(localStorage.getItem(CUR_KEY) || "null")); if (c) pr = c; const id = localStorage.getItem(ID_KEY); if (id && readList().some(p => p.id === id)) currentId = id; } catch {}
     wire(); fromSeason(); renderSetup(); renderSheet();
+    // ?open=p3: Edit plan on Run practice opens the plan that is being run.
+    const want = new URLSearchParams(location.search).get("open"), it = want && readList().find(p => p.id === want);
+    if (want) try { history.replaceState(null, "", "playbook-practice.html"); } catch {}
+    if (it && it.id !== currentId) openSaved(it);
 })();

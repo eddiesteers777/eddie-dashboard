@@ -173,3 +173,86 @@ test("a reorder on the field goes back to the plan by drill", () => {
     assert.deepEqual(reorderPractice(practice, run).items.map(i => i.drillId), ["a", "c", "b", "z"]);
     assert.equal(reorderPractice(practice, { items: practice.items }), practice); // same order: unchanged
 });
+
+// ---- the practice fixes (2026-12-28) ----
+const drill = (id, minutes = 10) => ({ drillId: id, name: id.toUpperCase(), minutes });
+const runOf = (ids, src, at = 0) => ({ ...R.newRun(ids.map(x => (typeof x === "string" ? drill(x) : drill(...x))), "Tue", at), src });
+const H = 60 * M;
+
+test("Next then Back gives the drill the time it had left, not its full time", () => {
+    let r = R.start(R.newRun([{ name: "A", minutes: 25 }, { name: "B", minutes: 10 }], "t", 0), 0);
+    r = R.step(r, 1, 10 * M);
+    r = R.step(r, -1, 11 * M);
+    assert.equal(R.remaining(r, 11 * M), 15 * M);
+    assert.equal(R.remaining(R.step(r, 1, 12 * M), 12 * M), 9 * M, "the other one kept its time too");
+    const back = R.parseRun(R.serializeRun(R.step(r, 1, 12 * M)));
+    assert.equal(R.remaining(R.goTo(back, 0, 20 * M), 20 * M), 14 * M, "it survives a reload");
+});
+test("a drill that had run out starts again with its full time", () => {
+    let r = R.start(R.newRun(plan, "t", 0), 0);
+    r = R.goTo(R.step(r, 1, 12 * M), 0, 13 * M);
+    assert.equal(R.remaining(r, 13 * M), 10 * M);
+});
+test("moving while paused keeps the time, and Start picks it up", () => {
+    let r = R.pause(R.start(R.newRun(plan, "t", 0), 0), 4 * M);
+    r = R.step(R.step(r, 1, 5 * M), -1, 6 * M);
+    assert.equal(r.status, "ready");
+    assert.equal(R.remaining(R.parseRun(R.serializeRun(r)), 0), 6 * M);
+    assert.equal(R.remaining(R.start(r, 7 * M), 7 * M), 6 * M);
+});
+test("a skipped or passed-over warm-up never comes up again after the cool-down", () => {
+    let r = R.skip(R.newRun(plan, "t", 0), 0);
+    assert.equal(r.status, "ready", "skipping before Start doesn't start the clock");
+    assert.equal(r.active, 1);
+    r = R.complete(R.complete(R.start(r, 0), M), 2 * M);
+    assert.ok(R.isFinished(r)); assert.deepEqual(r.skipped, [true, false, false]);
+    let j = R.goTo(R.start(R.newRun(plan, "t", 0), 0), 2, M);
+    assert.equal(R.endsAt(j, M), 16 * M, "the ones passed over don't count toward the end time");
+    j = R.complete(j, 2 * M);
+    assert.ok(R.isFinished(j));
+    assert.equal(R.goTo(j, 1, 3 * M).active, 1, "but a tap still runs one");
+});
+test("a run belongs to the day it was started", () => {
+    const mon = new Date(2027, 0, 4, 20).getTime(), tue = new Date(2027, 0, 5, 15, 30).getTime();
+    const r = R.newRun(plan, "t", mon);
+    assert.equal(R.isStale(r, tue), true);
+    assert.equal(R.isStale(R.start(r, tue), tue + H), false);
+    const late = R.start(R.newRun(plan, "t", 0), new Date(2027, 0, 4, 22, 30).getTime());
+    assert.equal(R.isStale(late, new Date(2027, 0, 5, 0, 20).getTime()), false, "past midnight is still tonight");
+});
+test("opening Run practice: carry on, take today's plan, or ask", () => {
+    const now = new Date(2027, 0, 5, 16).getTime();
+    const going = R.complete(R.start(runOf(["a", "b", "c"], "p1", now), now), now + M);
+    assert.deepEqual(R.openRun(going, runOf(["a", "b", "c"], "p1"), true, now + 2 * M).run, going, "Run practice again carries on");
+    assert.equal(R.openRun(going, runOf(["x"], "p2"), true, now + 2 * M).instead.src, "p2", "another plan asks first");
+    assert.equal(R.openRun(going, runOf(["x"], "p2"), false, now + 2 * M).run.src, "p1");
+    const old = { ...going, startedAt: now - 24 * H };
+    assert.equal(R.openRun(old, runOf(["x"], "p2"), false, now).run.src, "p2", "yesterday's run gives way to today's plan");
+    assert.equal(R.openRun(old, null, false, now).run, null);
+    const ready = runOf(["a"], "p1", now);
+    assert.equal(R.openRun(ready, runOf(["x"], "p2"), true, now).run.src, "p2", "one that never started is just replaced");
+});
+test("a draft for tomorrow is not the draft being run", () => {
+    assert.equal(R.samePlan(runOf(["a", "b", "c", "d"], "draft"), runOf(["a", "b", "x"], "draft")), true);
+    assert.equal(R.samePlan(runOf(["a", "b", "c", "d"], "draft"), runOf(["a", "x", "y"], "draft")), false);
+    assert.equal(R.samePlan(runOf(["a", "b"], "draft"), runOf(["a", "b"], "p1")), false);
+});
+test("a plan changed mid-practice: done and running stay, the rest follows the plan", () => {
+    let r = R.complete(R.start(runOf(["a", "b", "c", "d"], "p1"), 0), 5 * M); // a done, b running from 5
+    r = { ...r, extra: [0, 0, 3, 0] };
+    const n = R.followPlan(r, runOf(["b", ["d", 20], "e", "c"], "p1"));
+    assert.deepEqual(n.items.map(i => i.drillId), ["a", "b", "d", "e", "c"]);
+    assert.deepEqual(n.done, [true, false, false, false, false]);
+    assert.equal(n.active, 1); assert.equal(n.items[2].minutes, 20); assert.deepEqual(n.extra, [0, 0, 0, 0, 3]);
+    assert.equal(R.remaining(n, 6 * M), R.remaining(r, 6 * M), "the running clock doesn't move");
+    const cut = R.followPlan(r, runOf(["a", ["b", 6], "d"], "p1"));
+    assert.deepEqual(cut.items.map(i => i.drillId), ["a", "b", "d"]);
+    assert.equal(R.remaining(cut, 6 * M), 5 * M, "new minutes on the running drill move its clock");
+    assert.equal(R.followPlan(r, runOf(["a", "b", "c", "d"], "p1")), r, "no change gives the same run");
+});
+test("a drill planned twice and a drill skipped keep their own state", () => {
+    let r = R.skip(R.start(runOf(["a", "b", "a", "c"], "p1"), 0), M);
+    const n = R.followPlan(r, runOf(["a", "b", "a", "c", "e"], "p1"));
+    assert.deepEqual(n.items.map(i => i.drillId), ["a", "b", "a", "c", "e"]);
+    assert.deepEqual(n.skipped, [true, false, false, false, false]); assert.equal(n.active, 1);
+});
