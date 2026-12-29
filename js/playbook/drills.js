@@ -54,6 +54,10 @@ function render() {
     const none = $("none"), clr = $("clearF");
     none.querySelector("p").textContent = drills.length ? "No drills match. Clear a filter or add your own." : "No drills yet. Add your own, or bring back the starter drills from More.";
     clr.hidden = !drills.length;
+    // Said before the tiles return below, so the count goes away when the last filter does (2026-12-28 audit).
+    const on = [D_int() && `${D_int()} intensity`, Number($("fMin").value) && `${$("fMin").value} min or less`].filter(Boolean);
+    $("filtN").hidden = !on.length; $("filtN").textContent = on.length;
+    $("filtOn").hidden = !on.length; $("filtWhat").textContent = `Showing ${on.join(", ")}.`;
     // Library opens on skill tiles; a skill, a search or a filter shows the drills themselves.
     const tiles = !topic && !$("q").value.trim() && !D_int() && !Number($("fMin").value);
     tbox.hidden = tiles || !!topic;
@@ -69,8 +73,6 @@ function render() {
         return;
     }
     if (topic) { const back = h("button", "dr-back", "\u2039 Library"); back.type = "button"; back.onclick = () => { topic = ""; render(); }; grid.append(back); }
-    const nFilt = (D_int() ? 1 : 0) + (Number($("fMin").value) ? 1 : 0);
-    const fn = $("filtN"); fn.hidden = !nFilt; fn.textContent = nFilt;
     const bs = boards(), byTopic = new Map();
     for (const d of list) { if (!byTopic.has(d.topic)) byTopic.set(d.topic, []); byTopic.get(d.topic).push(d); }
     for (const [name, items] of byTopic) {
@@ -242,6 +244,9 @@ function wire() {
     ["q", "fInt", "fMin"].forEach(id => $(id).addEventListener("input", render));
     $("newDrill").onclick = () => openEditor(null);
     $("trayGo").onclick = openPractice;
+    $("filtClear").onclick = () => { $("fInt").value = ""; $("fMin").value = "0"; render(); $("filt").querySelector("summary").focus(); };
+    // Coming Back to this page, the browser puts the old search and filters into the boxes after the first draw.
+    addEventListener("pageshow", () => setTimeout(render));
     $("clearF").onclick = () => { $("q").value = ""; $("fInt").value = ""; $("fMin").value = "0"; topic = ""; render(); };
     $("edCancel").onclick = () => $("editor").close();
     $("form").onsubmit = e => {

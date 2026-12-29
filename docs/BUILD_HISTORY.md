@@ -1043,3 +1043,6 @@ Adding a name already on the roster (quick add, paste, More, Add player, or a re
 
 ## 2026-12-28: Playbook skill tests, who is left off (branch `claude/project-thread-r4gssa`, no rules change)
 The Skills page names who is left off and why, instead of a count that was wrong once a player was Out or deleted (`whoTests` / `whoLine` in `skillModel.js`, same rule as the Game page). Players with no mark yet are on the list, a number already typed keeps its row, and "Show everyone" brings back a late arrival.
+
+## 2026-12-28: Playbook Drills, filters that say what they are (branch `claude/project-thread-r4gssa`, no rules change)
+The count on Filters stayed after the last filter was cleared (the tile view returned before updating it). It now goes away, a line under Filters names what is on with a "Clear filters" button, and coming Back to the page redraws the list to match the restored boxes.
