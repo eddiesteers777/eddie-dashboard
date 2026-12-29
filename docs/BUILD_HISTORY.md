@@ -1053,3 +1053,6 @@ The nine "before the first game" fixes from the audit: end a half early, saved g
 
 ## 2026-12-29: Playbook share page, a second link in the same tab (branch `claude/project-thread-r4gssa`, no rules change)
 `playbook-view.html` reads the link again when the part after # changes, so a second link (or Back) shows its own plan, title, buttons and "Copy to my Playbook" instead of the first one's.
+
+## 2026-12-29: Playbook share page button (branch `claude/project-thread-r4gssa`, no rules change)
+"Try the Playbook" is white on green in the Day look (it was dark on green, 2.5 to 1).

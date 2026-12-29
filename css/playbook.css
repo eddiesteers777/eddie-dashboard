@@ -512,6 +512,9 @@ body.has-bottomnav .pb-toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .vw-cta h2{margin:6px 0 6px;font:800 30px/1 var(--font-display);text-transform:uppercase}
 .vw-cta p{margin:0;color:var(--pb-muted);max-width:420px}
 .vw-cta-btns{display:flex;gap:10px;flex-wrap:wrap}
+/* Day look: --primary is deep green here, so the words on it are white (dark on green was 2.5 to 1, 2026-12-29). */
+:root.pb-light .vw-cta .pub-btn-primary,:root.pb-light .vw-cta .pub-btn-primary:hover{color:#fff;background:#1F6B40}
+:root.pb-light .vw-cta .pub-btn-secondary{border-color:var(--pb-line)}
 @media print{.vw-cta{display:none}.vw-board{box-shadow:none;border-color:#bbb}}
 
 /* Sample team banner / invite */
