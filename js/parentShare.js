@@ -33,6 +33,67 @@ async function send(snapshot, url) {
     location.href = `mailto:?subject=${encodeURIComponent(`${snapshot.firstName}'s soccer update`)}&body=${encodeURIComponent(text)}`;
 }
 
+/* "Let the families know": one row per player, each with one Text button.
+   A link that is already on opens the share sheet straight away (Safari only allows that
+   right after the tap, so the links are read first). Without one, the tap explains what the
+   link shows, makes it, then shares it. players: [{ uid, name, note }] */
+export async function mountFamilies(root, players) {
+    const escape = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const state = new Map(); // uid -> "shared" | "ready"
+    let links = new Map(), user = null, data = null;
+    const nameOf = p => String(p.name || "Player").split(/\s+/)[0];
+    const draw = () => {
+        root.innerHTML = players.map(p => `<div class="hs-fam"><span class="hs-av" aria-hidden="true">${escape(nameOf(p)[0].toUpperCase())}</span>
+            <span class="hs-main"><b>${escape(nameOf(p))}'s family</b><small>${escape(state.get(p.uid) === "ready" ? "Link made. Tap to send it." : p.note || (links.has(p.uid) ? "Link is on" : "No link yet"))}</small></span>
+            <button type="button" class="sb-btn ${state.get(p.uid) === "shared" ? "sb-btn-tertiary" : "sb-btn-secondary"}" data-fam="${escape(p.uid)}">${state.get(p.uid) === "shared" ? "Send again" : "Text link"}</button></div>`).join("");
+    };
+    draw();
+    const ready = (async () => {
+        const { waitForUser } = await import("./auth.js");
+        user = await waitForUser();
+        links = new Map((await listMyParentLinks(user.uid)).map(l => [l.clientUid, l]));
+        draw();
+    })().catch(error => console.warn("Southbound: parent links unavailable.", error?.code || error));
+    const share = async (p, link) => {
+        const url = parentUrl(link.token, baseUrl());
+        if (!navigator.share) { await copy(url); state.set(p.uid, "shared"); return draw(); }
+        try { await navigator.share({ text: shareMessage(link, url) }); state.set(p.uid, "shared"); }
+        catch (error) { if (error?.name !== "AbortError") state.set(p.uid, "ready"); }
+        draw();
+    };
+    root.addEventListener("click", async event => {
+        const button = event.target.closest("[data-fam]");
+        const p = button && players.find(x => x.uid === button.dataset.fam);
+        if (!p) return;
+        if (links.has(p.uid)) return share(p, links.get(p.uid));
+        button.disabled = true;
+        try {
+            await ready;
+            if (!user) throw new Error("not-signed-in");
+            if (links.has(p.uid)) return await share(p, links.get(p.uid));
+            if (!await askToMake(nameOf(p))) return;
+            if (!data) {
+                const [{ listRequestsForMyClients }, { listHomeworkIAssigned }] = await Promise.all([import("./scheduling.js"), import("./homework.js")]);
+                const [requests, homework] = await Promise.all([listRequestsForMyClients(), listHomeworkIAssigned()]);
+                data = { requests, homework };
+            }
+            const token = newToken();
+            const snap = snapshotForPlayer({ clientUid: p.uid, coachUid: user.uid, playerName: p.name, coachName: user.displayName || "", ...data, today: today() });
+            await saveParentLink(token, snap);
+            links.set(p.uid, { token, ...snap });
+            await share(p, links.get(p.uid));
+        } catch (error) {
+            console.error(error);
+            toast(friendlyError(error, "make that link"), { type: "error" });
+        } finally { button.disabled = false; }
+    });
+}
+
+const askToMake = async first => await sbChoose(`Anyone with the link can read ${first}'s first name, the last session summary and open homework. Nothing else. You can turn it off any time.`, {
+    title: "Share with parent",
+    choices: [{ value: "make", label: "Create the link", primary: true }]
+}) === "make";
+
 // ctx: { coachUid, coachName, uid, name, requests, homework }
 export async function shareWithParent(ctx) {
     const build = () => snapshotForPlayer({ clientUid: ctx.uid, coachUid: ctx.coachUid, playerName: ctx.name, coachName: ctx.coachName, requests: ctx.requests, homework: ctx.homework, today: today() });
@@ -40,11 +101,7 @@ export async function shareWithParent(ctx) {
         const first = ctx.name.split(" ")[0];
         const existing = (await listMyParentLinks(ctx.coachUid)).find(l => l.clientUid === ctx.uid);
         if (!existing) {
-            const pick = await sbChoose(`Anyone with the link can read ${first}'s first name, the last session summary and open homework. Nothing else. You can turn it off any time.`, {
-                title: "Share with parent",
-                choices: [{ value: "make", label: "Create the link", primary: true }]
-            });
-            if (pick !== "make") return null;
+            if (!await askToMake(first)) return null;
             const token = newToken();
             const snap = build();
             await saveParentLink(token, snap);

@@ -10,13 +10,13 @@
 import { db } from "./firebase.js";
 import { waitForUser } from "./auth.js";
 import {
-    collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, arrayUnion, serverTimestamp
+    collection, query, where, getDocs, setDoc, updateDoc, deleteDoc, doc, arrayUnion, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { cleanAssignment, cleanLog } from "./homeworkModel.js";
+import { cleanAssignment, cleanLog, isoOf } from "./homeworkModel.js";
 import { settleWrite } from "./offlineWrite.js";
 
 const millis = v => !v ? 0 : typeof v === "number" ? v : typeof v.toMillis === "function" ? v.toMillis() : typeof v.seconds === "number" ? v.seconds * 1000 : 0;
-const shape = snap => { const d = snap.data(); return { id: snap.id, ...d, logs: d.logs || [], createdMs: millis(d.createdAt), reviewedMs: millis(d.reviewedAt) }; };
+const shape = snap => { const d = snap.data(); const createdMs = millis(d.createdAt); return { id: snap.id, ...d, logs: d.logs || [], createdMs, createdDate: createdMs ? isoOf(new Date(createdMs)) : "", reviewedMs: millis(d.reviewedAt) }; };
 const newestFirst = (a, b) => b.createdMs - a.createdMs;
 
 async function me() {
@@ -47,7 +47,8 @@ export async function listMyHomework() {
     return snap.docs.map(shape).sort(newestFirst);
 }
 
-// Coach: assign. `input` is what the form collected (cleaned here).
+// Coach: assign. `input` is what the form collected (cleaned here). With no signal it is kept on this
+// device and goes out later (`queued: true` on the result), once, under the id made here.
 export async function assignHomework(clientUid, input) {
     const user = await me();
     const a = cleanAssignment(input);
@@ -62,8 +63,10 @@ export async function assignHomework(clientUid, input) {
     };
     // Sent only when there is one, so homework without a diagram never depends on the newer rules.
     if (a.diagram) data.diagram = a.diagram;
-    const ref = await addDoc(collection(db, "homework"), data);
-    return { id: ref.id, ...data, createdAt: Date.now(), createdMs: Date.now(), updatedAt: Date.now() };
+    const ref = doc(collection(db, "homework"));
+    const { queued } = await settleWrite(setDoc(ref, data), "Homework", ref);
+    const now = Date.now();
+    return { id: ref.id, ...data, createdAt: now, createdMs: now, createdDate: isoOf(new Date(now)), updatedAt: now, queued };
 }
 
 // Coach: change the assignment itself (not the practices).

@@ -11,18 +11,19 @@
 
 import { listenForAuth } from "./auth.js";
 import { listRequestsForMyClients } from "./scheduling.js";
-import { listHomeworkIAssigned, assignHomework } from "./homework.js";
+import { listHomeworkIAssigned } from "./homework.js";
 import { listMyClients, assignClient } from "./coachAccess.js";
 import { shareWithParent } from "./parentShare.js";
 import { loadSoccerRoster, listAllSoccerHomework } from "./soccerRoster.js";
-import { upcomingSessions, waitingRequests, homeworkToReview, soccerCounts, playerRows, filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
+import { todayGroups, upcomingSessions, waitingRequests, homeworkToReview, soccerCounts, playerRows, filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
 import { getProfile } from "./userProfile.js";
 import { standing } from "./homeworkModel.js";
-import { openSheet } from "./homeworkCoach.js";
+import { openSend } from "./homeworkSend.js";
+import { library } from "./homeworkOverview.js";
 import { esc } from "./homeworkView.js";
 import { planKey } from "./sessionPlanModel.js";
 import { listMyPlans } from "./sessionPlans.js";
-import { friendlyError, toast } from "./ui.js";
+import { friendlyError } from "./ui.js";
 
 const $ = id => document.getElementById(id);
 const today = new Date().toLocaleDateString("en-CA");
@@ -89,21 +90,24 @@ function renderPlayers() {
 }
 
 async function assignTo(uids) {
-    const rows = uids.map(u => pl.rows.find(r => r.uid === u)).filter(Boolean);
-    if (!rows.length) return;
-    const input = await openSheet({ firstName: rows.length === 1 ? rows[0].name.split(" ")[0] : `${rows.length} players` });
-    if (!input) return;
-    // A player who isn't this coach's yet is added to their players first (homework needs the link).
-    const linkResults = await Promise.allSettled(rows.filter(r => !pl.mine.has(r.uid)).map(r => assignClient(r.uid).then(() => pl.mine.add(r.uid))));
-    const results = await Promise.allSettled(rows.map(r => pl.mine.has(r.uid) ? assignHomework(r.uid, input) : Promise.reject(new Error("not-linked"))));
-    const ok = results.map((x, i) => x.status === "fulfilled" ? { r: rows[i], hw: x.value } : null).filter(Boolean);
-    const failed = results.length - ok.length;
-    for (const { hw } of ok) pl.homework.push(hw);
-    pl.picked = new Set([...pl.picked].filter(u => !ok.some(o => o.r.uid === u)));
+    const emails = new Map(pl.links.map(l => [l.clientUid, l.clientEmail]));
+    const players = pl.rows.map(r => ({ uid: r.uid, name: r.name, group: r.group, one: r.one, email: emails.get(r.uid) || "" }));
+    const result = await openSend({
+        players, to: uids, presets: todayGroups(pl.requests, today), sent: library(pl.ownHomework),
+        // A player who isn't this coach's yet is added to their players first (homework needs the link).
+        beforeSend: async chosen => {
+            const fresh = chosen.filter(u => !pl.mine.has(u));
+            if (!fresh.length) return [];
+            await Promise.allSettled(fresh.map(u => assignClient(u).then(() => pl.mine.add(u))));
+            const links = await listMyClients().catch(() => []);
+            for (const p of players) if (!p.email) p.email = links.find(l => l.clientUid === p.uid)?.clientEmail || "";
+            return fresh.filter(u => !pl.mine.has(u));
+        }
+    });
+    if (!result?.sent) return;
+    for (const { uid, hw } of result.sent) { pl.homework.push(hw); pl.ownHomework.push(hw); pl.picked.delete(uid); }
     pl.rows = playerRows({ links: pl.links, profiles: pl.profiles, homework: pl.homework, standingOf: h => standing(h, today) });
     renderPlayers();
-    if (failed) toast(`Assigned to ${ok.length}. ${failed} didn't save, try those again.`, { type: "error" });
-    else toast(ok.length === 1 ? `Assigned to ${ok[0].r.name.split(" ")[0]}` : `Assigned to ${ok.length} players`);
 }
 
 function wirePlayers() {
@@ -142,13 +146,13 @@ async function loadPlayers(ownLinks, ownHomework) {
     try {
         // Every soccer player and every coach's homework; falls back to this coach's own if the rules don't allow it yet.
         const roster = await loadSoccerRoster(ownLinks);
-        links = roster.links; profiles = roster.profiles;
+        links = roster.links.map(l => ({ ...l, clientEmail: ownLinks.find(o => o.clientUid === l.clientUid)?.clientEmail || "" })); profiles = roster.profiles;
         homework = await listAllSoccerHomework().catch(() => ownHomework);
     } catch (error) {
         console.warn("Southbound: all-players roster unavailable, showing your own.", error?.code || error);
         await Promise.all(ownLinks.map(async l => { try { const p = await getProfile(l.clientUid); if (p) profiles.set(l.clientUid, p); } catch { /* left out */ } }));
     }
-    Object.assign(pl, { links, profiles, homework: [...homework] });
+    Object.assign(pl, { links, profiles, homework: [...homework], ownHomework: [...ownHomework] });
     pl.rows = playerRows({ links, profiles, homework, standingOf: h => standing(h, today) });
     wirePlayers();
     renderPlayers();

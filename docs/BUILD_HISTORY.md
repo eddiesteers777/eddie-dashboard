@@ -1091,3 +1091,8 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Fixed: the Season month and the Game plan period buttons claimed to be a grid and a tab list for screen readers without the parts those need (now labelled groups); the Playbook menu's "Done" button was named "Close"; the day number on 75 Day was nearly invisible in the Day look; past days on Sessions and empty days on Weekly Review were a little too faint.
 - Not faults: smoke's "covered buttons" on Today is the opening splash; the home page's dark first screen is the scroll opening (2026-10).
 - Left alone: axe `label-content-name-mismatch` on day buttons and player tiles. Their spoken names are fuller than the short text on them, and each starts with or holds the main word.
+
+**Sending soccer homework (2026-12-30, no rules change):** Eddie picked "A after sessions, B everywhere else" from the homework audit mock-ups.
+- Homework step in Wrap up, one quick sheet in place of the long form, an email per family, a Today card and bell items for clients, and a "Text link" row per family after a send.
+- Fixed: a failed send lost what was typed; offline sends were silent and could double; new weekly work said Behind on day one and never ended; a blank count saved as 0; the finish message and several labels were unreadable in the Day look; a failed load said "No homework yet"; phone Back left Homework; the finish greeted the parent instead of the kid; the Playbook drill dialog picked the first client by itself.
+- Tested with made-up data in a browser at 320, 390 and 1280, Day and Night: send, part failure and retry, offline, Wrap up with and without a plan, linking a new player, family link. Not tested: a real iPhone, a real email.

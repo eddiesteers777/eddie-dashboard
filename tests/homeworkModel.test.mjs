@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-    parseYouTube, parseClock, clockText, embedUrl, progress, standing, streak, cleanAssignment, validAssignment,
+    homeworkForToday, dueLabel, parseYouTube, parseClock, clockText, embedUrl, progress, standing, streak, cleanAssignment, validAssignment,
     cleanLog, sortForClient, weekStart, addDays, targetPerWeek, recentPractices
 } from "../js/homeworkModel.js";
 
@@ -58,4 +58,36 @@ const list = [
 ];
 assert.deepEqual(sortForClient(list, "2026-10-14").map(h => h.id), ["c", "b", "a"]);
 assert.equal(recentPractices([{ id: "a", logs: [{ at: 5 }, { at: 1 }] }], 3).length, 1);
+
+// Work given midweek doesn't start out behind; it does fall behind once days have gone by. 2026-12-30 is a Wednesday.
+const given = (cadence, createdDate, dates = [], dueDate = "2027-01-06") => ({ cadence, timesPerWeek: 3, createdDate, dueDate, logs: dates.map(date => ({ date })) });
+assert.equal(standing(given("weekly", "2026-12-30"), "2026-12-30"), "on-track");
+assert.equal(standing(given("daily", "2026-12-30"), "2026-12-30"), "on-track");
+assert.equal(standing(given("daily", "2026-12-30"), "2027-01-01"), "behind");
+assert.equal(standing(given("weekly", "2026-12-01"), "2026-12-30", []), "on-track"); // two of seven days gone
+assert.equal(standing(given("weekly", "2026-12-01"), "2027-01-01"), "behind");
+// Past its due date it ends: done if the last week was done, overdue if not. Never "behind" forever, and out of week totals.
+const old = given("weekly", "2026-09-20", ["2026-09-24", "2026-09-25", "2026-09-26"], "2026-09-30");
+assert.equal(progress(old, "2026-12-30").kind, "past"); assert.equal(standing(old, "2026-12-30"), "done");
+assert.equal(standing({ ...old, logs: [] }, "2026-12-30"), "overdue");
+assert.equal(progress({ ...old, logs: [{ date: "2026-10-01" }] }, "2026-10-02").done, 1); // logged late still counts
+assert.equal(progress(old, "2026-09-30").kind, "week"); // the due day itself is still open
+// Given two days before it was due: asks for no more days than there were.
+assert.equal(progress(given("daily", "2026-12-29", ["2026-12-29", "2026-12-30"], "2026-12-30"), "2027-01-02").complete, true);
+assert.equal(cleanLog({ count: "" }, 0).count, null); assert.equal(cleanLog({ count: null }, 0).count, null); assert.equal(cleanLog({ count: 0 }, 0).count, 0);
+assert.match(validAssignment(cleanAssignment({ title: "x", dueDate: "2026-12-01" }), "2026-12-30"), /passed/);
+assert.equal(validAssignment(cleanAssignment({ title: "x", dueDate: "2026-12-30" }), "2026-12-30"), "");
+// What a client's Today shows.
+{
+    const T = "2026-12-30", now = Date.UTC(2026, 11, 30, 18), day = 864e5;
+    const h = (id, o = {}) => ({ id, title: id, cadence: "weekly", timesPerWeek: 3, status: "active", logs: [], dueDate: "2027-01-05", createdDate: "2026-12-20", createdMs: now - 10 * day, coachReply: "", reviewedMs: 0, ...o });
+    assert.equal(homeworkForToday([], T, now), null);
+    assert.equal(homeworkForToday([h("a", { logs: [{ date: T, at: now }] })], T, now), null, "practiced today: nothing to ask");
+    const v = homeworkForToday([h("old", { dueDate: "2026-12-31" }), h("new", { createdMs: now - day })], T, now);
+    assert.deepEqual([v.hw.id, v.fresh, v.more], ["new", true, 1]);
+    assert.equal(homeworkForToday([h("gone", { dueDate: "2026-12-10" })], T, now), null, "long past its date: stop asking");
+    const r = homeworkForToday([h("a", { logs: [{ date: "2026-12-29", at: now - 2 * day }, { date: T, at: now - 1.5 * day }], coachReply: "Nice", reviewedMs: now - day })], T, now);
+    assert.deepEqual([r.hw, r.reply.text], [null, "Nice"]);
+    assert.equal(dueLabel({ dueDate: "2026-12-01" }, T, x => x), "was due 2026-12-01"); assert.equal(dueLabel({ dueDate: T }, T, x => x), `due ${T}`); assert.equal(dueLabel({}, T, x => x), "");
+}
 console.log("homeworkModel ok");

@@ -6,6 +6,8 @@
 ========================================== */
 
 .hwm{ position:fixed; inset:0; z-index:6000; display:grid; place-items:center; overflow:hidden; transition:opacity .3s; cursor:pointer; }
+/* A deep blue screen in both looks, so its words are always the light ones. */
+html.al-on .hwm{ --text:var(--sb-on-card); --text-secondary:var(--sb-on-card-2); --muted:var(--sb-on-card-3); --border:rgba(var(--sb-mist-rgb),.24); }
 .hwm.is-out{ opacity:0; pointer-events:none; }
 .hwm-veil{ position:absolute; inset:0; background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--surface) 94%, transparent), color-mix(in srgb, var(--bg) 97%, transparent)); animation:hwmVeil .35s ease-out both; }
 @keyframes hwmVeil{ from{ opacity:0; } to{ opacity:1; } }

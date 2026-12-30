@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/clients.css">
     <link rel="stylesheet" href="css/schedule.css">
+    <link rel="stylesheet" href="css/homework.css">
+    <link rel="stylesheet" href="css/homeworkSend.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -100,11 +102,20 @@
                         <h2 class="clients-section-title">A line for each player <span class="ss-opt">optional</span></h2>
                         <div id="ssLines"></div>
                     </section>
+                    <section class="sc-block hs-wrap" aria-labelledby="ssHwTitle">
+                        <h2 class="clients-section-title" id="ssHwTitle">Homework <span class="ss-opt">optional</span></h2>
+                        <div class="ss-card" id="ssHw"></div>
+                    </section>
                     <div class="ss-save">
                         <button type="button" class="sb-btn sb-btn-primary" id="ssSend">Send summary</button>
                         <button type="button" class="sb-btn sb-btn-secondary" id="ssWrapSave">Save for later</button>
                     </div>
                     <p class="ss-hint" id="ssSentNote" hidden></p>
+                    <section class="ss-card" id="ssFams" aria-labelledby="ssFamsTitle" hidden>
+                        <h2 class="clients-section-title" id="ssFamsTitle" tabindex="-1">Let the families know</h2>
+                        <p class="ss-hint">The link opens without signing in. It shows the open homework and the last session.</p>
+                        <div id="ssFamList"></div>
+                    </section>
                 </div>
             </div>
         </div>
