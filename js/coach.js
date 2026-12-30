@@ -7,7 +7,8 @@
    selectTab() in each) to land directly on the right tab.
 ========================================== */
 
-import { listenForAuth } from "./auth.js";
+import { listenForAuth, getCurrentUser } from "./auth.js";
+import { renderRequestInbox } from "./requestInbox.js";
 import { cachedRole } from "./role.js";
 import { getNavAccess } from "./navAccess.js";
 import { scopeLabel } from "./services.js";
@@ -70,17 +71,26 @@ async function loadQueue() {
         today.sessions = directory.flatMap(c => sessionList(c.requests, day).map(s => ({
             ...s, clientName: c.profile?.displayName || c.link?.clientName || s.clientName || "Client"
         })));
+        today.requests = directory.flatMap(c => c.requests || []);
         today.failed = false;
     } catch (error) {
         console.warn("Southbound: couldn't build the attention queue.", error);
         today.failed = true;
         today.clients = today.clients || [];
     }
+    renderRequests();
     renderToday();
     renderWeek();
     renderClientList();
     renderStrip();
     loadPlans();
+}
+
+// ---- Session requests: answered right here (js/requestInbox.js) ----
+function renderRequests() {
+    const n = renderRequestInbox(document.getElementById("coachRequests"), today.requests || [], { coachName: getCurrentUser()?.displayName || "", onChange: loadQueue });
+    document.getElementById("coachRequestsWrap").hidden = !n;
+    document.getElementById("coachRequestsTitle").textContent = `${n} session ${n === 1 ? "request" : "requests"} waiting`;
 }
 
 // ---- Session plans: what you attached to the next sessions (private prep view) ----
@@ -210,11 +220,16 @@ function renderToday() {
     const hiddenBtn = document.getElementById("coachQueueHidden");
     document.getElementById("coachGreeting").textContent = greeting(new Date(), today.name);
 
-    const { shown, hidden } = splitDone(allItems(), doneMarks(), isoDate(new Date()));
+    const split = splitDone(allItems(), doneMarks(), isoDate(new Date()));
+    const { hidden } = split;
+    let { shown } = split;
     const line = summaryLine(groupByTask(shown), hidden.length);
     document.getElementById("coachSummary").textContent = today.clients ? [line.headline, line.detail].filter(Boolean).join(". ").replace(/\.\. /, ". ") : "Checking on your clients…";
 
     if (!today.clients) return;   // still loading: keep the shimmer
+    // Session requests have their own cards above, so they aren't listed twice.
+    const waitingAbove = shown.some(item => item.kind === "booking");
+    shown = shown.filter(item => item.kind !== "booking");
     // The first thing that needs a person gets its own card; the switch below lists the rest.
     const panelKind = k => k === "application" || k === "question";
     const focus = shown.find(item => !panelKind(item.kind)) || null;
@@ -222,7 +237,7 @@ function renderToday() {
     const segs = splitSegments(focus ? shown.filter(item => item !== focus) : shown);
     // Open on the first switch that has something in it, unless the coach chose one.
     if (!today.seg || (!today.chosen && !segs[today.seg].length)) today.seg = SEGMENTS.find(s => segs[s.id].length)?.id || "reply";
-    document.getElementById("coachSeg").innerHTML = SEGMENTS.map(s => `
+    document.getElementById("coachSeg").innerHTML = SEGMENTS.filter(s => s.id !== "book").map(s => `
         <button type="button" role="tab" class="coach-seg-btn" data-seg="${s.id}" aria-selected="${s.id === today.seg}">${s.label}${segs[s.id].length ? `<em>${segs[s.id].length}</em>` : ""}</button>`).join("");
 
     hiddenBtn.hidden = !hidden.length;
@@ -242,7 +257,7 @@ function renderToday() {
     }
     const approvePanelHasCards = today.seg === "approve" && segs.approve.some(item => inPanel(item.kind));
     if (!rows.length && !approvePanelHasCards && !today.failed) {
-        const nothing = !shown.length;
+        const nothing = !shown.length && !waitingAbove;
         html += `<div class="coach-queue-empty">${emptyHtml({
             iconName: "checkCircle",
             title: nothing ? (hidden.length ? "That's everything for today" : today.clients.length ? "You're all caught up" : "No clients yet") : "Nothing here",

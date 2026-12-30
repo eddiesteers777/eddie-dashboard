@@ -21,7 +21,7 @@ import {
     serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { attachLogs } from "./sessionModel.js";
-import { waitId, cleanNotice } from "./soccerBooking.js";
+import { waitId, cleanNotice, publicSession, isGroup, ANY_GROUP, ANY_DATE } from "./soccerBooking.js";
 import { generateWeeklyDates, slotBookingFields, fullDatesBySlot } from "./slotBookings.js";
 
 // Session logs (js/sessionLogs.js) ride along with the requests: each
@@ -60,10 +60,12 @@ function uid() {
 
 export async function getCoachAvailability(coachUid) {
     const snap = await getDoc(availabilityDoc(coachUid));
-    if (!snap.exists()) return { slots: [], blackoutDates: [], paymentNote: "", cancelNoticeHours: 0, fullDates: {}, bookedCounts: {} };
+    if (!snap.exists()) return { slots: [], events: [], blackoutDates: [], paymentNote: "", cancelNoticeHours: 0, fullDates: {}, bookedCounts: {} };
     const data = snap.data();
     return {
-        slots: data.slots || [], blackoutDates: data.blackoutDates || [], paymentNote: String(data.paymentNote || ""), cancelNoticeHours: cleanNotice(data.cancelNoticeHours),
+        // One-date sessions sit beside the weekly slots, not in them: an app from
+        // before they existed would offer one every week.
+        slots: data.slots || [], events: data.events || [], blackoutDates: data.blackoutDates || [], paymentNote: String(data.paymentNote || ""), cancelNoticeHours: cleanNotice(data.cancelNoticeHours),
         // Dates with no spot left, per slot (js/slotBookings.js).
         fullDates: data.fullDates || {},
         // Approved bookings per slot and date, for "3 spots left" on a group.
@@ -90,15 +92,6 @@ export async function saveCoachAvailability(slots, blackoutDates) {
     await setDoc(availabilityDoc(user.uid), { slots, blackoutDates, updatedAt: serverTimestamp() }, { merge: true });
 }
 
-export async function addAvailabilitySlot(slot) {
-    const user = await waitForUser();
-    if (!user) throw new Error("not-signed-in");
-    const current = await getCoachAvailability(user.uid);
-    const newSlot = { id: uid(), active: true, capacity: 1, ...slot };
-    await saveCoachAvailability([...current.slots, newSlot], current.blackoutDates);
-    return newSlot;
-}
-
 export async function removeAvailabilitySlot(slotId) {
     const user = await waitForUser();
     if (!user) throw new Error("not-signed-in");
@@ -114,6 +107,52 @@ export async function toggleAvailabilitySlot(slotId, active) {
         current.slots.map(s => s.id === slotId ? { ...s, active } : s),
         current.blackoutDates
     );
+}
+
+// Coach: post a session, or save changes to one (same id, so its bookings
+// stay counted). A slot with `date` is a one-date session, else weekly.
+export async function savePostedSession(slot, id = "") {
+    const user = await waitForUser();
+    if (!user) throw new Error("not-signed-in");
+    const ref = availabilityDoc(user.uid);
+    const current = await getCoachAvailability(user.uid);
+    const old = [...current.slots, ...current.events].find(s => s.id === id);
+    const saved = { ...old, id: id || uid(), ...slot };
+    const swap = list => list.some(s => s.id === saved.id) ? list.map(s => s.id === saved.id ? saved : s) : [...list, saved];
+    // Sessions long past are dropped so the doc doesn't grow for ever.
+    const keep = new Date(Date.now() - 30 * 864e5).toLocaleDateString("en-CA");
+    const patch = saved.date ? { events: swap(current.events).filter(e => e.date >= keep) } : { slots: swap(current.slots) };
+    await setDoc(ref, { blackoutDates: current.blackoutDates, ...patch, updatedAt: serverTimestamp() }, { merge: true });
+    // The website's copy can be refused (rules not published yet) without losing the session.
+    let published = true;
+    try { await publishSession({ ...saved, wasPublic: Boolean(old?.isPublic) }, current.bookedCounts, user.uid); }
+    catch (error) { published = false; console.warn("Southbound: couldn't update the website.", error); }
+    return { slot: saved, published };
+}
+
+export async function removeEvent(id) {
+    const user = await waitForUser();
+    if (!user) throw new Error("not-signed-in");
+    const current = await getCoachAvailability(user.uid);
+    const event = current.events.find(e => e.id === id);
+    // Off the website first: a session that's gone must not still be advertised.
+    if (event?.isPublic) await deleteDoc(doc(db, "publicSessions", id));
+    await setDoc(availabilityDoc(user.uid), { events: current.events.filter(e => e.id !== id), updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// The website's copy of a one-date group session (publicSessions, readable
+// by anyone). Written when it's posted or changed and when a spot fills.
+async function publishSession(slot, counts, coachUid) {
+    if (!slot.date) return;
+    const ref = doc(db, "publicSessions", slot.id);
+    if (slot.isPublic) await setDoc(ref, { ...publicSession(slot, coachUid, counts?.[slot.id]?.[slot.date] || 0), updatedAt: serverTimestamp() });
+    else if (slot.wasPublic) await deleteDoc(ref);
+}
+// A spot filled or freed. Never blocks an approval: the site just catches up later.
+function publishSpots(events, counts, coachUid) {
+    for (const e of events || []) {
+        if (e.isPublic && e.date >= localToday()) publishSession(e, counts, coachUid).catch(error => console.warn("Southbound: couldn't update the website's spots.", error));
+    }
 }
 
 export async function addBlackoutDate(dateStr) {
@@ -136,7 +175,7 @@ export { generateWeeklyDates };
 
 // ---- Booking requests ----
 
-export async function requestBooking({ coachUid, coachName, slot, dates, weeks, clientNote }) {
+export async function requestBooking({ coachUid, coachName, slot, dates, weeks, clientNote, player = {} }) {
     const user = await waitForUser();
     if (!user) throw new Error("not-signed-in");
     if (!dates?.length) throw new Error("no-dates");
@@ -147,6 +186,11 @@ export async function requestBooking({ coachUid, coachName, slot, dates, weeks, 
         clientUid: user.uid,
         clientName: user.displayName || "Client",
         clientEmail: user.email || "",
+        playerName: player.name || "",
+        playerAge: player.age || null,
+        place: slot.place || "",
+        price: slot.price || "",
+        bring: slot.bring || "",
         slotId: slot.id,
         dayOfWeek: slot.dayOfWeek,
         startTime: slot.startTime,
@@ -180,6 +224,17 @@ export async function listRequestsForMyClients() {
     return withLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })), "coach");
 }
 
+// Undo an approval: it goes back to waiting and its spot opens again.
+export async function undoApproval(requestId) {
+    await updateDoc(doc(db, "bookingRequests", requestId), { status: "requested", coachNote: "", respondedAt: null });
+    await syncSlotBookings().catch(error => console.warn("Southbound: couldn't free that time.", error));
+}
+
+// Decline, but offer another time ({ slotId, date }) the client can take.
+export async function offerTime(requestId, offer) {
+    await updateDoc(doc(db, "bookingRequests", requestId), { status: "denied", coachNote: "", offer, respondedAt: serverTimestamp() });
+}
+
 // Decline or cancel. Approving goes through approveRequest, which
 // checks the slot still has room.
 export async function respondToRequest(requestId, status, coachNote) {
@@ -207,11 +262,14 @@ export async function syncSlotBookings(requests) {
     const snap = await getDoc(ref);
     if (!snap.exists()) return null;
     const data = snap.data();
-    const fields = slotBookingFields(list, data.slots || [], localToday());
+    const fields = slotBookingFields(list, [...(data.slots || []), ...(data.events || [])], localToday());
     const same = JSON.stringify(fields.bookedCounts) === JSON.stringify(data.bookedCounts || {})
         && JSON.stringify(fields.fullDates) === JSON.stringify(data.fullDates || {});
     // updateDoc replaces each map whole (a merge would keep stale dates).
-    if (!same) await updateDoc(ref, fields);
+    if (!same) {
+        await updateDoc(ref, fields);
+        publishSpots(data.events, fields.bookedCounts, user.uid);
+    }
     return fields;
 }
 
@@ -227,14 +285,14 @@ export async function approveRequest(requestId, coachNote) {
     const requestRef = doc(db, "bookingRequests", requestId);
     const availRef = availabilityDoc(user.uid);
     const today = localToday();
-    await runTransaction(db, async tx => {
+    const done = await runTransaction(db, async tx => {
         const requestSnap = await tx.get(requestRef);
         const availSnap = await tx.get(availRef);
         const req = requestSnap.data() || {};
         if (req.status !== "requested") throw Object.assign(new Error("not-waiting"), { code: "not-waiting" });
 
         const avail = availSnap.exists() ? availSnap.data() : {};
-        const slots = avail.slots || [];
+        const slots = [...(avail.slots || []), ...(avail.events || [])];
         const slot = slots.find(s => s.id === req.slotId);
         const cap = Math.max(1, Number(slot?.capacity ?? req.capacity) || 1);
         const counts = { ...(avail.bookedCounts || {}) };
@@ -251,7 +309,9 @@ export async function approveRequest(requestId, coachNote) {
             counts[req.slotId] = slotCounts;
             tx.update(availRef, { bookedCounts: counts, fullDates: fullDatesBySlot(counts, slots) });
         }
+        return { events: (avail.events || []).filter(e => e.id === req.slotId), counts };
     });
+    publishSpots(done.events, done.counts, user.uid);
 }
 
 // Coach: add or change notes on an approved session after it happens
@@ -307,4 +367,22 @@ export async function listWaitlistForCoach() {
     if (!user) return [];
     const snap = await getDocs(query(collection(db, "bookingWaitlist"), where("coachUid", "==", user.uid)));
     return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// "Tell me when there's a date": one entry for any group session to come.
+export const joinGroupNews = coachUid => joinWaitlist({ coachUid, slot: ANY_GROUP, date: ANY_DATE });
+
+// Coach: a group session was posted. Email everyone who asked to hear, once.
+// Returns how many. `emailOf(clientUid)` finds the address.
+export async function tellGroupNews(slot, emailOf, send) {
+    if (!isGroup(slot)) return 0;
+    const asked = (await listWaitlistForCoach()).filter(w => w.slotId === ANY_GROUP.id);
+    let told = 0;
+    for (const w of asked) {
+        const email = emailOf(w.clientUid);
+        if (!email || !(await send({ clientEmail: email, clientName: w.clientName, slot }))) continue;
+        told++;
+        await leaveWaitlist(w.id).catch(() => {});
+    }
+    return told;
 }

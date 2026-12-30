@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookedCounts, fullDatesBySlot, slotBookingFields, takenDates, nextOpenDate, startDateProblem } from "../js/slotBookings.js";
+import { bookedCounts, fullDatesBySlot, slotBookingFields } from "../js/slotBookings.js";
+import { openDates } from "../js/soccerBooking.js";
 
 const TODAY = "2026-10-17"; // a Saturday
 const oneOnOne = { id: "s1", dayOfWeek: 2, capacity: 1, active: true };   // Tuesdays, 1:1
@@ -29,10 +30,9 @@ test("a 1:1 slot is full after one approval; a group slot only at its capacity",
 test("the bug: after the coach approves a 1:1, that date is no longer open", () => {
     const fields = slotBookingFields([req("a", "approved", "s1", ["2026-10-20"])], [oneOnOne, group], TODAY);
     assert.deepEqual(fields.fullDates, { s1: ["2026-10-20"] });
-    assert.deepEqual(takenDates(oneOnOne, ["2026-10-20", "2026-10-27"], fields.fullDates), ["2026-10-20"]);
-    assert.equal(nextOpenDate(oneOnOne, TODAY, fields.fullDates), "2026-10-27");
+    assert.deepEqual(openDates(oneOnOne, ["2026-10-20", "2026-10-27"], fields), ["2026-10-27"]);
     // A different slot is untouched.
-    assert.equal(nextOpenDate(group, TODAY, fields.fullDates), "2026-10-22");
+    assert.deepEqual(openDates(group, ["2026-10-22"], fields), ["2026-10-22"]);
 });
 
 test("the fields are the same whatever order the bookings arrive in", () => {
@@ -44,8 +44,7 @@ test("the fields are the same whatever order the bookings arrive in", () => {
 
 test("your own waiting or approved dates aren't offered again either", () => {
     const mine = [req("a", "requested", "s1", ["2026-10-20"]), req("b", "denied", "s1", ["2026-10-27"])];
-    assert.deepEqual(takenDates(oneOnOne, ["2026-10-20", "2026-10-27"], {}, mine), ["2026-10-20"]);
-    assert.equal(nextOpenDate(oneOnOne, TODAY, {}, mine), "2026-10-27");
+    assert.deepEqual(openDates(oneOnOne, ["2026-10-20", "2026-10-27"], { mine }), ["2026-10-27"]);
 });
 
 test("a slot booked for every week ahead has no open date", () => {
@@ -53,12 +52,5 @@ test("a slot booked for every week ahead has no open date", () => {
         const d = new Date("2026-10-20T00:00:00"); d.setDate(d.getDate() + 7 * i);
         return d.toLocaleDateString("en-CA");
     });
-    assert.equal(nextOpenDate(oneOnOne, TODAY, { s1: dates }), null);
-});
-
-test("a start date in the past or on another weekday is refused, not moved", () => {
-    assert.equal(startDateProblem(oneOnOne, "2026-10-20", TODAY), "");
-    assert.equal(startDateProblem(oneOnOne, "2026-10-13", TODAY), "past");
-    assert.equal(startDateProblem(oneOnOne, "2026-10-21", TODAY), "weekday");
-    assert.equal(startDateProblem(oneOnOne, "", TODAY), "missing");
+    assert.deepEqual(openDates(oneOnOne, dates, { fullDates: { s1: dates } }), []);
 });

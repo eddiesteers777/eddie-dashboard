@@ -12,7 +12,8 @@ import { toDisplay, fromDisplay, nudge, plateMath, rirFromRpe, rpeFromRir } from
 import { toFluid, fromFluid } from "../js/fluidUnits.js";
 import { parsePace, formatPace, formatDuration, resolveRun } from "../js/fuelTargets.js";
 import { parseStartTime, timeOfDay, formatClock, formatTsp, firstGelValue } from "../js/fuelSchedule.js";
-import { generateWeeklyDates, nextOpenDate, takenDates, slotBookingFields } from "../js/slotBookings.js";
+import { generateWeeklyDates, slotBookingFields } from "../js/slotBookings.js";
+import { openDates } from "../js/soccerBooking.js";
 import { weekStartOf, addDays } from "../js/scheduleWeek.js";
 import { foldLine, icsText } from "../js/calendarExport.js";
 
@@ -206,15 +207,13 @@ test("weekly session dates land on the slot's day, exactly 7 days apart, through
     }), RUNS);
 });
 
-test("the next open date is never one that's full or already asked for", () => {
+test("open dates are never full or already asked for", () => {
     fc.assert(fc.property(isoDate, fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 20 }), fc.integer({ min: 0, max: 20 }), (from, dow, fullN, askedN) => {
         const slot = { id: "s1", dayOfWeek: dow };
         const weeks = generateWeeklyDates(from, dow, 60);
         const fullDates = { s1: weeks.slice(0, fullN) };
         const mine = [{ slotId: "s1", status: "requested", dates: weeks.slice(fullN, fullN + askedN) }];
-        const next = nextOpenDate(slot, from, fullDates, mine);
-        assert.equal(next, weeks[fullN + askedN]);
-        assert.deepEqual(takenDates(slot, [next], fullDates, mine), []);
+        assert.deepEqual(openDates(slot, weeks, { fullDates, mine }), weeks.slice(fullN + askedN));
     }), RUNS);
 });
 

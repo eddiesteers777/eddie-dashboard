@@ -73,6 +73,12 @@ export function eventFromItem(item, date, { linkFor = () => "" } = {}) {
     };
 }
 
+// One booked session on its own (the player's Soccer page).
+export function eventFromSession({ bookingId, date, startTime, endTime, title, place = "", description = "" }) {
+    const times = timed(date, startTime, endTime);
+    return { uid: `session-${String(bookingId).replace(/[^\w.:-]/g, "-")}-${date}@${DOMAIN}`, date, start: times?.start || "", end: times?.end || "", title, location: place, description, url: "" };
+}
+
 export function eventsFromWeeks(weeks, options = {}) {
     return (weeks || []).flatMap(w => (w.days || []).flatMap(day => (day.items || []).map(i => eventFromItem(i, day.date, options)))).filter(Boolean);
 }
@@ -89,6 +95,7 @@ export function buildCalendar(events, { name = "Southbound Training", now = Date
         else lines.push(`DTSTART;VALUE=DATE:${ymd(e.date)}`, `DTEND;VALUE=DATE:${nextDay(e.date)}`, "TRANSP:TRANSPARENT");
         lines.push(`SUMMARY:${icsText(e.title)}`);
         if (e.description) lines.push(`DESCRIPTION:${icsText(e.description)}`);
+        if (e.location) lines.push(`LOCATION:${icsText(e.location)}`);
         if (e.url) lines.push(`URL:${e.url}`);
         lines.push("END:VEVENT");
     }

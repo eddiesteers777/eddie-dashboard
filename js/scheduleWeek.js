@@ -52,13 +52,13 @@ export function weekDays({ weekStart, slots = [], blackoutDates = [], requests =
             if (!(r.dates || []).includes(date)) continue;
             items.push({
                 kind: r.status === "approved" ? "booked" : "asked", date, startTime: r.startTime, endTime: r.endTime,
-                who: r.clientName || "Client", sessionType: r.sessionType, label: r.label || "",
+                who: r.playerName || r.clientName || "Client", sessionType: r.sessionType, label: r.label || "",
                 requestId: r.id, slotId: r.slotId, clientUid: r.clientUid
             });
         }
         if (!off.has(date)) {
             for (const s of slots) {
-                if (s.active === false || s.dayOfWeek !== dow) continue;
+                if (s.active === false || (s.date ? s.date !== date : s.dayOfWeek !== dow)) continue;
                 const capacity = Math.max(1, Number(s.capacity) || 1);
                 const left = capacity - (taken[s.id]?.[date] || 0);
                 if (left <= 0) continue;

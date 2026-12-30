@@ -222,7 +222,12 @@ test("shared plan sync verifies the source account before applying data", () => 
 });
 
 test("firestore.rules has no leftover wide-open rules", () => {
-    const rules = read("firestore.rules");
+    // One collection is public on purpose: posted group sessions, which hold no
+    // names (tests/rules.test.mjs covers what may be written there).
+    const PUBLIC = /match \/publicSessions\/\{eventId\} \{\n\s+allow read: if true;/;
+    const all = read("firestore.rules");
+    assert.match(all, PUBLIC);
+    const rules = all.replace(PUBLIC, "");
     assert.ok(!/allow\s+(read|write|read,\s*write)\s*:\s*if\s+true/.test(rules), "a rule allows everyone");
     assert.ok(!/allow read:\s*if request\.auth != null;/.test(rules), "a rule lets any signed-in user read everything in a collection");
 });

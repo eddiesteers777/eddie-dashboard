@@ -8,19 +8,22 @@
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
-import { sbAlert, sbConfirm, sbPrompt, toast, friendlyError } from "./ui.js";
+import { sbAlert, sbConfirm, toast, friendlyError } from "./ui.js";
 import { listMyCoaches } from "./coachAccess.js";
 import { cachedRole } from "./role.js";
 import {
     SESSION_TYPES, DAY_NAMES,
-    getCoachAvailability, addAvailabilitySlot, removeAvailabilitySlot, toggleAvailabilitySlot,
+    getCoachAvailability, removeAvailabilitySlot, toggleAvailabilitySlot, removeEvent,
     addBlackoutDate, removeBlackoutDate,
     generateWeeklyDates, requestBooking, listMyBookingRequests, listRequestsForMyClients,
-    respondToRequest, cancelBookingRequest, syncSlotBookings,
-    joinWaitlist, leaveWaitlist, listMyWaitlist, listWaitlistForCoach
+    cancelBookingRequest, syncSlotBookings,
+    joinGroupNews, tellGroupNews, joinWaitlist, leaveWaitlist, listMyWaitlist, listWaitlistForCoach
 } from "./scheduling.js";
-import { bookedCounts, takenDates, startDateProblem } from "./slotBookings.js";
-import { datedTimes, daySummaries, groupByPart, firstDayWithOpen, matchesKind, usualSlot, isGroup, isLateCancel, KINDS } from "./soccerBooking.js";
+import { bookedCounts } from "./slotBookings.js";
+import { datedTimes, groupTimes, soloDays, usualSlot, isGroup, isLateCancel, slotOn, knownPlayers, cleanPlayer, openDates, playerLabel, ANY_GROUP } from "./soccerBooking.js";
+import { rangeText, lengthText, kindText, joined, mapsUrl, factsHtml } from "./bookingWords.js";
+import { renderRequestInbox } from "./requestInbox.js";
+import { openPostSession } from "./postSession.js";
 import { listMyHomework } from "./homework.js";
 import { sortForClient, progress as hwProgress } from "./homeworkModel.js";
 import { can } from "./navAccess.js";
@@ -30,7 +33,7 @@ import { weekDays, weekStartOf, addDays, weekCounts, monthDays, addMonths } from
 import { clientWeek, clientWeekLine } from "./soccerWeek.js";
 import { listMyPlans, savePlan } from "./sessionPlans.js";
 import { planKey, planMatches, clientsOf, parseLine, totalMinutes } from "./sessionPlanModel.js";
-import { sendBookingRequestEmail, sendBookingResponseEmail, sendBookingCancelledEmail } from "./emailNotify.js";
+import { sendBookingRequestEmail, sendBookingCancelledEmail, sendGroupPostedEmail } from "./emailNotify.js";
 import { soccerProgress } from "./soccerProgress.js";
 
 let currentUser = null;
@@ -42,12 +45,6 @@ const signedInEl = document.getElementById("scheduleSignedIn");
 
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-function showMsg(el, text, isError = false) {
-    el.textContent = text;
-    el.classList.toggle("clients-msg-error", isError);
-    el.hidden = false;
 }
 
 function formatDateShort(dateStr) {
@@ -102,22 +99,17 @@ function setScheduleView(isCoach) {
     document.getElementById("scheduleTitle").textContent = isCoach ? "Schedule" : "Soccer";
     document.title = `${isCoach ? "Schedule" : "Soccer"} | Southbound Coaching`;
     introEl.textContent = isCoach
-        ? "Set your open times, block off dates, and answer booking requests."
-        : "Your next session, the homework before it, and booking another.";
+        ? "Answer requests, post sessions, and block off dates."
+        : "Your next session, and booking another.";
     selectTab(isCoach ? "availability" : "book");
 }
 setScheduleView(cachedRole() === "coach");
-
-// ---- Populate static selects ----
-document.getElementById("slotDay").innerHTML = DAY_NAMES.map((name, i) => `<option value="${i}">${name}</option>`).join("");
-document.getElementById("slotType").innerHTML = SESSION_TYPES.map(t => `<option value="${t.value}">${t.label}</option>`).join("");
 
 // ==========================================
 // Coach: availability
 // ==========================================
 
-const slotForm = document.getElementById("slotForm");
-const slotMsg = document.getElementById("slotMsg");
+const eventsList = document.getElementById("eventsList");
 const slotsList = document.getElementById("slotsList");
 const slotsEmptyMsg = document.getElementById("slotsEmptyMsg");
 const blackoutForm = document.getElementById("blackoutForm");
@@ -126,27 +118,22 @@ const requestsList = document.getElementById("requestsList");
 const waitingList = document.getElementById("waitingList");
 const requestsEmptyMsg = document.getElementById("requestsEmptyMsg");
 
-function slotCardHtml(slot, actionsHtml) {
+// One posted session: a one-date one, or a weekly time.
+function postedHtml(slot, booked) {
+    const when = slot.date ? formatDateShort(slot.date) : `${DAY_NAMES[slot.dayOfWeek]}s`;
     return `
-        <div class="sched-slot-card ${slot.active === false ? "inactive" : ""}" data-slot-id="${escapeHtml(slot.id)}">
-            <div class="sched-slot-day">${DAY_NAMES[slot.dayOfWeek].slice(0, 3)}</div>
-            <div class="sched-slot-info">
-                <div class="sched-slot-time">${formatTime(slot.startTime)} &ndash; ${formatTime(slot.endTime)}</div>
-                <div class="sched-slot-meta">
-                    <span class="sched-slot-tag">${escapeHtml(typeLabel(slot.sessionType))}</span>
-                    ${slot.label ? `<span>${escapeHtml(slot.label)}</span>` : ""}
-                    <span>${slot.capacity > 1 ? `${slot.capacity} spots` : "1:1"}</span>
-                </div>
-            </div>
-            <div class="sched-slot-actions">${actionsHtml}</div>
-        </div>
-    `;
+        <article class="bk-posted-row${slot.active === false ? " is-paused" : ""}" data-slot-id="${escapeHtml(slot.id)}">
+            <div><b>${escapeHtml(joined(when, formatTime(slot.startTime)))}</b>
+                <span>${escapeHtml(joined(slot.label || kindText(slot), slot.label ? kindText(slot) : "", lengthText(slot), slot.sessionType === "soccer" ? "" : typeLabel(slot.sessionType)))}</span>
+                <span>${escapeHtml(joined(slot.date && isGroup(slot) ? `${booked} of ${slot.capacity} booked` : isGroup(slot) ? `${slot.capacity} spots` : slot.date && booked ? "Booked" : "", slot.place || "No place set", slot.price, slot.isPublic ? "On the website" : "", slot.active === false ? "Paused" : ""))}</span></div>
+            <div class="bk-posted-acts"><button type="button" class="clients-btn-secondary" data-do="edit">Edit</button>${slot.date ? "" : `<button type="button" class="clients-btn-secondary" data-do="toggle">${slot.active === false ? "Turn on" : "Pause"}</button>`}<button type="button" class="clients-btn-secondary" data-do="remove">Remove</button></div>
+        </article>`;
 }
 
 // ---- Coach: the week at a glance ----
 // What the coach has so far (open times, days off, requests); the grid
 // redraws whenever any of them loads (js/scheduleWeek.js).
-const coachWeek = { slots: [], blackoutDates: [], requests: [], plans: [], start: "", view: "week", month: "", pickedDay: "" };
+const coachWeek = { slots: [], events: [], counts: {}, blackoutDates: [], requests: [], plans: [], start: "", view: "week", month: "", pickedDay: "" };
 
 // Booked sessions of one day, one per open time (a group is one session).
 function planGroups(day) {
@@ -165,7 +152,7 @@ function planGroups(day) {
 // Month view: one tile per day with how many sessions, requests and open
 // times it holds. Tap a day to see its list (and its sessions, if any).
 function renderCoachMonth(today) {
-    const cells = monthDays({ month: coachWeek.month, slots: coachWeek.slots, blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests });
+    const cells = monthDays({ month: coachWeek.month, slots: [...coachWeek.slots, ...coachWeek.events], blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests });
     const inMonth = cells.filter(c => c.inMonth);
     const sum = inMonth.reduce((n, c) => ({ booked: n.booked + c.booked, asked: n.asked + c.asked, open: n.open + c.open }), { booked: 0, asked: 0, open: 0 });
     const name = new Date(`${coachWeek.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -186,7 +173,7 @@ function renderMonthDay() {
     const date = coachWeek.pickedDay;
     box.hidden = !date;
     if (!date) return;
-    const day = weekDays({ weekStart: weekStartOf(date), slots: coachWeek.slots, blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests }).find(d => d.date === date);
+    const day = weekDays({ weekStart: weekStartOf(date), slots: [...coachWeek.slots, ...coachWeek.events], blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests }).find(d => d.date === date);
     const label = { soccer: "Soccer", running: "Running", strength: "Strength", general: "Session" };
     const rows = (day?.items || []).map(it => {
         const type = it.label || label[it.sessionType] || typeLabel(it.sessionType) || "";
@@ -226,7 +213,7 @@ function renderCoachWeek() {
     document.getElementById("schedWeekTitle").textContent = monthView ? "Your month" : "Your week";
     if (monthView) { renderCoachMonth(today); return; }
     document.getElementById("schedMonthDay").hidden = true;
-    const days = weekDays({ weekStart: coachWeek.start, slots: coachWeek.slots, blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests });
+    const days = weekDays({ weekStart: coachWeek.start, slots: [...coachWeek.slots, ...coachWeek.events], blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests });
     const n = weekCounts(days);
     const end = addDays(coachWeek.start, 6);
     const range = `${formatDateShort(coachWeek.start).replace(/^\w+, /, "")} – ${formatDateShort(end).replace(/^\w+, /, "")}`;
@@ -260,7 +247,7 @@ function renderCoachWeek() {
 document.getElementById("schedWeek").addEventListener("click", async event => {
     const btn = event.target.closest("[data-plan-key]");
     if (!btn) return;
-    const day = weekDays({ weekStart: coachWeek.start, slots: coachWeek.slots, blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests }).find(d => d.date === btn.dataset.planDate);
+    const day = weekDays({ weekStart: coachWeek.start, slots: [...coachWeek.slots, ...coachWeek.events], blackoutDates: coachWeek.blackoutDates, requests: coachWeek.requests }).find(d => d.date === btn.dataset.planDate);
     const g = day && planGroups(day).find(x => x.key === btn.dataset.planKey && (x.startTime || "") === btn.dataset.planTime);
     if (!g) return;
     const existing = coachWeek.plans.find(p => planMatches(p, { slotId: g.key, date: g.date })) || null;
@@ -301,40 +288,21 @@ document.getElementById("schedWeekNow").addEventListener("click", () => {
     coachWeek.pickedDay = "";
     renderCoachWeek();
 });
-document.getElementById("addSlotLink").addEventListener("click", event => {
-    event.preventDefault();
-    const box = document.getElementById("addSlotBox");
-    box.open = true;
-    box.scrollIntoView({ behavior: "smooth", block: "start" });
-});
-
 async function refreshAvailability() {
     if (!currentUser) return;
-    const { slots, blackoutDates } = await getCoachAvailability(currentUser.uid);
+    const { slots, events, blackoutDates, bookedCounts: counts } = await getCoachAvailability(currentUser.uid);
+    const today = localToday();
     coachWeek.slots = slots;
+    coachWeek.events = events;
+    coachWeek.counts = counts;
     coachWeek.blackoutDates = blackoutDates;
     renderCoachWeek();
 
-    slotsList.innerHTML = "";
     slotsEmptyMsg.hidden = slots.length > 0;
-    for (const slot of slots) {
-        const wrap = document.createElement("div");
-        wrap.innerHTML = slotCardHtml(slot, `
-            <button type="button" class="clients-btn-secondary" data-action="toggle">${slot.active === false ? "Enable" : "Pause"}</button>
-            <button type="button" class="clients-btn-icon" data-action="remove" aria-label="Remove slot"><span data-icon="trash"></span></button>
-        `);
-        const card = wrap.firstElementChild;
-        card.querySelector('[data-action="toggle"]').addEventListener("click", async () => {
-            await toggleAvailabilitySlot(slot.id, slot.active === false);
-            refreshAvailability();
-        });
-        card.querySelector('[data-action="remove"]').addEventListener("click", async () => {
-            if (!(await sbConfirm("Sessions you've already approved aren't affected.", { title: "Remove this slot?", confirmLabel: "Remove", danger: true }))) return;
-            await removeAvailabilitySlot(slot.id);
-            refreshAvailability();
-        });
-        slotsList.appendChild(card);
-    }
+    slotsList.innerHTML = [...slots].sort((a, b) => ((a.dayOfWeek + 6) % 7) - ((b.dayOfWeek + 6) % 7) || a.startTime.localeCompare(b.startTime)).map(slot => postedHtml(slot, 0)).join("");
+    const coming = events.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+    document.getElementById("eventsListWrap").hidden = !coming.length;
+    eventsList.innerHTML = coming.map(e => postedHtml(e, counts[e.id]?.[e.date] || 0)).join("");
 
     blackoutList.innerHTML = "";
     for (const dateStr of blackoutDates) {
@@ -351,36 +319,50 @@ async function refreshAvailability() {
     await hydrateIcons();
 }
 
-slotForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const start = document.getElementById("slotStart").value;
-    const end = document.getElementById("slotEnd").value;
-    if (!start || !end || end <= start) {
-        showMsg(slotMsg, "End time must be after start time.", true);
-        return;
-    }
-    const submitBtn = slotForm.querySelector("button");
-    submitBtn.disabled = true;
+// How many are booked on a posted session from today on.
+const bookedOn = slot => Object.values(bookedCounts(coachWeek.requests, localToday())[slot.id] || {}).reduce((n, c) => n + c, 0);
+
+async function postSession(slot = null) {
+    const posted = [...coachWeek.events, ...coachWeek.slots];
+    const result = await openPostSession({
+        slot, blackoutDates: coachWeek.blackoutDates, canPublish: can("admin"), booked: slot ? bookedOn(slot) : 0,
+        places: [...new Set(posted.map(s => s.place).filter(Boolean).reverse())]
+    });
+    if (!result) return;
+    refreshAvailability();
+    if (!result.published) await sbAlert("It's saved and your clients can book it, but the website copy didn't go through. Publish the latest database rules, then open it with Edit and save again.", { title: "Not on the website yet" });
+    else toast(slot ? "Saved." : "Posted.");
+    if (!slot) tellAboutGroup(result.slot).catch(error => console.warn("Southbound: couldn't email the people waiting for a group.", error));
+}
+
+// Clients who tapped "Tell me when there's a date" get one email.
+async function tellAboutGroup(slot) {
+    if (!isGroup(slot)) return;
+    const { listMyClients } = await import("./coachAccess.js");
+    const emails = new Map((await listMyClients()).map(l => [l.clientUid, l.clientEmail]));
+    const told = await tellGroupNews(slot, uid => emails.get(uid), ({ clientEmail, clientName }) => sendGroupPostedEmail({
+        clientEmail, clientName, coachName: currentUser.displayName || "Your coach", name: slot.label || "Group session",
+        when: joined(slot.date ? formatDateShort(slot.date) : `${DAY_NAMES[slot.dayOfWeek]}s`, formatTime(slot.startTime)), place: slot.place
+    }));
+    if (told) { toast(`${told} ${told === 1 ? "client who asked was" : "clients who asked were"} emailed.`); refreshWaitlist(); }
+}
+
+document.querySelectorAll("[data-post]").forEach(b => b.addEventListener("click", () => postSession()));
+document.querySelectorAll(".bk-posted").forEach(list => list.addEventListener("click", async event => {
+    const btn = event.target.closest("[data-do]");
+    const slot = btn && [...coachWeek.slots, ...coachWeek.events].find(s => s.id === btn.closest("[data-slot-id]").dataset.slotId);
+    if (!slot) return;
+    if (btn.dataset.do === "edit") return postSession(slot);
     try {
-        await addAvailabilitySlot({
-            dayOfWeek: Number(document.getElementById("slotDay").value),
-            startTime: start,
-            endTime: end,
-            sessionType: document.getElementById("slotType").value,
-            label: document.getElementById("slotLabel").value.trim(),
-            capacity: Math.max(1, Number(document.getElementById("slotCapacity").value) || 1)
-        });
-        slotForm.reset();
-        document.getElementById("slotCapacity").value = 1;
-        slotMsg.hidden = true;
-        refreshAvailability();
-    } catch (error) {
-        console.error("Adding slot failed:", error);
-        showMsg(slotMsg, "Couldn't add that slot. Try again.", true);
-    } finally {
-        submitBtn.disabled = false;
-    }
-});
+        if (btn.dataset.do === "toggle") await toggleAvailabilitySlot(slot.id, slot.active === false);
+        else {
+            const n = bookedOn(slot);
+            if (!(await sbConfirm(n ? `${n} booked. Removing it doesn't cancel them or tell them. Cancel each one from their page first if it's off.` : "Nobody is booked on it.", { title: "Remove this session?", confirmLabel: "Remove", danger: true }))) return;
+            await (slot.date ? removeEvent : removeAvailabilitySlot)(slot.id);
+        }
+    } catch (error) { toast(friendlyError(error, "change that"), { type: "error" }); }
+    refreshAvailability();
+}));
 
 blackoutForm.addEventListener("submit", async event => {
     event.preventDefault();
@@ -403,11 +385,11 @@ async function refreshWaitlist() {
     items = items.filter(w => w.date >= today);
     wrap.hidden = !items.length;
     document.getElementById("waitlistCount").textContent = items.length ? `(${items.length})` : "";
-    list.innerHTML = items.map(w => `<div class="sched-wait" data-id="${escapeHtml(w.id)}"><div class="sched-wait-text"><strong>${escapeHtml(w.clientName || "Client")}</strong><span>${escapeHtml(formatDateShort(w.date))} \u00b7 ${escapeHtml(formatTime(w.startTime))}${w.label ? ` \u00b7 ${escapeHtml(w.label)}` : ""}</span></div><button type="button" class="sb-btn sb-btn-secondary" data-action="clear-wait">Clear</button></div>`).join("");
+    list.innerHTML = items.map(w => `<div class="sched-wait" data-id="${escapeHtml(w.id)}"><div class="sched-wait-text"><strong>${escapeHtml(w.clientName || "Client")}</strong><span>${w.slotId === ANY_GROUP.id ? "Wants to hear about the next group session" : `${escapeHtml(formatDateShort(w.date))} \u00b7 ${escapeHtml(formatTime(w.startTime))}`}${w.label && w.slotId !== ANY_GROUP.id ? ` \u00b7 ${escapeHtml(w.label)}` : ""}</span></div><button type="button" class="sb-btn sb-btn-secondary" data-action="clear-wait">Clear</button></div>`).join("");
     list.querySelectorAll('[data-action="clear-wait"]').forEach(btn => btn.addEventListener("click", async () => {
         const id = btn.closest("[data-id]")?.dataset.id;
         if (!id) return;
-        try { await leaveWaitlist(id); } catch (error) { toast(friendlyError(error, "clear that"), "error"); return; }
+        try { await leaveWaitlist(id); } catch (error) { toast(friendlyError(error, "clear that"), { type: "error" }); return; }
         refreshWaitlist();
     }));
 }
@@ -425,103 +407,39 @@ async function refreshRequests() {
         .sort((a, b) => String((b.dates || [])[0] || "").localeCompare(String((a.dates || [])[0] || "")));
     // Keep the "what's taken" summary clients book against up to date.
     syncSlotBookings(all).catch(error => console.warn("Southbound: couldn't update booked dates.", error));
-    const counts = bookedCounts(all, localToday());
 
     requestsList.innerHTML = "";
-    waitingList.innerHTML = "";
     requestsEmptyMsg.hidden = requests.length > 0;
     document.getElementById("waitingWrap").hidden = waiting.length === 0;
     document.getElementById("waitingCount").textContent = waiting.length || "";
+    renderRequestInbox(waitingList, all, { coachName: currentUser.displayName || "", onChange: () => { refreshAvailability(); return refreshRequests(); } });
 
-    for (const req of [...waiting, ...requests]) {
+    for (const req of requests) {
         const booked = req.allDates || req.dates || [];
         const datesLabel = booked.length > 1
             ? `${formatDateShort(booked[0])} (+${booked.length - 1} more, weekly)`
             : formatDateShort(booked[0]);
 
-        let capacityNote = "";
-        if (req.status === "requested") {
-            const already = counts[req.slotId]?.[req.dates[0]] || 0;
-            const cap = req.capacity || 1;
-            if (cap > 1 || already > 0) {
-                capacityNote = `<div class="sched-request-note${already >= cap ? " is-full" : ""}">${already}/${cap} already booked for ${escapeHtml(formatDateShort(req.dates[0]))}${already >= cap ? " — full" : ""}</div>`;
-            }
-        }
-
         const row = document.createElement("div");
         row.className = "clients-row sched-request-row";
         row.innerHTML = `
-            <div class="clients-row-avatar">${escapeHtml((req.clientName || "?").slice(0, 1).toUpperCase())}</div>
+            <div class="clients-row-avatar">${escapeHtml(playerLabel(req).slice(0, 1).toUpperCase())}</div>
             <div class="sched-request-detail">
-                <strong>${escapeHtml(req.clientName)} &middot; ${escapeHtml(typeLabel(req.sessionType))}${req.label ? ` (${escapeHtml(req.label)})` : ""}</strong>
+                <strong>${escapeHtml(playerLabel(req))} &middot; ${escapeHtml(typeLabel(req.sessionType))}${req.label ? ` (${escapeHtml(req.label)})` : ""}</strong>
                 <span>${escapeHtml(DAY_NAMES[req.dayOfWeek])}s, ${formatTime(req.startTime)}&ndash;${formatTime(req.endTime)} &middot; ${escapeHtml(datesLabel)}</span>
                 ${req.clientNote ? `<div class="sched-request-note">"${escapeHtml(req.clientNote)}"</div>` : ""}
                 ${req.status === "approved" && req.coachNote ? `<div class="sched-request-note sched-coach-note">Your notes: "${escapeHtml(req.coachNote)}"</div>` : ""}
-                ${capacityNote}
                 <span class="sched-request-status ${req.status}">${req.status}</span>
             </div>
             <div class="sched-request-actions">
-                ${req.status === "requested" ? `
-                    <button type="button" class="clients-btn-primary" data-action="approve">Approve</button>
-                    <button type="button" class="clients-btn-secondary" data-action="deny">Deny</button>
-                ` : ""}
                 ${req.status === "approved" ? `
                     <a class="clients-btn-secondary" href="client.html?uid=${encodeURIComponent(req.clientUid)}&tab=sessions">Log sessions</a>
                 ` : ""}
             </div>
         `;
 
-        row.querySelector('[data-action="approve"]')?.addEventListener("click", () => respond(req, "approved"));
-        row.querySelector('[data-action="deny"]')?.addEventListener("click", () => respond(req, "denied"));
-
-        (req.status === "requested" ? waitingList : requestsList).appendChild(row);
+        requestsList.appendChild(row);
     }
-}
-
-async function respond(req, status) {
-    const note = await sbPrompt("Optional. It goes in the email and shows on their booking.", {
-        title: `${status === "approved" ? "Approve" : "Decline"} ${req.clientName}'s request`,
-        placeholder: status === "approved" ? "See you there!" : "Can we try another time?",
-        multiline: true,
-        maxLength: 1000,
-        confirmLabel: status === "approved" ? "Approve" : "Decline"
-    });
-    if (note === null) return;
-    try {
-        // Approving checks, in one transaction, that every date still has
-        // a spot (js/scheduling.js approveRequest): a 1:1 time already
-        // given to someone else can't be given again.
-        if (status === "approved") await syncSlotBookings();
-        await respondToRequest(req.id, status, note);
-    } catch (error) {
-        if (error?.code === "slot-full") {
-            await sbAlert(`Someone is already booked on ${error.dates.map(formatDateShort).join(", ")}. Decline this request so ${req.clientName} can pick another time.`, { title: "That time is taken" });
-        } else if (error?.code === "day-off") {
-            await sbAlert(`${error.dates.map(formatDateShort).join(", ")} is on your days off list. Take it off the list to approve this, or decline so ${req.clientName} can pick another time.`, { title: "You marked that day off" });
-        } else if (error?.code === "not-waiting") {
-            toast("That request was already answered.");
-        } else {
-            toast(friendlyError(error, "answer that request"));
-        }
-        refreshRequests();
-        return;
-    }
-    sendBookingResponseEmail({
-        clientEmail: req.clientEmail,
-        clientName: req.clientName,
-        coachName: currentUser.displayName || "Your coach",
-        status,
-        sessionType: typeLabel(req.sessionType),
-        label: req.label,
-        dayLabel: DAY_NAMES[req.dayOfWeek],
-        startTime: formatTime(req.startTime),
-        endTime: formatTime(req.endTime),
-        dates: req.dates,
-        coachNote: note,
-        link: window.location.origin + window.location.pathname
-    }).catch(() => {});
-    toast(status === "approved" ? `Approved. ${req.clientName} gets an email.` : `Declined. ${req.clientName} gets an email.`);
-    refreshRequests();
 }
 
 // ==========================================
@@ -532,9 +450,7 @@ const coachSelect = document.getElementById("coachSelect");
 const coachPickWrap = document.getElementById("coachPickWrap");
 const coachOneLine = document.getElementById("coachOneLine");
 const noCoachesMsg = document.getElementById("noCoachesMsg");
-const availableSlotsEmptyMsg = document.getElementById("availableSlotsEmptyMsg");
 const comingUpList = document.getElementById("comingUpList");
-const comingUpEmptyMsg = document.getElementById("comingUpEmptyMsg");
 const myRequestsWrap = document.getElementById("myRequestsWrap");
 const myRequestsList = document.getElementById("myRequestsList");
 const pastWrap = document.getElementById("pastWrap");
@@ -561,35 +477,42 @@ coachSelect.addEventListener("change", () => {
     refreshAvailableSlots();
 });
 
-// ---- Booking: usual time, day strip, one day's times ----
-const bookUi = { kind: "all", day: "", coach: null, avail: null, mine: [], wait: [] };
-const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// ---- Booking: the group session first, then one-on-one times ----
+const bookUi = { coach: null, avail: null, mine: [], wait: [], moreDays: false, times: new Map() };
 const dayEl = id => document.getElementById(id);
+const coachFirst = () => (bookUi.coach?.coachName || "Your coach").split(/\s+/)[0] === "Your" ? "Your coach" : (bookUi.coach?.coachName || "Your coach").split(/\s+/)[0];
 
 async function refreshAvailableSlots() {
     if (!selectedCoachUid) return;
     const coach = myCoaches.find(c => c.coachUid === selectedCoachUid);
-    coachOneLine.hidden = myCoaches.length !== 1;
-    coachOneLine.textContent = `Open times with ${coach?.coachName || "your coach"}.`;
-    const [avail, mine, wait] = await Promise.all([
-        getCoachAvailability(selectedCoachUid),
-        listMyBookingRequests().catch(() => []),
-        listMyWaitlist().catch(() => [])
-    ]);
+    let avail, mine, wait;
+    try {
+        [avail, mine, wait] = await Promise.all([
+            getCoachAvailability(selectedCoachUid),
+            listMyBookingRequests().catch(() => []),
+            listMyWaitlist().catch(() => [])
+        ]);
+    } catch (error) {
+        console.warn("Southbound: couldn't load open times.", error);
+        dayEl("bookGroup").innerHTML = `<section class="bk-card"><p class="bk-title">Couldn't load open times</p><button type="button" class="bk-btn" data-book="retry">Try again</button></section>`;
+        dayEl("bookSolo").innerHTML = "";
+        return;
+    }
     bookUi.wait = wait.filter(w => w.coachUid === selectedCoachUid);
     bookUi.coach = coach;
     bookUi.avail = avail;
     bookUi.mine = mine.filter(r => r.coachUid === selectedCoachUid);
-    bookUi.day = "";
     renderBook();
+    renderAsked();
 }
 
-function bookTimes() {
+const allSlots = () => bookUi.avail ? [...bookUi.avail.slots, ...bookUi.avail.events] : [];
+function bookInput() {
     const now = new Date();
-    return datedTimes({
-        slots: bookUi.avail.slots, fullDates: bookUi.avail.fullDates, bookedCounts: bookUi.avail.bookedCounts, blackoutDates: bookUi.avail.blackoutDates,
+    return {
+        slots: allSlots(), fullDates: bookUi.avail.fullDates, bookedCounts: bookUi.avail.bookedCounts, blackoutDates: bookUi.avail.blackoutDates,
         mine: bookUi.mine, waiting: bookUi.wait, today: localToday(), nowHHMM: `${now.getHours()}:${now.getMinutes()}`
-    });
+    };
 }
 
 // A full date: the client can ask to be told if a spot opens. It books
@@ -602,7 +525,7 @@ async function askWaitlist(time) {
         bookUi.wait = (await listMyWaitlist()).filter(w => w.coachUid === bookUi.coach.coachUid);
         toast("You're on the waitlist.");
     } catch (error) {
-        toast(friendlyError(error, "join the waitlist"), "error");
+        toast(friendlyError(error, "join the waitlist"), { type: "error" });
     }
     renderBook();
 }
@@ -616,86 +539,92 @@ async function dropWaitlist(time) {
         bookUi.wait = bookUi.wait.filter(w => w.id !== entry.id);
         toast("Removed from the waitlist.");
     } catch (error) {
-        toast(friendlyError(error, "leave the waitlist"), "error");
+        toast(friendlyError(error, "leave the waitlist"), { type: "error" });
     }
     renderBook();
 }
 
-function openFor(time) {
-    const ctx = { fullDates: bookUi.avail.fullDates, blackoutDates: bookUi.avail.blackoutDates, mine: bookUi.mine, next: time.date };
-    openBookOverlay(bookUi.coach, time.slot, ctx);
+// The next group session as a full card.
+function groupCardHtml(t) {
+    const s = t.slot;
+    const taken = s.capacity - t.left;
+    const inIt = t.players.filter(Boolean);
+    const bar = s.capacity <= 16 ? `<div class="bk-bar" aria-hidden="true">${Array.from({ length: s.capacity }, (_, i) => `<i${i < taken ? ' class="on"' : ""}></i>`).join("")}</div>` : "";
+    const btn = t.state === "waiting" ? ["is-quiet", "Leave the waitlist"] : t.left <= 0 || t.state === "full" ? (t.players.length ? null : ["", "Join the waitlist"]) : ["", t.players.length ? "Add another player" : "Save a spot"];
+    return `
+        <section class="bk-card" data-key="${escapeHtml(t.key)}">
+            <p class="bk-kick is-gold">Group session</p>
+            <h3 class="bk-title">${escapeHtml(s.label || typeLabel(s.sessionType))}</h3>
+            ${factsHtml([["When", `${formatDateShort(t.date)} \u00b7 ${rangeText(s)}`], ["Where", s.place], ["Ages", s.ages], ["Price", s.price], ["Bring", s.bring]])}
+            ${bar}<p class="bk-small">${t.left > 0 ? `${taken} of ${s.capacity} spots taken, ${t.left} left` : `All ${s.capacity} spots are taken`}</p>
+            ${t.players.length ? `<p class="bk-in">${escapeHtml(inIt.length ? inIt.join(" and ") : "You")} asked for or booked a spot</p>` : ""}
+            ${btn ? `<button type="button" class="bk-btn ${btn[0]}" data-book="time">${btn[1]}</button>` : ""}
+        </section>`;
 }
+
+const slotSub = t => t.state === "full" ? "Join waitlist" : t.state === "waiting" ? "On waitlist" : t.state === "mine" ? "Yours" : "";
+const timeButton = t => `<button type="button" class="bk-time is-${t.state}" data-key="${escapeHtml(t.key)}" data-book="time"${t.state === "mine" ? " disabled" : ""}><b>${formatTime(t.slot.startTime)}</b>${slotSub(t) ? `<span>${slotSub(t)}</span>` : ""}</button>`;
 
 function renderBook() {
     const { avail } = bookUi;
-    const slots = avail.slots.filter(s => s.active !== false);
-    availableSlotsEmptyMsg.hidden = slots.length > 0;
-    for (const id of ["usualCard", "bookKinds", "dayStrip", "dayTimes"]) dayEl(id).hidden = slots.length === 0;
-    dayEl("bookCount").textContent = "";
-    if (!slots.length) { dayEl("usualCard").hidden = true; return; }
+    if (!avail) return;
+    const input = bookInput();
+    const groups = groupTimes(input);
+    const days = soloDays(input);
+    bookUi.times = new Map([...groups, ...days.flatMap(d => d.times)].map(t => [t.key, t]));
 
-    const today = localToday();
-    const times = bookTimes();
-    const days = daySummaries(times, { today, kind: bookUi.kind });
-    if (!bookUi.day || !days.some(d => d.date === bookUi.day)) bookUi.day = firstDayWithOpen(days);
-    const openCount = times.filter(t => t.state === "open" && matchesKind(t, bookUi.kind)).length;
+    coachOneLine.hidden = false;
+    coachOneLine.textContent = `Tap a time. ${coachFirst()} confirms each one.`;
     dayEl("reschedNote").hidden = !rescheduling;
     dayEl("reschedNote").innerHTML = rescheduling ? `Moving your ${escapeHtml(rescheduling.label)} session. Pick a new time. You keep the old one until you send the request. <button type="button" class="clients-btn-secondary" id="reschedStop">Don't move it</button>` : "";
     if (rescheduling) dayEl("reschedStop").onclick = () => { rescheduling = null; renderBook(); };
-    dayEl("bookCount").textContent = `${openCount} open \u00b7 next 2 weeks`;
-    const hrs = avail.cancelNoticeHours || 0;
-    dayEl("noticeNote").hidden = !hrs;
-    dayEl("noticeNote").textContent = hrs ? `Please cancel at least ${hrs} hour${hrs === 1 ? "" : "s"} before a session.` : "";
 
-    // Your usual: the weekly time booked most, one tap.
-    const usual = usualSlot(bookUi.mine, slots);
-    const usualNext = usual && times.find(t => t.slot.id === usual.slot.id && t.state === "open");
-    const card = dayEl("usualCard");
-    card.hidden = !usualNext;
-    if (usualNext) {
-        card.innerHTML = `<span class="sb-usual-ic" data-icon="refresh"></span><span class="sb-usual-text"><span class="sb-kick tan">Your usual</span><b>${DAY_NAMES[usual.slot.dayOfWeek]}s \u00b7 ${formatTime(usual.slot.startTime)}</b><small>Next open ${escapeHtml(formatDateShort(usualNext.date))}. You've booked it ${usual.count} times.</small></span><span class="sb-usual-go">Book</span>`;
-        card.onclick = () => openFor(usualNext);
-    }
+    // Group: the soonest as a card, the rest as rows.
+    const rest = groups.slice(1, 9);
+    const asked = bookUi.wait.some(w => w.slotId === ANY_GROUP.id);
+    dayEl("bookGroup").innerHTML = groups.length ? groupCardHtml(groups[0]) + (rest.length ? `
+        <section class="bk-card"><p class="bk-kick">More group dates</p>${rest.map(t => `
+            <button type="button" class="bk-line" data-key="${escapeHtml(t.key)}" data-book="time"${t.state === "mine" ? " disabled" : ""}><span><b>${escapeHtml(joined(formatDateShort(t.date), formatTime(t.slot.startTime)))}</b><small>${escapeHtml(joined(t.slot.label, t.players.length ? "You're in" : t.state === "open" ? `${t.left} left` : slotSub(t)))}</small></span><i aria-hidden="true">\u203a</i></button>`).join("")}
+        </section>` : "") : `
+        <section class="bk-card"><p class="bk-kick is-gold">Group sessions</p><h3 class="bk-title is-small">No date set yet</h3>
+            <p>${asked ? "You'll get an email when one is posted." : "Tap below and you'll get an email when one is posted."}</p>
+            <button type="button" class="bk-btn is-quiet" data-book="${asked ? "news-off" : "news"}">${asked ? "Don't tell me" : "Tell me when there's a date"}</button></section>`;
 
-    dayEl("bookKinds").innerHTML = KINDS.map(k => `<button type="button" data-kind="${k.value}" class="${k.value === bookUi.kind ? "on" : ""}" aria-pressed="${k.value === bookUi.kind}">${k.label}</button>`).join("");
-
-    dayEl("dayStrip").innerHTML = days.map((d, i) => {
-        const dt = new Date(`${d.date}T00:00:00`);
-        const note = d.mine ? "Yours" : d.open ? `${d.open} open` : d.full ? "Full" : "None";
-        return `<button type="button" class="sb-day${d.date === bookUi.day ? " on" : ""}${!d.open && !d.mine && !d.full ? " none" : ""}" data-day="${d.date}" aria-pressed="${d.date === bookUi.day}"><span>${i === 0 ? "Today" : WEEKDAY[dt.getDay()]}</span><b>${dt.getDate()}</b><small>${note}</small>${d.mine ? `<i class="sb-dot"></i>` : ""}</button>`;
-    }).join("");
-
-    const list = times.filter(t => t.date === bookUi.day && matchesKind(t, bookUi.kind));
-    const title = new Date(`${bookUi.day}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-    dayEl("dayTimes").innerHTML = `<div class="sb-day-title">${escapeHtml(title)}</div>` + (list.length
-        ? groupByPart(list).map(g => `<div class="sb-tg"><span class="sb-kick">${g.part}</span><div class="sb-tg-grid">${g.times.map(t => {
-            const sub = t.state === "full" ? "Full \u00b7 join waitlist" : t.state === "waiting" ? "On waitlist" : t.state === "mine" ? "Yours" : isGroup(t.slot) ? `Group \u00b7 ${t.left} left` : (t.slot.label ? escapeHtml(t.slot.label) : "1-on-1");
-            return `<button type="button" class="sb-slot${isGroup(t.slot) ? " grp" : ""}${t.state !== "open" ? ` is-${t.state}` : ""}" data-key="${escapeHtml(t.key)}"${t.state === "mine" ? " disabled" : ""}><b>${formatTime(t.slot.startTime)}</b><span>${sub}</span></button>`;
-        }).join("")}</div></div>`).join("")
-        : `<p class="clients-card-note">Nothing on this day. Try another.</p>`);
-    hydrateIcons();
+    // One-on-one: the next three days with times, more on a tap.
+    const usual = usualSlot(bookUi.mine, avail.slots.filter(s => !isGroup(s)));
+    const usualNext = usual && days.flatMap(d => d.times).find(t => t.slot.id === usual.slot.id && t.state === "open");
+    const shown = bookUi.moreDays ? days : days.slice(0, 3);
+    const lengths = [...new Set(days.flatMap(d => d.times).map(t => lengthText(t.slot)))];
+    dayEl("bookSolo").innerHTML = days.length ? `
+        <section class="bk-card"><p class="bk-kick">${escapeHtml(joined("One-on-one", lengths.length === 1 ? lengths[0] : ""))}</p><h3 class="bk-title is-small">Next open times</h3>
+            ${usualNext ? `<button type="button" class="bk-line is-usual" data-key="${escapeHtml(usualNext.key)}" data-book="time"><span><small>Your usual</small><b>${escapeHtml(joined(formatDateShort(usualNext.date), formatTime(usualNext.slot.startTime)))}</b></span><i aria-hidden="true">\u203a</i></button>` : ""}
+            ${shown.map(d => `<div class="bk-day"><h4>${escapeHtml(formatDateShort(d.date))}</h4><div class="bk-times">${d.times.map(timeButton).join("")}</div></div>`).join("")}
+            ${days.length > 3 ? `<button type="button" class="bk-text" data-book="more">${bookUi.moreDays ? "Show fewer days" : "See more days"}</button>` : ""}
+        </section>` : `
+        <section class="bk-card"><p class="bk-kick">One-on-one</p><h3 class="bk-title is-small">No open times right now</h3>
+            <p>Send the days that work and ${escapeHtml(coachFirst())} can find one.</p><a class="bk-btn" href="messages.html">Message ${escapeHtml(coachFirst())}</a></section>`;
 }
 
-dayEl("bookKinds").addEventListener("click", event => {
-    const btn = event.target.closest("[data-kind]");
-    if (!btn) return;
-    bookUi.kind = btn.dataset.kind;
-    renderBook();
-});
-dayEl("dayStrip").addEventListener("click", event => {
-    const btn = event.target.closest("[data-day]");
-    if (!btn) return;
-    bookUi.day = btn.dataset.day;
-    renderBook();
-});
-dayEl("dayTimes").addEventListener("click", event => {
-    const btn = event.target.closest("[data-key]");
+dayEl("availableSlotsWrap").addEventListener("click", async event => {
+    const btn = event.target.closest("[data-book]");
     if (!btn || btn.disabled) return;
-    const time = bookTimes().find(t => t.key === btn.dataset.key);
+    const what = btn.dataset.book;
+    if (what === "retry") return refreshAvailableSlots();
+    if (what === "more") { bookUi.moreDays = !bookUi.moreDays; return renderBook(); }
+    if (what === "news" || what === "news-off") {
+        btn.disabled = true;
+        try {
+            if (what === "news") await joinGroupNews(bookUi.coach.coachUid);
+            else await leaveWaitlist(bookUi.wait.find(w => w.slotId === ANY_GROUP.id).id);
+            bookUi.wait = (await listMyWaitlist()).filter(w => w.coachUid === bookUi.coach.coachUid);
+        } catch (error) { toast(friendlyError(error, "save that"), { type: "error" }); }
+        return renderBook();
+    }
+    const time = bookUi.times.get(btn.closest("[data-key]").dataset.key);
     if (!time) return;
-    if (time.state === "full") return askWaitlist(time);
     if (time.state === "waiting") return dropWaitlist(time);
-    openFor(time);
+    if (time.state === "full") return askWaitlist(time);
+    openBookSheet(time);
 });
 
 // ---- Next session with its homework, and the homework list ----
@@ -748,7 +677,7 @@ function renderSoccerWeek() {
         <div class="sb-sec-row"><h2 class="clients-section-title" id="sbWeekTitle">Your week</h2><span class="sb-kick">${escapeHtml(range)}</span></div>
         <div class="sb-wnav"><button type="button" class="clients-btn-secondary" data-wstep="-1" aria-label="Previous week">\u2039</button><span>${escapeHtml(line || "Nothing planned yet")}</span><button type="button" class="clients-btn-secondary" data-wstep="1" aria-label="Next week">\u203a</button></div>
         <div class="sb-wstrip">${strip}</div>
-        <div class="sb-wdetail"><span class="sb-kick tan">${escapeHtml(formatDateShort(picked.date))}</span>${sessions}${work || ""}${!sessions && !work ? `<p class="sb-wnone">Nothing on this day. <a href="#availableSlotsWrap">Book a session</a></p>` : ""}</div>
+        <div class="sb-wdetail"><span class="sb-kick tan">${escapeHtml(formatDateShort(picked.date))}</span>${sessions}${work || ""}${!sessions && !work ? `<p class="sb-wnone">Nothing on this day. <a href="#bookTitle">Book a session</a></p>` : ""}</div>
         <p class="sb-wkey"><span class="d-session"></span>Session<span class="d-hw"></span>Homework<span class="d-done"></span>Done</p>`;
     box.hidden = false;
 }
@@ -774,12 +703,50 @@ function renderNextCard() {
     box.innerHTML = `
         <div class="sb-next-top"><span class="sb-kick tan">Next session \u00b7 ${escapeHtml(rel)}</span><span class="sb-chip">Booked</span></div>
         <div class="sb-next-when"><b>${escapeHtml(formatTime(s.startTime))}</b><span>${escapeHtml(formatDateShort(s.date))} \u00b7 ${escapeHtml(typeLabel(s.sessionType))}${s.label ? ` \u00b7 ${escapeHtml(s.label)}` : ""}</span></div>
-        <button type="button" class="sb-resched" id="reschedBtn">Reschedule</button>
+        ${factsHtml([["Player", s.playerName], ["Where", s.place], ["Bring", s.bring]])}
+        <div class="bk-acts">
+            <button type="button" class="bk-btn" id="nextCalendar">Add to calendar</button>
+            ${s.place ? `<a class="bk-btn is-quiet" href="${escapeHtml(mapsUrl(s.place))}" target="_blank" rel="noopener">Directions</a>` : ""}
+            <button type="button" class="bk-btn is-quiet" id="reschedBtn">Change time</button>
+        </div>
+        <button type="button" class="bk-text" id="nextCancel">Cancel this session</button>
         ${plan ? planCardHtml(plan) : ""}
         ${weekly.length ? `<div class="sb-next-hw"><div class="sb-sec-row"><span class="sb-kick">Before this session</span><span class="sb-kick tan">${left} practice${left === 1 ? "" : "s"} left</span></div>
             ${weekly.map(h => { const p = hwProgress(h, t); return `<a class="sb-bar-row" href="homework.html#${escapeHtml(h.id)}"><span>${escapeHtml(h.title)}</span><span class="sb-bar"><i style="width:${Math.min(100, p.done / p.target * 100)}%"></i></span><b>${p.done}/${p.target}</b></a>`; }).join("")}
             <a class="sb-next-btn" href="homework.html">Practice now</a></div>` : ""}`;
     dayEl("reschedBtn").onclick = () => rescheduleSession(s);
+    dayEl("nextCancel").onclick = () => cancelSession(s);
+    dayEl("nextCalendar").onclick = () => import("./calendarButton.js").then(m => m.downloadSession({
+        ...s, title: `${s.label || typeLabel(s.sessionType)}${s.playerName ? ` (${s.playerName})` : ""}`, description: s.bring ? `Bring: ${s.bring}` : ""
+    })).catch(error => toast(friendlyError(error, "make that file"), { type: "error" }));
+}
+
+// Cancel one booked session. One week of a series goes through the coach
+// (a client may only cancel a whole request).
+async function cancelSession(s) {
+    const req = myRequestsAll.find(r => r.id === s.bookingId);
+    if (!req) return;
+    const label = `${formatDateShort(s.date)} \u00b7 ${formatTime(s.startTime)}`;
+    if ((req.allDates || req.dates || []).length > 1) {
+        if (await sbConfirm(`${label} is part of a weekly series. Message your coach and they'll cancel that week.`, { title: "Cancel one week?", confirmLabel: "Message coach", cancelLabel: "Not now" })) window.location.href = "messages.html";
+        return;
+    }
+    const hrs = bookUi.avail?.cancelNoticeHours;
+    const late = isLateCancel(s.date, s.startTime, hrs) ? ` This is inside your coach's ${hrs}-hour notice, so they may count it as a late cancel.` : "";
+    if (!(await sbConfirm(`${label}. Your coach gets an email.${late}`, { title: "Cancel this session?", confirmLabel: "Cancel session", cancelLabel: "Keep it", danger: true }))) return;
+    try { await cancelBookingRequest(req.id); }
+    catch (error) { toast(friendlyError(error, "cancel that session"), { type: "error" }); return; }
+    tellCancelled(req, s.date);
+    toast("Session cancelled.");
+    await refreshMyRequests();
+    refreshAvailableSlots();
+}
+
+function tellCancelled(req, date) {
+    sendBookingCancelledEmail({
+        clientName: playerLabel(req), sessionType: typeLabel(req.sessionType), label: req.label, dayLabel: DAY_NAMES[req.dayOfWeek],
+        startTime: formatTime(req.startTime), endTime: formatTime(req.endTime), dates: [date]
+    }).catch(() => {});
 }
 
 // Reschedule one session. The client picks a new time (a new request, noted
@@ -800,7 +767,7 @@ async function rescheduleSession(s) {
     if (!(await sbConfirm(`Pick the new time below. When you send it, ${label} is cancelled and your coach is told.${lateNote}`, { title: "Reschedule this session?", confirmLabel: "Pick a new time", cancelLabel: "Keep it" }))) return;
     rescheduling = { label, req, date: s.date };
     renderBook();
-    dayEl("availableSlotsWrap").scrollIntoView({ behavior: "smooth", block: "start" });
+    dayEl("bookTitle").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderHomeworkRows() {
@@ -871,24 +838,52 @@ function sessionRowHtml(s, note = "", earlier = []) {
 }
 
 // A request still waiting on the coach (cancel it), or one turned down.
-function requestRowHtml(req) {
+function requestRowHtml(req, offer = null) {
     const booked = req.allDates || req.dates || [];
-    const datesLabel = booked.length > 1
-        ? `${formatDateShort(booked[0])} (+${booked.length - 1} more, weekly)`
-        : formatDateShort(booked[0]);
     const waiting = req.status === "requested";
     return `
         <div class="clients-row sched-request-row" data-id="${escapeHtml(req.id)}">
             <div class="sched-request-detail">
-                <strong>${escapeHtml(typeLabel(req.sessionType))}${req.label ? ` (${escapeHtml(req.label)})` : ""} &middot; ${escapeHtml(DAY_NAMES[req.dayOfWeek])}s, ${formatTime(req.startTime)}&ndash;${formatTime(req.endTime)}</strong>
-                <span>${escapeHtml(datesLabel)}${req.coachName ? ` &middot; with ${escapeHtml(req.coachName)}` : ""}</span>
+                <strong>${escapeHtml(joined(booked[0] ? formatDateShort(booked[0]) : "", formatTime(req.startTime)))}</strong>
+                <span>${escapeHtml(joined(req.playerName, req.label || kindText(req), booked.length > 1 ? `${booked.length} weeks` : ""))}</span>
                 ${req.coachNote ? `<div class="sched-request-note sched-coach-note">Coach: "${escapeHtml(req.coachNote)}"</div>` : ""}
+                ${offer ? `<div class="bk-offered"><p>${escapeHtml((req.coachName || "Your coach").split(/\s+/)[0])} can do ${escapeHtml(joined(formatDateShort(offer.date), rangeText(offer.slot)))}.</p><button type="button" class="bk-btn" data-action="take">Take this time</button></div>` : ""}
                 <span class="sched-request-status ${waiting ? "requested" : "denied"}">${waiting ? "Waiting" : "Not booked"}</span>
             </div>
             <div class="sched-request-actions">
                 ${waiting ? `<button type="button" class="clients-btn-icon" data-action="cancel" aria-label="Cancel request"><span data-icon="trash"></span></button>` : ""}
             </div>
         </div>`;
+}
+
+// Waiting and turned-down requests. One the coach answered with another time
+// offers it as a button while that time is still open.
+let askedRows = [];
+function renderAsked() {
+    const now = new Date();
+    const offerOf = r => {
+        if (r.status !== "denied" || !r.offer || !bookUi.avail || r.coachUid !== selectedCoachUid) return null;
+        const slot = allSlots().find(x => x.id === r.offer.slotId && slotOn(x, r.offer.date));
+        if (!slot || r.offer.date < localToday()) return null;
+        const days = Math.round((new Date(`${r.offer.date}T00:00:00`) - new Date(`${localToday()}T00:00:00`)) / 864e5) + 1;
+        return datedTimes({ ...bookInput(), slots: [slot], days, nowHHMM: `${now.getHours()}:${now.getMinutes()}` }).find(t => t.date === r.offer.date && t.state === "open") || null;
+    };
+    const rows = askedRows.map(r => ({ r, offer: offerOf(r) }));
+    myRequestsWrap.hidden = !rows.length;
+    myRequestsList.innerHTML = rows.map(({ r, offer }) => requestRowHtml(r, offer)).join("");
+    myRequestsList.querySelectorAll('[data-action="take"]').forEach(btn => btn.addEventListener("click", () => {
+        const row = rows.find(x => x.r.id === btn.closest("[data-id]").dataset.id);
+        openBookSheet(row.offer, row.r);
+    }));
+    myRequestsList.querySelectorAll('[data-action="cancel"]').forEach(btn => btn.addEventListener("click", async () => {
+        const id = btn.closest("[data-id]")?.dataset.id;
+        if (!id) return;
+        if (!(await sbConfirm("Your coach will see it was cancelled.", { title: "Cancel this request?", confirmLabel: "Cancel request", cancelLabel: "Keep it", danger: true }))) return;
+        try { await cancelBookingRequest(id); } catch (error) { toast(friendlyError(error, "cancel that"), { type: "error" }); return; }
+        await refreshMyRequests();
+        refreshAvailableSlots();
+    }));
+    hydrateIcons();
 }
 
 // Phase 8: the client's Schedule reads as what's booked, what's waiting,
@@ -907,20 +902,11 @@ async function refreshMyRequests() {
     const others = upcoming.filter(s => s !== next);
     renderNextCard();
     comingUpList.innerHTML = others.slice(0, 5).map(s => sessionRowHtml(s)).join("");
-    comingUpEmptyMsg.hidden = upcoming.length > 0;
-    dayEl("comingUpWrap").hidden = upcoming.length > 0 && !others.length;
+    dayEl("comingUpWrap").hidden = !others.length;
     dayEl("comingUpTitle").textContent = next ? "Also coming up" : "Coming up";
 
-    const asked = [...waiting, ...declined];
-    myRequestsWrap.hidden = !asked.length;
-    myRequestsList.innerHTML = asked.map(requestRowHtml).join("");
-    myRequestsList.querySelectorAll('[data-action="cancel"]').forEach(btn => btn.addEventListener("click", async () => {
-        const id = btn.closest("[data-id]")?.dataset.id;
-        if (!id) return;
-        if (!(await sbConfirm("Your coach will see it was cancelled.", { title: "Cancel this request?", confirmLabel: "Cancel request", cancelLabel: "Keep it", danger: true }))) return;
-        await cancelBookingRequest(id);
-        refreshMyRequests();
-    }));
+    askedRows = [...waiting, ...declined];
+    renderAsked();
 
     // An older booking's single note (from before session logs) shows on
     // its newest past date.
@@ -950,10 +936,7 @@ async function cancelMoved({ req, label, date }) {
         await sbAlert(`Your new request was sent, but ${label} is still booked. Message your coach to cancel it.`, { title: "The old session is still booked" });
         return;
     }
-    sendBookingCancelledEmail({
-        clientName: req.clientName, sessionType: typeLabel(req.sessionType), label: req.label, dayLabel: DAY_NAMES[req.dayOfWeek],
-        startTime: formatTime(req.startTime), endTime: formatTime(req.endTime), dates: [date]
-    }).catch(() => {});
+    tellCancelled(req, date);
 }
 
 // ---- Book overlay ----
@@ -962,7 +945,6 @@ const bookOverlay = document.getElementById("bookOverlay");
 const bookSlotMeta = document.getElementById("bookSlotMeta");
 const bookSlotTitle = document.getElementById("bookSlotTitle");
 const bookForm = document.getElementById("bookForm");
-const bookStartDate = document.getElementById("bookStartDate");
 const bookWeeksField = document.getElementById("bookWeeksField");
 const bookWeeks = document.getElementById("bookWeeks");
 const bookNote = document.getElementById("bookNote");
@@ -971,53 +953,84 @@ const bookMsg = document.getElementById("bookMsg");
 const bookCloseBtn = document.getElementById("bookCloseBtn");
 
 let bookState = null;
+const showBookError = words => { bookMsg.textContent = words; bookMsg.hidden = false; };
 
-function openBookOverlay(coach, slot, taken) {
-    bookState = { coach, slot, taken };
-    bookSlotMeta.textContent = coach.coachName || "Coach";
-    bookSlotTitle.textContent = `${DAY_NAMES[slot.dayOfWeek]}s, ${formatTime(slot.startTime)}–${formatTime(slot.endTime)}`;
+// `from` = the declined request this time was offered for: same player.
+function openBookSheet(time, from = null) {
+    const { slot, date } = time;
+    const group = isGroup(slot);
+    bookState = { coach: bookUi.coach, slot, date };
+    bookSlotMeta.textContent = group ? slot.label || "Group session" : slot.label || "One-on-one";
+    bookSlotTitle.textContent = joined(formatDateShort(date), formatTime(slot.startTime));
+    dayEl("bookFacts").innerHTML = factsHtml([["Length", lengthText(slot)], ["Where", slot.place], ["Ages", slot.ages], ["Price", slot.price]]);
 
-    const today = new Date();
-    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    bookStartDate.min = todayIso;
-    bookStartDate.value = taken.next || generateWeeklyDates(todayIso, slot.dayOfWeek, 1)[0];
+    const moving = rescheduling?.req || from;
+    const known = knownPlayers(moving ? [{ ...moving, dates: ["9999"] }, ...bookUi.mine] : bookUi.mine).slice(0, 5);
+    bookState.players = known;
+    dayEl("bookPlayers").innerHTML = [...known.map((p, i) => [String(i), p.name]), ["new", "Add a player"]]
+        .map(([v, label], i) => `<label class="bk-pick"><input type="radio" name="bookPlayer" value="${v}"${i === 0 ? " checked" : ""}><span>${escapeHtml(label)}</span></label>`).join("");
+    dayEl("bookPlayers").hidden = !known.length;
+    dayEl("bookPlayerName").value = "";
+    dayEl("bookPlayerAge").value = "";
+
+    dayEl("bookOften").hidden = Boolean(slot.date) || Boolean(rescheduling);
+    dayEl("bookEvery").textContent = `Every ${DAY_NAMES[slot.dayOfWeek]}`;
     bookForm.bookMode.value = "single";
-    bookWeeksField.hidden = true;
-    bookWeeks.value = 6;
+    bookWeeks.value = "6";
     bookNote.value = "";
+    dayEl("bookNoteWrap").open = false;
     bookMsg.hidden = true;
+    bookSubmitBtn.textContent = group ? "Ask for a spot" : "Ask for this time";
+    const hrs = bookUi.avail.cancelNoticeHours || 0;
+    dayEl("noticeNote").textContent = `${coachFirst()} answers each request, and you get an email.${hrs ? ` Please cancel at least ${hrs} hour${hrs === 1 ? "" : "s"} before.` : ""}`;
+    syncBookSheet();
 
     bookOverlay.hidden = false;
+    bookCloseBtn.focus();
 }
 
-document.querySelectorAll('input[name="bookMode"]').forEach(radio => {
-    radio.addEventListener("change", () => {
-        bookWeeksField.hidden = bookForm.bookMode.value !== "recurring";
-    });
-});
+function pickedPlayer() {
+    const v = bookState.players.length ? bookForm.bookPlayer.value : "new";
+    return v === "new" ? cleanPlayer({ name: dayEl("bookPlayerName").value, age: dayEl("bookPlayerAge").value }) : bookState.players[Number(v)];
+}
+
+// The dates this request would ask for: full weeks and days off are skipped.
+function pickedDates(player) {
+    const { slot, date } = bookState;
+    const weeks = !slot.date && bookForm.bookMode.value === "recurring" ? Number(bookWeeks.value) : 1;
+    const all = weeks > 1 ? generateWeeklyDates(date, slot.dayOfWeek, weeks) : [date];
+    const dates = openDates(slot, all, { fullDates: bookUi.avail.fullDates, blackoutDates: bookUi.avail.blackoutDates, mine: bookUi.mine, player: player.name });
+    return { all, dates, skipped: all.filter(d => !dates.includes(d)) };
+}
+
+function syncBookSheet() {
+    if (!bookState) return;
+    dayEl("bookNewPlayer").hidden = Boolean(bookState.players.length) && bookForm.bookPlayer.value !== "new";
+    const weekly = bookForm.bookMode.value === "recurring";
+    bookWeeksField.hidden = !weekly;
+    if (weekly) {
+        const { dates, skipped } = pickedDates(pickedPlayer());
+        dayEl("bookWeeksNote").textContent = [dates.length ? `Until ${formatDateShort(dates.at(-1))}.` : "", skipped.length ? `Skips ${skipped.map(formatDateShort).join(", ")} (not open).` : ""].filter(Boolean).join(" ");
+    }
+}
+bookForm.addEventListener("change", syncBookSheet);
 
 bookForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!bookState) return;
 
-    const weeks = bookForm.bookMode.value === "recurring" ? Math.max(2, Number(bookWeeks.value) || 2) : 1;
-    const problem = startDateProblem(bookState.slot, bookStartDate.value, localToday());
-    if (problem) {
-        showMsg(bookMsg, problem === "past" ? "That date has passed. Pick a later one." : `This time is on ${DAY_NAMES[bookState.slot.dayOfWeek]}s. Pick a ${DAY_NAMES[bookState.slot.dayOfWeek]}.`, true);
+    const player = pickedPlayer();
+    if (!player.name) {
+        showBookError("Add the player's first name.");
+        dayEl("bookPlayerName").focus();
         return;
     }
-    const dates = generateWeeklyDates(bookStartDate.value, bookState.slot.dayOfWeek, weeks);
-    const taken = takenDates(bookState.slot, dates, bookState.taken.fullDates, bookState.taken.mine);
-    if (taken.length) {
-        showMsg(bookMsg, `Already taken: ${taken.map(formatDateShort).join(", ")}. Pick another start date${weeks > 1 ? " or fewer weeks" : ""}.`, true);
+    const { dates } = pickedDates(player);
+    if (!dates.length) {
+        showBookError(isGroup(bookState.slot) ? `${player.name} already has a spot in this one.` : "That time isn't open any more. Close this and pick another.");
         return;
     }
-
-    const off = dates.filter(d => (bookState.taken.blackoutDates || []).includes(d));
-    if (off.length) {
-        showMsg(bookMsg, `Your coach is off ${off.map(formatDateShort).join(", ")}. Pick another start date${weeks > 1 ? " or fewer weeks" : ""}.`, true);
-        return;
-    }
+    const weeks = dates.length;
 
     bookSubmitBtn.disabled = true;
     bookMsg.hidden = true;
@@ -1028,6 +1041,7 @@ bookForm.addEventListener("submit", async event => {
             slot: bookState.slot,
             dates,
             weeks,
+            player,
             clientNote: rescheduling ? `Reschedule of ${rescheduling.label}. ${bookNote.value}`.trim() : bookNote.value
         });
         sendBookingRequestEmail({
@@ -1041,6 +1055,7 @@ bookForm.addEventListener("submit", async event => {
             endTime: formatTime(created.endTime),
             dates: created.dates,
             clientNote: created.clientNote,
+            playerName: created.playerName,
             link: window.location.origin + window.location.pathname
         }).catch(() => {});
         const moved = rescheduling;
@@ -1056,9 +1071,9 @@ bookForm.addEventListener("submit", async event => {
     } catch (error) {
         console.error("Booking request failed:", error);
         // The rules refuse a date that filled up since this page loaded.
-        showMsg(bookMsg, error?.code === "permission-denied"
+        showBookError(error?.code === "permission-denied"
             ? "Couldn't send that request. That time may have just been taken, so close this and pick another."
-            : "Couldn't send that request. Try again.", true);
+            : "Couldn't send that request. Try again.");
         if (error?.code === "permission-denied") refreshAvailableSlots();
     } finally {
         bookSubmitBtn.disabled = false;

@@ -1106,7 +1106,7 @@ html.al-on :is(.eos-today-card-header h2,#weekSection .eos-today-card-header h2,
   .an-head h2,.hb-month h3,.as-domain h3,.ck-d-head h2,.hub-section-kicker + h2,.coach-plan h3,.coach-focus-title,.fp-empty-t,
   .fuel-src-head h2,.tr-empty h3,.tr-panel .fuel-panel-header h2,.hw-section h2,.ms-head h2,.ms-panel h3,.ms-empty strong,
   .meal-section h2,.meal-card h3,.pl-h,.pg-h2,.training-step-heading h3,.running-detail-session,
-  .schedule-page .sb-day-title,.sb-plan-title,.sched-month-day h3,.st-mine-head h2,.strength-page .st-card-name,
+  .sb-plan-title,.sched-month-day h3,.st-mine-head h2,.strength-page .st-card-name,
   .strength-page .strength-library-card-title,.wk-card-title strong){
   font-family:var(--font-body)!important;font-size:17px!important;font-weight:650!important;line-height:1.25!important;
   letter-spacing:-.01em!important;text-transform:none!important}

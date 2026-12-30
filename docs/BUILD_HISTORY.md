@@ -1101,3 +1101,5 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - New emails on the two existing EmailJS templates: sign-up waiting (coach), booked session cancelled by a client (coach), account approved (client), session cancelled by the coach (client). Booking emails now carry the date.
 - Still open: the audit's other findings and the mock-ups are in `/mnt/project-files/booking/2026-12-30/`.
 - Checked in Chromium with made-up data at 390px (day off, cancelled next session, reschedule, date checks). Not run: a real iPhone, a real email, rules tests, full a11y.
+
+**Booking, option A (2026-12-30, RULES CHANGED, branch only until Eddie's "push it"):** Eddie picked "Group card, then open times". Built the family screen, one-tap approve with Undo, Offer a time, one-date group sessions with place, price, ages and what to bring, the player's name on a booking, "Tell me when there's a date", add to calendar and directions, and a public list of posted group sessions for the website. Details in `docs/APP_REFERENCE.md` "Booking a session: group card, then open times". The parent Get started form (no Google sign-in) belongs to the website branch.

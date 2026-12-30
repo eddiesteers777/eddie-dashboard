@@ -15,7 +15,7 @@ import { listHomeworkIAssigned, assignHomework } from "./homework.js";
 import { listMyClients, assignClient } from "./coachAccess.js";
 import { shareWithParent } from "./parentShare.js";
 import { loadSoccerRoster, listAllSoccerHomework } from "./soccerRoster.js";
-import { upcomingSessions, waitingRequests, homeworkToReview, soccerCounts, playerRows, filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
+import { upcomingSessions, homeworkToReview, soccerCounts, playerRows, filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
 import { getProfile } from "./userProfile.js";
 import { standing } from "./homeworkModel.js";
 import { openSheet } from "./homeworkCoach.js";
@@ -23,6 +23,7 @@ import { esc } from "./homeworkView.js";
 import { planKey } from "./sessionPlanModel.js";
 import { listMyPlans } from "./sessionPlans.js";
 import { friendlyError, toast } from "./ui.js";
+import { renderRequestInbox } from "./requestInbox.js";
 
 const $ = id => document.getElementById(id);
 const today = new Date().toLocaleDateString("en-CA");
@@ -50,8 +51,8 @@ function render({ requests, homework, names }) {
            <p class="sc-players">${playerLine(next.players)}</p><p>${planLink(next)}</p>`
         : `<div class="sb-next-top"><span class="sb-kick tan">Next session</span></div><div class="sc-empty">No sessions booked. Open times are set on <a href="schedule.html">Schedule</a>.</div>`;
 
-    const waiting = waitingRequests(requests);
-    $("scRequests").innerHTML = waiting.length ? waiting.slice(0, 6).map(r => `<a class="sc-row" href="schedule.html"><div><b>${esc(r.clientName || "Player")}</b><small>${esc(r.label || "Soccer")} · ${esc(dateShort((r.dates || [])[0] || today))} · ${esc(time(r.startTime))}</small></div><span class="sc-pill">Waiting</span></a>`).join("") : empty("No requests waiting.");
+    const onChange = async () => { const fresh = await listRequestsForMyClients(); pl.requests = fresh; render({ requests: fresh, homework, names }); };
+    if (!renderRequestInbox($("scRequests"), requests, { coachName: pl.user?.displayName || "", onChange })) $("scRequests").innerHTML = empty("No requests waiting.");
 
     const review = homeworkToReview(homework);
     $("scHomework").innerHTML = review.length ? review.slice(0, 8).map(({ hw, fresh }) => `<a class="sc-row" href="client.html?uid=${encodeURIComponent(hw.clientUid)}&tab=homework"><div><b>${esc(names.get(hw.clientUid) || "Player")}</b><small>${esc(hw.title)}</small></div><span class="sc-pill ice">${fresh} new</span></a>`).join("") : empty("No new practices to look at.");

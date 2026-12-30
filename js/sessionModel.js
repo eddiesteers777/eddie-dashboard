@@ -74,7 +74,7 @@ export function sessionList(requests = [], today = "") {
             out.push({
                 bookingId: r.id, slotId: r.slotId || "", date, startTime: r.startTime || "", endTime: r.endTime || "",
                 sessionType: r.sessionType || "", label: r.label || "", clientUid: r.clientUid,
-                clientName: r.clientName || "", coachNote: r.coachNote || "", log, state
+                clientName: r.clientName || "", playerName: r.playerName || "", place: r.place || "", bring: r.bring || "", coachNote: r.coachNote || "", log, state
             });
         }
     }

@@ -1,0 +1,130 @@
+/* ==========================================================
+   BOOKING (2026-12-30, Eddie's option A): the family's booking cards and
+   request sheet (schedule.html), the coach's request cards (coach.html,
+   soccer-coach.html, schedule.html) and the Post a session form.
+   Deep cards on either ground; every colour is a skin token.
+========================================================== */
+.bk-card, .bk-posted{
+    --text:var(--sb-on-card); --text-secondary:var(--sb-on-card-2); --muted:var(--sb-on-card-3); --border:rgba(var(--sb-mist-rgb),.18);
+    color:var(--text); background:linear-gradient(180deg,var(--sb-card-top),var(--sb-card-bottom)); border:1px solid rgba(var(--sb-mist-rgb),.2);
+    border-radius:var(--sb-radius-card,22px); padding:20px; margin:0 0 16px; box-shadow:inset 0 1px 0 rgba(var(--sb-mist-rgb),.16),0 10px 22px rgba(var(--sb-f-1e3246),.28);
+}
+.bk-card p{ margin:0 0 8px; color:var(--text-secondary); font-size:15px; line-height:1.45; }
+.bk-card [hidden], .bk-dialog [hidden], #bookForm [hidden], .bk-inbox-wrap[hidden], #eventsListWrap[hidden]{ display:none !important; }
+
+.bk-book{ margin:0 0 22px; }
+.bk-book > h2{ margin:0 0 4px; font:800 32px/.95 var(--font-display); text-transform:uppercase; color:var(--text); scroll-margin-top:90px; }
+.bk-lead{ margin:0 0 16px; color:var(--text-secondary); font-size:15px; }
+.bk-lead[hidden]{ display:none; }
+
+.bk-card .bk-kick{ margin:0; font:600 11px/1.3 var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--text-secondary); }
+.bk-card .bk-kick.is-gold{ color:var(--sb-gold); }
+.bk-card .bk-title{ margin:8px 0 10px; font:800 34px/.95 var(--font-display); text-transform:uppercase; color:var(--text); overflow-wrap:anywhere; }
+.bk-card .bk-title.is-small{ font-size:28px; }
+.bk-card .bk-small, .bk-small{ font-size:14px; color:var(--text-secondary); }
+.bk-card .bk-in{ color:var(--green); font-weight:600; }
+
+.bk-facts{ display:grid; gap:7px; margin:12px 0 14px; font-size:15px; }
+.bk-facts > div{ display:grid; grid-template-columns:76px minmax(0,1fr); gap:10px; }
+.bk-facts dt{ color:var(--muted); }
+.bk-facts dd{ margin:0; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+.bk-bar{ display:flex; gap:5px; margin:0 0 8px; }
+.bk-bar i{ flex:1; height:7px; border-radius:999px; background:rgba(var(--sb-mist-rgb),.2); }
+.bk-bar i.on{ background:var(--sb-gold); }
+
+.bk-btn{ display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; margin-top:12px; padding:8px 14px; border:0; border-radius:var(--radius-sm); background:var(--sb-lens-bg); box-shadow:var(--sb-lens-shadow); color:var(--on-primary); font:700 16px var(--font-body); text-align:center; text-decoration:none; cursor:pointer; }
+.bk-btn.is-quiet{ background:none; box-shadow:none; border:1px solid rgba(var(--sb-mist-rgb),.4); color:var(--text); }
+.bk-btn:disabled{ opacity:.6; cursor:default; }
+.bk-text{ min-height:44px; margin-top:6px; padding:0; border:0; background:none; color:var(--text); font:600 15px var(--font-body); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.bk-row, .bk-two{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+:is(.bk-btn,.bk-text,.bk-time,.bk-line,.bk-pick input):focus-visible{ outline:2px solid var(--sb-gold); outline-offset:2px; }
+
+.bk-two.is-uneven{ grid-template-columns:minmax(0,1fr) minmax(0,1.8fr); }
+
+.bk-day h4{ margin:16px 0 8px; font:700 15px var(--font-body); color:var(--text); }
+.bk-times{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.bk-time{ display:grid; place-content:center; gap:2px; min-height:52px; padding:6px 4px; border:1px solid rgba(var(--sb-mist-rgb),.3); border-radius:var(--sb-r-sm,12px); background:rgba(var(--sb-mist-rgb),.05); color:var(--text); font:inherit; text-align:center; cursor:pointer; }
+.bk-time b{ font-size:15px; }
+.bk-time span{ font-size:12px; color:var(--text-secondary); }
+.bk-time.is-full b{ text-decoration:line-through; font-weight:500; }
+.bk-time.is-full{ border-style:dashed; }
+.bk-time.is-mine{ border-color:var(--green); cursor:default; }
+.bk-line{ display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:58px; padding:10px 0; border:0; border-top:1px solid var(--border); background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.bk-line span{ display:grid; gap:2px; }
+.bk-line small{ color:var(--text-secondary); font-size:14px; }
+.bk-line i{ font-style:normal; font-size:22px; color:var(--muted); }
+.bk-line.is-usual{ margin-top:4px; padding:10px 14px; border:1px solid var(--sb-gold); border-radius:var(--sb-r-sm,12px); }
+.bk-card .bk-kick + .bk-line{ margin-top:8px; }
+
+/* The booked card's buttons (inside .sb-next) */
+.bk-acts{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+.bk-acts > :first-child{ grid-column:1 / -1; }
+.bk-acts > :last-child:nth-child(2){ grid-column:1 / -1; }
+.bk-offered{ margin:8px 0; }
+.bk-offered p{ margin:0; color:var(--text); }
+.schedule-page .sched-request-row:has(.bk-offered) .sched-request-detail{ flex:1 1 100%; }
+
+/* The request sheet */
+#bookForm{ display:grid; gap:14px; }
+#bookForm .bk-btn, #bookForm .bk-small{ margin:0; }
+#bookForm .bk-facts{ margin:0; }
+.bk-picks{ min-width:0; margin:0; padding:0; border:0; display:flex; flex-wrap:wrap; gap:8px; }
+.bk-picks legend{ margin-bottom:8px; padding:0; font:600 15px var(--font-body); color:var(--text); }
+.bk-picks.is-two{ display:grid; grid-template-columns:1fr 1fr; }
+#bookPlayers{ display:flex; flex-wrap:wrap; gap:8px; }
+.bk-pick{ position:relative; display:block; }
+.bk-pick input{ position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.bk-pick span{ display:grid; place-items:center; min-height:46px; padding:0 14px; border:1px solid rgba(var(--sb-mist-rgb),.3); border-radius:var(--sb-r-sm,12px); font:600 15px var(--font-body); color:var(--text); text-align:center; }
+.bk-pick input:checked + span{ background:var(--sb-lens-bg); border-color:transparent; color:var(--on-primary); }
+.bk-pick input:focus-visible + span{ outline:2px solid var(--sb-gold); outline-offset:2px; }
+.bk-field{ display:grid; gap:6px; align-content:start; min-width:0; }
+.bk-field > span{ font:600 14px var(--font-body); color:var(--text-secondary); }
+.bk-field small{ font-size:13px; line-height:1.4; color:var(--text-secondary); }
+.bk-field input, .bk-field select, #bookForm textarea{ width:100%; min-width:0; min-height:48px; margin:0; padding:10px 12px; border:1px solid rgba(var(--sb-mist-rgb),.3); border-radius:var(--sb-r-sm,12px); background:rgba(var(--sb-deep-rgb),.35); color:var(--text); font:400 16px var(--font-body); color-scheme:dark; }
+.bk-field option{ background:var(--sb-card-base); color:var(--sb-on-card); }
+.bk-more summary{ display:inline-flex; align-items:center; min-height:44px; color:var(--text-secondary); font:600 15px var(--font-body); text-decoration:underline; text-underline-offset:4px; cursor:pointer; list-style:none; }
+.bk-more summary::-webkit-details-marker{ display:none; }
+.bk-error{ margin:0; color:var(--text); font-weight:600; padding-left:12px; border-left:3px solid var(--red); }
+
+/* The coach's request cards */
+.bk-inbox-wrap{ margin:0 0 6px; }
+.bk-req-top{ display:flex; align-items:center; gap:12px; }
+.bk-req-top h3{ margin:0; font:700 18px/1.25 var(--font-body); color:var(--text); overflow-wrap:anywhere; }
+.bk-req-top p{ margin:0; font-size:14px; }
+.bk-av{ flex:0 0 42px; height:42px; display:grid; place-items:center; border-radius:50%; background:var(--sb-accent); color:var(--sb-ink); font-weight:800; }
+.bk-req .bk-title{ margin:14px 0 6px; font-size:28px; }
+.bk-card .bk-quote{ padding-left:12px; border-left:2px solid rgba(var(--sb-mist-rgb),.4); color:var(--text); }
+.bk-card .bk-warn, .bk-warn{ margin:0; padding-left:12px; border-left:3px solid var(--sb-gold); color:var(--text); font-size:15px; line-height:1.45; }
+
+/* What the coach has posted */
+.bk-posted{ padding:4px 18px; }
+.bk-posted:empty{ display:none; }
+.bk-posted-row{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; padding:14px 0; border-top:1px solid var(--border); }
+.bk-posted-row:first-child{ border-top:0; }
+.bk-posted-row > div:first-child{ display:grid; gap:2px; flex:1 1 220px; min-width:0; }
+.bk-posted-row b{ font-size:16px; }
+.bk-posted-row span{ color:var(--text-secondary); font-size:14px; overflow-wrap:anywhere; }
+.bk-posted-row.is-paused > div:first-child{ opacity:.7; }
+.bk-posted-acts{ display:flex; gap:8px; }
+.bk-posted-acts button{ min-height:44px; }
+
+/* The Post a session form */
+.bk-dialog{ width:min(520px,calc(100vw - 24px)); max-height:min(92dvh,900px); overflow-y:auto; }
+.bk-dialog .sb-dialog-form{ gap:14px; }
+.bk-switch{ display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:52px; padding-top:12px; border-top:1px solid var(--border); cursor:pointer; }
+.bk-switch span{ display:grid; gap:2px; }
+.bk-switch small{ color:var(--text-secondary); font-size:13px; line-height:1.4; }
+.bk-switch input{ appearance:none; flex:0 0 52px; width:52px; height:32px; margin:0; border-radius:999px; background:rgba(var(--sb-mist-rgb),.25); position:relative; cursor:pointer; }
+.bk-switch input::after{ content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:var(--sb-on-card); transition:translate .15s; }
+.bk-switch input:checked{ background:var(--sb-gold); }
+.bk-switch input:checked::after{ translate:20px 0; }
+.bk-switch input:focus-visible{ outline:2px solid var(--sb-gold); outline-offset:3px; }
+/* Offered times read soonest first on a phone too. */
+.bk-offer .sb-dialog-actions{ flex-direction:column !important; }
+.bk-offer .sb-dialog-actions .sb-btn{ flex:none; width:100%; }
+.bk-offer .sb-dialog-actions .sb-btn:first-child{ order:9; }
+
+@media (min-width:900px){
+    .bk-cols, .schedule-page .sched-waiting .bk-inbox:has(> :nth-child(2)){ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; align-items:start; }
+}
+@media (prefers-reduced-motion:reduce){ .bk-switch input::after{ transition:none; } }

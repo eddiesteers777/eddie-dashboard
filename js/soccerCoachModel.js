@@ -17,7 +17,7 @@ export function upcomingSessions(requests = [], today = "", limit = 6) {
         if (s.date < today || ["cancelled", "late-cancel"].includes(s.log?.status)) continue;
         const key = `${s.date}|${s.startTime}|${s.slotId || s.bookingId}`;
         const g = groups.get(key) || { key, date: s.date, startTime: s.startTime, endTime: s.endTime, label: s.label, sessionType: s.sessionType, slotId: s.slotId || "", bookingId: s.bookingId || "", players: [] };
-        g.players.push({ clientUid: s.clientUid, name: s.clientName || "Player" });
+        g.players.push({ clientUid: s.clientUid, name: s.playerName || s.clientName || "Player" });
         groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime).localeCompare(String(b.startTime))).slice(0, limit);
