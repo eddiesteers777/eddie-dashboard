@@ -240,61 +240,43 @@
         <section class="sbh-story" id="sbhStory" aria-labelledby="sbhStoryTitle">
             <div class="sbh-stick" data-s="1">
                 <svg class="sbh-story-bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".5"><path d="M-20 230 C 80 190 140 250 220 210 S 360 170 420 200"/><path d="M-20 250 C 80 210 140 270 220 230 S 360 190 420 220"/><path d="M-20 270 C 80 230 140 290 220 250 S 360 210 420 240"/><path d="M-20 60 C 60 30 150 90 230 50 S 350 10 420 40"/><path d="M-20 80 C 60 50 150 110 230 70 S 350 30 420 60"/></g></svg>
-                <h2 class="sbh-meta sbh-story-lab" id="sbhStoryTitle">How a week<br>gets made</h2>
-                <div class="sbh-week" role="img" aria-label="Example week: easy run Monday, strength Tuesday, Thursday's tempo changed to an easy run after a check-in, long run Saturday">
-                    <div class="sbh-week-head"><b>Your week</b><span>Example</span></div>
-                    <div class="sbh-ans"><div><span>Goal</span><b>Half marathon, March</b></div><div><span>Days free</span><b>Mon, Tue, Thu, Sat</b></div><div><span>Longest run lately</span><b>8 miles</b></div></div>
-                    <div class="sbh-day is-done"><span class="sbh-d">MON</span><span><span class="sbh-ph"></span><span class="sbh-w">Easy 5 mi</span></span><span class="sbh-dot"></span></div>
-                    <div class="sbh-day is-done"><span class="sbh-d">TUE</span><span><span class="sbh-ph"></span><span class="sbh-w">Strength A · 40 min</span></span><span class="sbh-dot"></span></div>
-                    <div class="sbh-day is-edit"><span class="sbh-d">THU</span><span><span class="sbh-ph"></span><span class="sbh-w sbh-was">Tempo 6 mi</span><span class="sbh-chg">Easy 4 mi</span></span><span class="sbh-dot"></span></div>
-                    <div class="sbh-day"><span class="sbh-d">SAT</span><span><span class="sbh-ph"></span><span class="sbh-w">Long run 9 mi</span></span><span class="sbh-dot"></span></div>
-                    <div class="sbh-note sbh-note-ck"><b>Your check-in</b>Legs heavy after Tuesday. Slept about 6 hours.</div>
-                    <div class="sbh-note sbh-note-co"><b>From Eddie</b>Moved the tempo to next week. Easy Thursday, keep Saturday.</div>
+                <h2 class="sbh-meta sbh-story-lab" id="sbhStoryTitle">How booking<br>works</h2>
+                <div class="sbh-week" role="img" aria-label="Example: a request for Wednesday at 5:00 PM for Riley, confirmed by Eddie">
+                    <div class="sbh-week-head"><b>Your session</b><span>Example</span></div>
+                    <div class="sbh-ans"><div><span>Player</span><b>Riley</b></div><div><span>Training</span><b>One-on-one</b></div><div><span>Day</span><b>Wednesday</b></div></div>
+                    <div class="sbh-day is-done"><span class="sbh-d">WED</span><span><span class="sbh-ph"></span><span class="sbh-w">One-on-one, 5:00 PM</span></span><span class="sbh-dot"></span></div>
+                    <div class="sbh-day"><span class="sbh-d">SAT</span><span><span class="sbh-ph"></span><span class="sbh-w">Small group, 9:00 AM</span></span><span class="sbh-dot"></span></div>
+                    <div class="sbh-note sbh-note-ck"><b>From Eddie</b>You're booked. Wednesday at 5:00 PM.</div>
+                    <div class="sbh-note sbh-note-co"><b>Homework</b>Wall passes, left foot. Three times this week.</div>
                 </div>
                 <ol class="sbh-steps">
-                    <li class="sbh-step"><h3>You apply</h3><span class="sbh-chip">Five taps, then Google</span><p>Tell me your goal, your week, and what's gone wrong before.</p></li>
-                    <li class="sbh-step"><h3>I write your week</h3><span class="sbh-chip">Every session</span><p>Written around your schedule, your history and your goal.</p></li>
-                    <li class="sbh-step"><h3>You train and check in</h3><span class="sbh-chip">End of the week</span><p>Log what you did and how it felt. A short check-in when the week is done.</p></li>
-                    <li class="sbh-step"><h3>I change it by hand</h3><span class="sbh-chip">Read by Eddie</span><p>I read every check-in. If something's off, I move it, cut it, or swap it.</p></li>
+                    <li class="sbh-step"><h3>Pick a time</h3><span class="sbh-chip">In the app</span><p>The next group session is at the top, then open one-on-one times.</p></li>
+                    <li class="sbh-step"><h3>Send it</h3><span class="sbh-chip">Two taps</span><p>Pick your player and ask for the time.</p></li>
+                    <li class="sbh-step"><h3>I confirm it</h3><span class="sbh-chip">Every request</span><p>You see when it is, where to go and what to bring.</p></li>
+                    <li class="sbh-step"><h3>Train, then practice</h3><span class="sbh-chip">After each session</span><p>You get a short report, and homework your player can do on their own.</p></li>
                 </ol>
                 <div class="sbh-bar" aria-hidden="true"><div><i></i><span>01</span></div><div><i></i><span>02</span></div><div><i></i><span>03</span></div><div><i></i><span>04</span></div></div>
             </div>
         </section>
 
-        <!-- "More in the app": shown only when js/homeSky.js is running (motion allowed); the app tour further down covers everyone else. -->
-        <section class="sbh-feat" id="sbhFeat" aria-labelledby="sbhFeatTitle" hidden>
-            <div class="sbh-fpin">
-                <div class="sbh-ftxt">
-                    <span class="sbh-meta">More in the app</span>
-                    <h2 id="sbhFeatTitle">Soccer</h2>
-                    <p id="sbhFeatP">Book a session, read the report afterwards, then practice with the video your coach picked.</p>
-                    <span class="sbh-chip">Example screens and data</span>
-                </div>
-                <div class="sbh-fsegs" aria-hidden="true"><div><i></i></div><div><i></i></div><div><i></i></div></div>
-            </div>
-        </section>
-
+        <!-- The same four recordings with tabs, for visitors who skip the scroll effects (css hides it when js/homeSky.js runs). -->
         <section class="pub-section" id="tour">
             <div class="pub-feature-split pub-feature-reverse pub-tour">
                 <div class="pub-feature-text">
-                    <div class="pub-hero-kicker">Everything In One App</div>
-                    <h2>Your plan, in your pocket.</h2>
-                    <p>Every client gets the Southbound app. Install it straight to your phone's home screen, no app store needed. Pick a moment and watch it play.</p>
-                    <div class="pub-tour-tabs" role="tablist" aria-label="App tour">
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="checkin" aria-selected="true">Morning check-in</button>
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="wins" aria-selected="false">Wins and habits</button>
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="plans" aria-selected="false">Plans</button>
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="live" aria-selected="false">Live workouts</button>
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="soccer" aria-selected="false">Soccer</button>
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="fuel" aria-selected="false">Fueling</button>
-                        <button type="button" role="tab" class="pub-tour-tab" data-clip="pace" aria-selected="false">Pace</button>
+                    <h2>Book from your phone.</h2>
+                    <p>Once you're set up, open times and homework are in the Southbound app. It goes on your home screen, no app store needed.</p>
+                    <div class="pub-tour-tabs" role="tablist" aria-label="Booking a session">
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="book" aria-selected="true">Pick a time</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="send" aria-selected="false">Send it</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="booked" aria-selected="false">Booked</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="homework" aria-selected="false">Homework</button>
                     </div>
-                    <p class="pub-tour-blurb" id="tourBlurb" aria-live="polite">Thirty seconds on how you feel becomes a readiness score, and your coach sees it too.</p>
-                    <a href="install.html" class="pub-btn-primary"><span data-icon="download"></span>Get the App</a>
+                    <p class="pub-tour-blurb" id="tourBlurb" aria-live="polite">The next group session is at the top, then open one-on-one times.</p>
+                    <a href="install.html" class="pub-btn-primary"><span data-icon="download"></span>Get the app</a>
                 </div>
                 <div class="pub-tour-stage">
                     <div class="pub-tour-phone">
-                        <video id="tourVideo" muted playsinline preload="none" width="440" height="928" poster="videos/tour/checkin.webp" src="videos/tour/checkin.mp4" aria-label="A short video of the Southbound app"></video>
+                        <video id="tourVideo" muted playsinline preload="none" width="440" height="928" poster="videos/tour/book.webp" src="videos/tour/book.mp4" aria-label="A short video of booking a session in the Southbound app"></video>
                         <button type="button" class="pub-tour-play" id="tourPlay" aria-label="Play the video"><span data-icon="play"></span></button>
                     </div>
                     <p class="pub-tour-note">Example screens and data</p>

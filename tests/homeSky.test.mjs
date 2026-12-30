@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { skyState } from "../js/homeSkyModel.js";
 
 const page = { vh: 800, heroH: 740, storyTop: 1500, storyBottom: 5000, closeTop: 7000 };
@@ -45,10 +46,10 @@ test("chapters follow the page: start, warm-up, four steps, services, finish", (
     const base = { vh: 800, heroH: 740, storyTop: 1500, storyBottom: 5000, featBottom: 6500, closeTop: 8500, step: 1 };
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 0 })], "Kick-off");
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 800 })], "Warm-up");
-    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 2500, step: 1 })], "01 · You apply");
-    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 4000, step: 4 })], "04 · I change it by hand");
+    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 2500, step: 1 })], "01 · Pick a time");
+    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 4000, step: 4 })], "04 · Train, then practice");
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 5600 })], "More in the app");
-    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 6700 })], "Your three ways in");
+    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 6700 })], "Work to take home");
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 8300 })], "Goal");
 });
 
@@ -66,22 +67,24 @@ test("the sideways track only moves inside its travel", () => {
     assert.equal(sidewaysProgress(-50, 0), 0);
 });
 
-import { CLIPS, CLIP_ORDER, CHIP_ORDER, storyClipAt, featureClipAt, featureStep, manualFrac, manualActive, phoneFade } from "../js/homeSkyModel.js";
+import { CLIPS, CLIP_ORDER, CHIP_ORDER, storyClipAt, manualFrac, manualActive, phoneFade } from "../js/homeSkyModel.js";
 
 test("every recording has a chip label, a title and a sentence", () => {
-    assert.equal(CLIP_ORDER.length, 7);
-    assert.equal(CHIP_ORDER.length, 5);
+    assert.equal(CLIP_ORDER.length, 4);
     for (const id of CHIP_ORDER) assert.ok(CLIP_ORDER.includes(id), id);
-    for (const id of CLIP_ORDER) { assert.equal(CLIPS[id].length, 3, id); for (const w of CLIPS[id]) assert.ok(w.length > 2, id); }
+    for (const id of CLIP_ORDER) {
+        assert.equal(CLIPS[id].length, 3, id); for (const w of CLIPS[id]) assert.ok(w.length > 2, id);
+        for (const f of [`videos/tour/${id}.mp4`, `videos/tour/${id}.webp`, `videos/tour/scrub/${id}.mp4`]) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
+    }
 });
 
-test("the story plays check-in, plans, live, then the rest of check-in, forwards with the scroll", () => {
-    assert.deepEqual(storyClipAt(0), { id: "checkin", frac: 0 });
-    assert.deepEqual(storyClipAt(0.125), { id: "checkin", frac: 0.5 });
-    assert.deepEqual(storyClipAt(0.25), { id: "plans", frac: 0 });
-    assert.equal(storyClipAt(0.5).id, "live");
-    assert.deepEqual(storyClipAt(0.75), { id: "wins", frac: 0 });
-    assert.deepEqual(storyClipAt(1), { id: "wins", frac: 1 });
+test("the story books a session start to end: pick, send, booked, homework, forwards with the scroll", () => {
+    assert.deepEqual(storyClipAt(0), { id: "book", frac: 0 });
+    assert.deepEqual(storyClipAt(0.125), { id: "book", frac: 0.5 });
+    assert.deepEqual(storyClipAt(0.25), { id: "send", frac: 0 });
+    assert.equal(storyClipAt(0.5).id, "booked");
+    assert.deepEqual(storyClipAt(0.75), { id: "homework", frac: 0 });
+    assert.deepEqual(storyClipAt(1), { id: "homework", frac: 1 });
 });
 
 test("scrolling back moves the recording back: the position only depends on where you are", () => {
@@ -92,15 +95,7 @@ test("scrolling back moves the recording back: the position only depends on wher
 });
 
 test("bad progress gives a valid recording and position", () => {
-    for (const p of [NaN, -3, 9, undefined]) { const c = storyClipAt(p), f = featureClipAt(p); assert.ok(CLIP_ORDER.includes(c.id) && c.frac >= 0 && c.frac <= 1); assert.ok(CLIP_ORDER.includes(f.id) && f.frac >= 0 && f.frac <= 1); }
-});
-
-test("the feature section plays four recordings the story did not use, each start to end", () => {
-    assert.deepEqual(featureClipAt(0), { id: "soccer", frac: 0 });
-    assert.equal(featureClipAt(0.4).id, "fuel");
-    assert.equal(featureClipAt(0.7).id, "pace");
-    assert.deepEqual(featureClipAt(1), { id: "pace", frac: 1 });
-    assert.equal(featureStep(1), 2); assert.equal(featureStep(-4), 0); assert.equal(featureStep(NaN), 0);
+    for (const p of [NaN, -3, 9, undefined]) { const c = storyClipAt(p); assert.ok(CLIP_ORDER.includes(c.id) && c.frac >= 0 && c.frac <= 1); }
 });
 
 test("a tapped chip follows the scroll for about a screen and a bit, then lets go", () => {

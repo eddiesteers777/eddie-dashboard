@@ -1,7 +1,7 @@
 /* ==========================================
    Southbound — home page app tour
 
-   Seven short videos of the app (videos/tour/<id>.mp4 + a poster
+   Four short videos of booking a session (videos/tour/<id>.mp4 + a poster
    .webp), shown in one phone with a tab per video. They play on their
    own while the phone is on screen, one after another, until a visitor
    picks a tab (then that one loops). People who ask for less motion
@@ -9,13 +9,10 @@
 ========================================== */
 
 const CLIPS = {
-    checkin: "Thirty seconds on how you feel becomes a readiness score, and your coach sees it too.",
-    wins: "Finish a workout or tick off a habit and the app marks the moment.",
-    plans: "Strength, running and race plans, built by your coach and always up to date.",
-    live: "Log sets, run the rest timer and watch a demo of every exercise as you train.",
-    soccer: "Book a session, read the report afterwards, then practice with the video your coach picked.",
-    fuel: "A fueling plan for your run: carbs, fluid and sodium, and when to take them. Free for everyone.",
-    pace: "Pace, race splits and training zones from one real result. Free for everyone."
+    book: "The next group session is at the top, then open one-on-one times.",
+    send: "Pick your player and ask for the time.",
+    booked: "When it is, where to go and what to bring, on one card.",
+    homework: "A short report after the session, then what to practice."
 };
 
 const video = document.getElementById("tourVideo");

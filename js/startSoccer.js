@@ -9,7 +9,7 @@
 ========================================== */
 import {
     REQUEST_KEY, STEPS, WHO_TRAINS, KINDS, FOCUS, LEVELS, NOTE_MAX,
-    agesFor, cleanRequest, stepProblem, lastOpenStep, toApplication, toStartAnswers, requestRows, kindFromLink
+    agesFor, cleanRequest, stepProblem, lastOpenStep, toApplication, toStartAnswers, requestRows, kindFromLink, sessionFromLink
 } from "./soccerRequest.js";
 import { START_WHEN, COACHED_BEFORE, HEARD_FROM, LIMITS } from "./applicationForm.js";
 import { DAY_LABELS, START_KEY, accentFor } from "./startFlow.js";
@@ -28,7 +28,8 @@ function read() {
     let saved = {};
     try { saved = JSON.parse(sessionStorage.getItem(REQUEST_KEY) || "{}"); } catch { /* start clean */ }
     const kind = kindFromLink(location.search);
-    return { ...cleanRequest(saved), ...(kind ? { kind } : {}) };
+    const session = sessionFromLink(location.search);
+    return { ...cleanRequest(saved), ...(kind ? { kind } : {}), session };
 }
 function save() {
     try { sessionStorage.setItem(REQUEST_KEY, JSON.stringify(a)); } catch { /* it just won't survive a reload */ }

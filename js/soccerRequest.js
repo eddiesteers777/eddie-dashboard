@@ -51,6 +51,7 @@ export function cleanRequest(input = {}) {
         who,
         age: who ? pick(agesFor(who), a.age) : "",
         kind: pick(KINDS, a.kind),
+        session: /^20\d\d-\d\d-\d\d$/.test(a.session || "") && !Number.isNaN(Date.parse(a.session)) ? a.session : "",
         coached: pick(COACHED_BEFORE, a.coached),
         focus: pick(FOCUS, a.focus),
         level: pick(LEVELS, a.level),
@@ -95,10 +96,13 @@ export function lastOpenStep(a) {
 
 const dayNames = days => DAY_LABELS.filter(([id]) => days.includes(id)).map(([, n]) => n).join(", ");
 
+const sessionDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
 // Request -> the application that gets saved.
 export function toApplication(input) {
     const a = cleanRequest(input);
     const message = [
+        a.session && a.kind !== "one" ? `Asking for a spot in the group session on ${sessionDay(a.session)}.` : "",
         a.days.length ? `Days that usually work: ${dayNames(a.days)}.` : "",
         a.kind === "unsure" ? "Not sure yet between one-on-one and a small group." : "",
         a.note
@@ -124,7 +128,7 @@ export function requestRows(input) {
     const a = cleanRequest(input);
     return [
         { label: "Player", value: a.who ? [a.who === "child" ? a.player || "My child" : "Me", a.age ? `age ${labelOf(AGE_RANGES, a.age).replace("Under", "under")}` : ""].filter(Boolean).join(", ") : "" },
-        { label: "Training", value: labelOf(KINDS, a.kind) },
+        { label: "Training", value: [labelOf(KINDS, a.kind), a.session && a.kind === "group" ? sessionDay(a.session) : ""].filter(Boolean).join(", ") },
         { label: "Working on", value: a.focus ? `${labelOf(FOCUS, a.focus)}${a.level ? `, ${labelOf(LEVELS, a.level).toLowerCase()}` : ""}` : "" },
         { label: "Days", value: dayNames(a.days) },
         { label: "Starting", value: labelOf(START_WHEN, a.start) }
@@ -144,3 +148,6 @@ export function kindFromLink(search) {
     const service = new URLSearchParams(search || "").get("service");
     return KINDS.find(k => k.services.length === 1 && k.services[0] === service)?.value || "";
 }
+
+// "Save a spot" on the home page banner carries the date of the group session.
+export const sessionFromLink = search => cleanRequest({ session: new URLSearchParams(search || "").get("session") || "" }).session;

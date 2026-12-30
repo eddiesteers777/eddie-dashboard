@@ -38,8 +38,8 @@ export function skyState({ scrollY, vh, heroH, storyTop, storyBottom, closeTop }
 
 export const CHAPTERS = [
     "Kick-off", "Warm-up",
-    "01 · You apply", "02 · I write your week", "03 · You train and check in", "04 · I change it by hand",
-    "More in the app", "Your three ways in", "Goal",
+    "01 · Pick a time", "02 · Send it", "03 · I confirm it", "04 · Train, then practice",
+    "More in the app", "Work to take home", "Goal",
 ];
 
 /* ---- The pitch behind the page: a ball is passed from player to player as the visitor scrolls ---- */
@@ -85,35 +85,23 @@ export function sidewaysProgress(top, travel) {
 
 /* ---- The phone that rides beside the story: real recordings of the app ---- */
 
-/* The seven recordings on the site (videos/tour/<id>.mp4), in tour order, with the words shown for each. */
+/* The recordings on the phone (videos/tour/<id>.mp4), in order, with the words shown for each: booking a session, start to end
+   (Eddie, 2026-12-30). Made from the real booking screens with example data: scripts/record-booking.mjs. */
 export const CLIPS = {
-    checkin: ["Check-in", "Morning check-in", "Thirty seconds on how you feel becomes a readiness score, and your coach sees it too."],
-    wins: ["Wins", "Wins and habits", "Finish a workout or tick off a habit and the app marks the moment."],
-    plans: ["Plans", "Plans", "Strength, running and race plans, built by your coach and always up to date."],
-    live: ["Live", "Live workouts", "Log sets, run the rest timer and watch a demo of every exercise as you train."],
-    soccer: ["Soccer", "Soccer", "Book a session, read the report afterwards, then practice with the video your coach picked."],
-    fuel: ["Fueling", "Fueling", "A fueling plan for your run: carbs, fluid and sodium, and when to take them. Free for everyone."],
-    pace: ["Pace", "Pace", "Pace, race splits and training zones from one real result. Free for everyone."],
+    book: ["Pick a time", "Pick a time", "The next group session is at the top, then open one-on-one times."],
+    send: ["Send it", "Send it", "Pick your player and ask for the time."],
+    booked: ["Booked", "Booked", "When it is, where to go and what to bring, on one card."],
+    homework: ["Homework", "Report and homework", "A short report after the session, then what to practice."],
 };
-export const CLIP_ORDER = ["checkin", "wins", "plans", "live", "soccer", "fuel", "pace"];
-/* The tabs under the phone: one row, five picks. Wins and Live still play inside the story. */
-export const CHIP_ORDER = ["plans", "checkin", "soccer", "fuel", "pace"];
-const FEATURE_CLIPS = ["soccer", "fuel", "pace"]; // "More in the app", in order
+export const CLIP_ORDER = ["book", "send", "booked", "homework"];
+/* The tabs under the phone: one row. */
+export const CHIP_ORDER = CLIP_ORDER;
 
 /* Which recording the phone shows, and how far through it (0..1), for a point in the story.
    progress is 0..1 through the pinned story (four equal steps), one recording per step. */
 export function storyClipAt(progress) {
     const p = clamp(num(progress)) * 4, step = Math.min(3, Math.floor(p)), local = clamp(p - step);
-    return { id: ["checkin", "plans", "live", "wins"][step], frac: local };
-}
-
-/* The feature section: three recordings, each played start to end while its quarter scrolls past. */
-export function featureStep(progress) {
-    return Math.min(FEATURE_CLIPS.length - 1, Math.floor(clamp(num(progress)) * FEATURE_CLIPS.length));
-}
-export function featureClipAt(progress) {
-    const p = clamp(num(progress)) * FEATURE_CLIPS.length, step = featureStep(progress);
-    return { id: FEATURE_CLIPS[step], frac: clamp(p - step) };
+    return { id: CLIP_ORDER[step], frac: local };
 }
 
 /* A tapped chip: the chosen recording follows the scroll for a screen or so from where the visitor was,
@@ -125,25 +113,22 @@ export function manualActive(dy, vh) {
     return d > -v * 0.4 && d < v * MANUAL_SPAN;
 }
 
-/* How visible the phone is: arrives just before the story, leaves when the feature section is done. */
+/* How visible the phone is: arrives just before the story, leaves as the story ends (featTop + featH). */
 export function phoneFade({ scrollY, vh, storyTop, featTop, featH }) {
     const y = num(scrollY), v = Math.max(1, num(vh));
     const end = num(featTop) + num(featH) - v;
     return {
         inn: ramp(y, num(storyTop) - v * 0.55, num(storyTop) - v * 0.1),
-        out: ramp(y, end, end + v * 0.6),
+        out: ramp(y, end - v * 0.1, end + v * 0.18), // gone before the next section's photo reaches it
     };
 }
 
 /* The chat bubbles beside the phone: two short messages per recording (Eddie and the athlete). */
 export const CHAT = {
-    checkin: [["me", "You", "Slept 6 hours. Legs feel heavy."], ["coach", "Eddie", "Got it. Thursday tempo is now an easy 4."]],
-    plans: [["coach", "Eddie", "Week is set. Saturday is the long one."], ["me", "You", "Works for me."]],
-    live: [["me", "You", "Squats felt good. Set 2 at RPE 7."], ["coach", "Eddie", "Add 5 lb next week."]],
-    wins: [["coach", "Eddie", "Strength done. Four of four."], ["me", "You", "On to Thursday."]],
-    soccer: [["coach", "Eddie", "Report is up. Left foot is catching up."], ["me", "You", "Wall work again tonight."]],
-    fuel: [["coach", "Eddie", "60 g of carbs an hour. Start at 40 minutes."], ["me", "You", "Got it."]],
-    pace: [["coach", "Eddie", "A 3:05 needs 7:03 a mile."], ["me", "You", "Locked in."]],
+    book: [["me", "You", "Is Wednesday open?"], ["coach", "Eddie", "5:00 is. Tap it and it comes to me."]],
+    send: [["me", "You", "Sent. It's for Riley."], ["coach", "Eddie", "Got it. I'll take a look."]],
+    booked: [["coach", "Eddie", "See you Wednesday at 5:00."], ["me", "You", "We'll be there."]],
+    homework: [["coach", "Eddie", "The left foot is catching up."], ["me", "You", "Riley did wall passes tonight."]],
 };
 /* Is bubble 0 or 1 showing at this point (0 to 1) of its recording? Each grows in, then pops near the end. */
 export function bubbleOn(index, frac) {

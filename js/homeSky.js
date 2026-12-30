@@ -7,7 +7,7 @@
    opacity and transform change per frame, nothing repaints.
 ========================================== */
 
-import { skyState, runProgress, sidewaysProgress, storyClipAt, featureStep, featureClipAt, manualFrac, manualActive, phoneFade, CLIPS, CHIP_ORDER, CHAT, bubbleOn, PASS_COUNT, passAt, PLAYERS, PASS_SEQ, playerPos } from "./homeSkyModel.js";
+import { skyState, runProgress, sidewaysProgress, storyClipAt, manualFrac, manualActive, phoneFade, CLIPS, CHIP_ORDER, CHAT, bubbleOn, PASS_COUNT, passAt, PLAYERS, PASS_SEQ, playerPos } from "./homeSkyModel.js";
 
 const mq = (q) => window.matchMedia(q).matches;
 if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !== true) {
@@ -149,14 +149,12 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         }
         const barH = () => document.querySelector(".pub-navbar")?.offsetHeight || 64;
 
-        // A phone beside the story and the "More in the app" section, showing the real recordings of the app.
+        // A phone beside the story, showing the app's real booking screens.
         // The scroll drives the recording (forwards and backwards at the visitor's pace); it never plays on its own.
-        // Chips under it let a visitor pick any of the seven; it then follows the scroll for a screen or so.
-        const feat = document.getElementById("sbhFeat");
-        if (feat) feat.hidden = false;
+        // Chips under it let a visitor pick any of them; it then follows the scroll for a screen or so.
         const ride = document.createElement("div");
         ride.className = "sbh-ride";
-        ride.innerHTML = '<div class="sbh-dev"><i class="sbh-key sbh-key-1"></i><i class="sbh-key sbh-key-2"></i><i class="sbh-key sbh-key-3"></i><div class="sbh-phone"><video class="sbh-pv" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" poster="videos/tour/checkin.webp" src="videos/tour/scrub/checkin.mp4"></video><div class="sbh-push" aria-hidden="true"><b>E</b><span><strong>Coach Eddie <em>now</em></strong>Thursday\'s tempo is now an easy 4 miles. Your legs need it.</span></div><i class="sbh-glare"></i></div><div class="sbh-chat" aria-hidden="true"></div></div><span class="sbh-pex" aria-hidden="true">Example screens and data</span><div class="sbh-chips" role="group" aria-label="Pick a feature of the app"></div>';
+        ride.innerHTML = '<div class="sbh-dev"><i class="sbh-key sbh-key-1"></i><i class="sbh-key sbh-key-2"></i><i class="sbh-key sbh-key-3"></i><div class="sbh-phone"><video class="sbh-pv" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" poster="videos/tour/book.webp" src="videos/tour/scrub/book.mp4"></video><div class="sbh-push" aria-hidden="true"><b>E</b><span><strong>Coach Eddie <em>now</em></strong>You\'re booked. Wednesday at 5:00 PM.</span></div><i class="sbh-glare"></i></div><div class="sbh-chat" aria-hidden="true"></div></div><span class="sbh-pex" aria-hidden="true">Example screens and data</span><div class="sbh-chips" role="group" aria-label="Pick a feature of the app"></div>';
         document.body.append(ride);
         ride.style.visibility = "hidden";
         const phone = ride.firstElementChild, pv = phone.querySelector("video"), chipsEl = ride.querySelector(".sbh-chips"), push = phone.querySelector(".sbh-push"), chat = ride.querySelector(".sbh-chat"), pops = [null, null];
@@ -183,7 +181,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 };
             }
         };
-        let shown = "checkin", manual = null, manualAt = 0, want = 0, at = 0, scrubRaf = 0, snapNext = true;
+        let shown = "book", manual = null, manualAt = 0, want = 0, at = 0, scrubRaf = 0, snapNext = true;
         // Walk the video's time toward the wanted time; one seek at a time so it keeps up on a phone.
         const scrub = () => {
             scrubRaf = 0;
@@ -215,9 +213,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             b.addEventListener("click", () => { manual = id; manualAt = window.scrollY; showClip(id); want = 0; kick(); });
             chipsEl.append(b);
         });
-        const featTitle = document.getElementById("sbhFeatTitle"), featText = document.getElementById("sbhFeatP"), featBox = feat?.querySelector(".sbh-ftxt");
-        const featSegs = feat ? [...feat.querySelectorAll(".sbh-fsegs i")] : [];
-        let lastFeat = -1, lastWordsT = -1, lastRun = -1;
+        let lastWordsT = -1, lastRun = -1;
 
         let riseTops = [], bigTop = 0, bigH = 0;
         let tops = { storyTop: 0, storyBottom: 0, closeTop: 0, heroH: 1, openH: 0, heroOnly: 1 };
@@ -231,8 +227,9 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 storyTop: story.getBoundingClientRect().top + y,
                 storyBottom: story.getBoundingClientRect().bottom + y,
                 closeTop: close.getBoundingClientRect().top + y,
-                featTop: feat ? feat.getBoundingClientRect().top + y : 0,
-                featBottom: feat ? feat.getBoundingClientRect().bottom + y : 0,
+                // The phone leaves with the story: no section of its own after it.
+                featTop: story.getBoundingClientRect().bottom + y,
+                featBottom: story.getBoundingClientRect().bottom + y,
             };
             // Positions of the reveal elements, read once here so the scroll loop never touches layout.
             riseTops = rises.map((el) => el.getBoundingClientRect().top + y);
@@ -319,13 +316,11 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                     : `translate3d(${((1 - fade.inn) * 90 + fade.out * 90).toFixed(1)}px,0,0)`;
                 // The phone floats and tilts a little as you scroll, like something held in the hand.
                 if (vis > 0.01) phone.style.transform = `perspective(1300px) rotateY(${(Math.sin(y / 600) * 4).toFixed(2)}deg) translateY(${(Math.sin(y / 180) * 5).toFixed(1)}px)`;
-                const fp = Math.min(1, Math.max(0, (y - tops.featTop) / Math.max(1, featH - vh)));
-                const fs = featureStep(fp), inFeat = y + vh * 0.5 >= tops.featTop;
                 if (manual && !manualActive(y - manualAt, vh)) manual = null;
                 const sp = Math.min(1, Math.max(0, (y - tops.storyTop) / Math.max(1, tops.storyBottom - tops.storyTop - vh)));
-                const c = inFeat ? featureClipAt(fp) : storyClipAt(sp);
-                // The coach's note slides onto the screen during "I change it by hand".
-                const pushOn = !inFeat && !manual && (parseInt(stick?.dataset.s, 10) || 1) === 4;
+                const c = storyClipAt(sp);
+                // The coach's note slides onto the screen as "I confirm it" opens.
+                const pushOn = !manual && c.id === "booked" && c.frac < 0.55;
                 if (push._on !== pushOn) { push._on = pushOn; push.classList.toggle("is-on", pushOn); }
                 if (manual) { showClip(manual); want = manualFrac(y - manualAt, vh); }
                 else { showClip(c.id); want = c.frac; }
@@ -344,14 +339,6 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                     });
                 }
                 kick();
-                if (feat && featTitle) {
-                    featSegs.forEach((sg, i) => { sg.style.width = (i < fs ? 100 : i === fs ? Math.max(6, (fp * 3 - fs) * 100) : 0) + "%"; });
-                    if (fs !== lastFeat) {
-                        lastFeat = fs; const cl = CLIPS[featureClipAt(fp).id];
-                        featTitle.textContent = cl[1]; featText.textContent = cl[2];
-                        featBox.classList.remove("is-swap"); void featBox.offsetWidth; featBox.classList.add("is-swap");
-                    }
-                }
             }
             const step = parseInt(stick?.dataset.s, 10) || 1;
             if (numeral && numeral.textContent !== String(step)) numeral.textContent = step;

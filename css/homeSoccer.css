@@ -96,8 +96,8 @@ html:not(.sbh-open-live) .sbh-hero-inner { opacity: 1 !important; animation: non
     .sbh-coach .sbh-photo-me { grid-column: 1; grid-row: 1; width: 128px; }
     .sbh-coach .sbh-intro-lab { grid-column: 2; grid-row: 1; }
     .sbh-coach .sbh-intro-grid > div:not([class]) { grid-column: 1 / -1; }
-    /* room for the scrolling phone to fade out before this photo arrives */
-    .sbt-wide { padding-top: 46svh; }
+    .sbt-wide { padding-top: 40px; }
 }
 .sbt-also a { color: #F5F0E4; }
 @media (prefers-reduced-motion: reduce) { .sbh-hero-inner { padding-top: 16px; } .sbt-wide { padding-top: 40px; } }
+@media (min-width: 761px) { html.sbh-sky-on .sbt-wide { padding-top: 14svh; } }

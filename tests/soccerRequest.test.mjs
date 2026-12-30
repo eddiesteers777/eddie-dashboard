@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
     STEPS, agesFor, cleanRequest, stepProblem, requestReady, lastOpenStep, toApplication, toStartAnswers,
-    requestRows, opensSoccerRequest, kindFromLink, NOTE_MAX
+    requestRows, opensSoccerRequest, kindFromLink, sessionFromLink, NOTE_MAX
 } from "../js/soccerRequest.js";
 import { applicationLines } from "../js/applicationForm.js";
 import { cleanStart } from "../js/startFlow.js";
@@ -71,4 +71,13 @@ test("which Get started opens", () => {
 test("rows show what's picked", () => {
     assert.deepEqual(requestRows(full).map(r => r.value), ["Riley, age 10–13", "One-on-one", "A tryout, club", "Tue, Sat", "Within a month"]);
     assert.ok(requestRows({}).every(r => r.value === ""));
+});
+
+test("a spot in a dated group session travels with the request", () => {
+    assert.equal(sessionFromLink("?service=soccer_group&session=2027-06-05"), "2027-06-05");
+    for (const bad of ["", "?session=soon", "?session=2027-13-45", "?session=<b>"]) assert.equal(sessionFromLink(bad), "", bad);
+    const app = toApplication({ ...full, kind: "group", session: "2027-06-05" });
+    assert.ok(app.message.startsWith("Asking for a spot in the group session on Sat, Jun 5."));
+    assert.equal(requestRows({ ...full, kind: "group", session: "2027-06-05" })[1].value, "Small group, Sat, Jun 5");
+    assert.ok(!toApplication({ ...full, kind: "one", session: "2027-06-05" }).message.includes("group session on"));
 });
