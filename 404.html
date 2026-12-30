@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <base href="/">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Page not found | Southbound Coaching</title>
+
+    <meta name="robots" content="noindex">
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/public.css">
+    <link rel="stylesheet" href="css/publicLook.css">
+    <link rel="stylesheet" href="css/publicFog.css">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1c2834">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icons/favicon-32.png">
+
+</head>
+
+<body class="pub-body">
+
+    <div id="publicHeader"></div>
+
+    <main class="pub-page" id="main">
+
+        <section class="pub-hero nf">
+            <h1>That page isn't here.</h1>
+            <p>The link may be old, or there's a typo in it. Here's where most people are headed.</p>
+            <div class="pub-cta-actions">
+                <a href="soccer.html" class="pub-btn-primary">Soccer training</a>
+                <a href="home.html" class="pub-btn-secondary">Home</a>
+                <a href="contact.html" class="pub-btn-secondary">Contact</a>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="pub-footer">
+        <div class="pub-footer-top">
+            <div class="pub-footer-lead">
+                <a href="home.html" class="pub-footer-brand" aria-label="Southbound Coaching home"><img src="brand/sb-mark.svg" alt="" class="brand-mark"><span class="pub-footer-word"><span class="brand-word">Southbound</span> <span class="pub-footer-sub">Coaching</span></span></a>
+                <p class="pub-footer-line">Training built around you.</p>
+                <a href="start.html" class="pub-btn-primary">Book a session</a>
+            </div>
+            <nav class="pub-footer-cols" aria-label="Footer">
+                <div><h2>Train</h2><a href="soccer.html">Soccer training</a><a href="packages.html">Packages</a><a href="coaching.html">Running and strength</a></div>
+                <div><h2>Free tools</h2><a href="tools.html#pace">Pace calculator</a><a href="tools.html#fueling">Fueling calculator</a><a href="tools.html#playbook">Soccer Playbook</a><a href="install.html">Get the app</a></div>
+                <div><h2>Southbound</h2><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
+            </nav>
+        </div>
+        <p class="pub-footer-legal">&copy; 2026 Southbound Coaching</p>
+    </footer>
+
+    <script type="module" src="js/icons.js"></script>
+    <script type="module" src="js/loadPublicHeader.js"></script>
+
+    <script type="module" src="js/publicLook.js"></script>
+    <script>
+        // <base> would send "Skip to content" to the home page: move the focus here instead.
+        document.addEventListener("click", function (e) {
+            var a = e.target.closest && e.target.closest('a[href="#main"]');
+            if (!a) return;
+            e.preventDefault();
+            var m = document.getElementById("main"); m.tabIndex = -1; m.focus();
+        });
+    </script>
+</body>
+
+</html>

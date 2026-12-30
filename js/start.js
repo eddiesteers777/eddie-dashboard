@@ -9,7 +9,7 @@
 ========================================== */
 import {
     START_KEY, SPORTS, GOALS, NOW, MARKS, DAY_LABELS,
-    cleanStart, stepsFor, exampleWeek, leaveSummary, hasAnswers, accentFor,
+    cleanStart, stepsFor, exampleWeek, leaveSummary, accentFor,
     parseInvite, inviteSteps, INVITE_WORDS
 } from "./startFlow.js";
 
@@ -79,9 +79,9 @@ function body(step) {
     if (step === "welcome") {
         const word = INVITE_WORDS[answers.sport];
         return {
-            html: `<div class="st-kicker">Set up for you</div><div class="st-tile st-tile-lg">${svg(ICONS[answers.sport])}</div>
+            html: `<div class="st-kicker">${invite?.name ? "Set up for you" : "Get started"}</div><div class="st-tile st-tile-lg">${svg(ICONS[answers.sport])}</div>
                 <h1 class="st-h1">${answers.name ? `${esc(answers.name)}, let's` : "Let's"} build your ${word} week</h1>
-                <p class="st-sub">Eddie set this up for you. ${steps().length - 2} quick taps, then sign in to save it. No form, no password.</p>`,
+                <p class="st-sub">${invite?.name ? "Eddie set this up for you. " : ""}${steps().length - 2} quick taps, then sign in to save it. No form, no password.</p>`,
             ok: true, cta: "Start",
             after: `<p class="st-note">${answers.name ? `Not ${esc(answers.name)}?` : "Not for you?"} <button type="button" class="st-link" data-act="restart">Start from the beginning</button></p>`
         };
@@ -129,7 +129,7 @@ function greeting() {
     const el = document.getElementById("stHi");
     if (!el) return;
     const mark = MARKS.find(m => m.value === answers.mark) || MARKS[0];
-    el.innerHTML = `<div class="st-tile"><svg viewBox="0 0 24 24" aria-hidden="true">${mark.path}</svg></div><div><small>Good morning</small><b>${esc(answers.name || "You")}</b></div>`;
+    el.innerHTML = `<div class="st-tile"><svg viewBox="0 0 24 24" aria-hidden="true">${mark.path}</svg></div><div><small>Hi there</small><b>${esc(answers.name || "You")}</b></div>`;
 }
 
 function tint() {
@@ -146,7 +146,7 @@ function render({ focus = true } = {}) {
     root.innerHTML = `<div class="st-top">
             <button type="button" class="st-back" data-act="back" aria-label="Back" ${index === 0 ? "disabled" : ""}>‹</button>
             ${last ? '<span class="st-brand">Southbound</span>' : progress()}
-            <span style="width:44px"></span>
+            <a class="st-close" href="home.html" aria-label="Back to the website">×</a>
         </div>
         <div class="st-main">${b.html}<div class="st-spacer"></div>
             ${b.google
@@ -155,13 +155,14 @@ function render({ focus = true } = {}) {
                    <p class="st-note">Already have an account? <button type="button" class="st-link" data-act="google">Sign in</button></p>
                    <p class="st-note">Not ready to sign in? <a href="contact.html">Ask a question first</a></p>`
                 : `<button type="button" class="st-cta" data-act="next" ${b.ok ? "" : "disabled"}>${b.cta}</button>
-                   ${b.after || `<p class="st-note">${index === offset() ? "No account yet. Your taps stay on this phone." : "&nbsp;"}</p>`}`}
+                   ${b.after || `<p class="st-note">${index === offset() ? "No account yet. Your taps stay on this device." : "&nbsp;"}</p>`}`}
         </div>
         <aside class="st-side" aria-label="Your sample week">${weekCard()}</aside>`;
     greeting();
     if (picked) {
         const el = [...root.querySelectorAll("[data-act]")].find(e => e.dataset.act === picked.act && e.dataset.v === picked.v);
-        if (el) el.classList.add("st-pop");
+        // The page was rebuilt: put the pop and the keyboard's place back on the answer just tapped.
+        if (el) { el.classList.add("st-pop"); el.focus({ preventScroll: true }); }
         picked = null;
     }
     stepMoved = false;
@@ -200,7 +201,10 @@ root.addEventListener("click", event => {
         case "now": answers = { ...answers, now: v }; update(); break;
         case "mark": answers = { ...answers, mark: v }; update(); break;
         case "day": answers = { ...answers, days: answers.days.includes(v) ? answers.days.filter(d => d !== v) : [...answers.days, v] }; update(); break;
-        case "next": if (index < steps().length - 1) { index++; stepMoved = true; render(); window.scrollTo(0, 0); } break;
+        case "next":
+            // Picking soccer here opens the soccer request, which needs no account.
+            if (!invite && stepName() === "train" && answers.sport === "soccer") { leaving = true; location.href = "start.html?sport=soccer"; break; }
+            if (index < steps().length - 1) { index++; stepMoved = true; render(); window.scrollTo(0, 0); } break;
         case "back": if (index > 0) { index--; stepMoved = true; render(); window.scrollTo(0, 0); } break;
         case "google": signIn(); break;
         case "restart":
@@ -247,26 +251,25 @@ function openLeave(after) {
     return true;
 }
 
-// Links that leave the page (the no-account application, Privacy).
+// Links that leave the page (home); Contact and Privacy don't ask.
 root.addEventListener("click", event => {
     const a = event.target.closest("a[href]");
     if (!a || a.target === "_blank") return;
+    // Asking a question first isn't giving up: let it through, the taps are still here when they come back.
+    if (/\/(contact|privacy)\.html/.test(a.href)) return;
     if (openLeave(() => { location.href = a.href; })) event.preventDefault();
 }, true);
 
-// The phone's back gesture: keep one extra history entry so back lands here first.
-try { history.pushState({ stGuard: true }, ""); } catch { /* fine */ }
+// The phone's back button: one step back in the flow. From the first step it leaves, after the sheet above
+// when there's something to lose. Pressing back again on the sheet leaves too: nobody is held here.
+const guard = () => { try { history.pushState({ stGuard: true }, ""); } catch { /* fine */ } };
+guard();
 window.addEventListener("popstate", () => {
     if (leaving) return;
-    try { history.pushState({ stGuard: true }, ""); } catch { /* fine */ }
-    openLeave(() => history.go(-2));
-});
-
-// Closing the tab: a browser can only show its own plain box here.
-window.addEventListener("beforeunload", event => {
-    if (leaving || busy || !hasAnswers(answers)) return;
-    event.preventDefault();
-    event.returnValue = "";
+    if (leaveDialog?.open) { leaving = true; history.back(); return; }
+    if (index > 0) { index--; stepMoved = true; guard(); render(); return; }
+    if (openLeave(() => history.go(-2))) guard();
+    else { leaving = true; history.back(); }
 });
 
 root.addEventListener("input", event => {

@@ -8,6 +8,7 @@
 //   icons/apple-touch-icon.png (180)         full-bleed fog navy (iOS rounds it itself)
 //   icons/favicon-32.png                     the tile, mark a little larger
 //   icons/og-image.png (1200x630)            link previews: the lockup on forest
+//   icons/og-soccer.jpg (1200x630)           link previews for the soccer pages
 //   brand/southbound-profile-cream.png / -green.png (1024)   social profile pictures
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -41,6 +42,17 @@ const JOBS = [
         <div style="width:1200px;height:630px;box-sizing:border-box;background:radial-gradient(ellipse at 30% 20%,#2B4256 0%,${BG} 62%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px">
             <img src="${svg("southbound-logo.svg")}" style="width:860px;display:block">
             <div style="font:600 30px/1 Inter,sans-serif;letter-spacing:.32em;color:#9FB2C3;text-transform:uppercase">Faster&nbsp;|&nbsp;Stronger&nbsp;|&nbsp;Smarter</div>
+        </div>`],
+    ["icons/og-soccer.jpg", 1200, 630, `
+        <style>@font-face{font-family:Shoulders;src:url(${font("big-shoulders-display-latin-var.woff2")}) format("woff2");font-weight:100 900}@font-face{font-family:Albert;src:url(${font("albert-sans-latin-var.woff2")}) format("woff2");font-weight:100 900}</style>
+        <div style="position:relative;width:1200px;height:630px;overflow:hidden;background:#141D26">
+            <img src="data:image/jpeg;base64,${readFileSync(join(root, "images/soccer-one-on-one.jpg")).toString("base64")}" style="position:absolute;right:0;top:0;height:630px;width:auto">
+            <div style="position:absolute;inset:0;background:linear-gradient(90deg,#141D26 0%,#141D26 30%,rgba(20,29,38,.82) 48%,rgba(20,29,38,0) 74%)"></div>
+            <div style="position:absolute;left:64px;top:0;bottom:0;width:640px;display:flex;flex-direction:column;justify-content:center">
+                <img src="${svg("southbound-logo.svg")}" style="width:270px;display:block;margin-bottom:38px">
+                <div style="font:900 138px/.88 Shoulders,sans-serif;text-transform:uppercase;color:#F5F0E4">Soccer<br>training</div>
+                <div style="font:600 32px/1.35 Albert,sans-serif;color:#F2EEE6;margin-top:28px">One-on-one and small group<br>Pelham and Birmingham, Alabama</div>
+            </div>
         </div>`]
 ];
 
@@ -51,7 +63,8 @@ for (const [out, width, height, body] of JOBS) {
     await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">${body}</body></html>`);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
-    const png = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width, height } });
+    const jpg = out.endsWith(".jpg");
+    const png = await page.screenshot({ ...(jpg ? { type: "jpeg", quality: 84 } : { omitBackground: true }), clip: { x: 0, y: 0, width, height } });
     writeFileSync(join(root, out), png);
     console.log("wrote", out, `${width}x${height}`);
 }

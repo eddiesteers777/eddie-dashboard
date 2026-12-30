@@ -69,5 +69,47 @@
       480,
       800
     ]
+  },
+  "soccer-one-on-one.jpg": {
+    "sha256": "36169f3377cf8fa5",
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "soccer-small-group.jpg": {
+    "sha256": "9d9130c307e066cb",
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "soccer-sunset.jpg": {
+    "sha256": "3b7156071ae473cd",
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "soccer-line.jpg": {
+    "sha256": "37cc91d71648fc1a",
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "soccer-field.jpg": {
+    "sha256": "06a07dd2f34f22b7",
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "eddie-portrait.jpg": {
+    "sha256": "dd6162924edecfcd",
+    "widths": [
+      400,
+      640
+    ]
   }
 }

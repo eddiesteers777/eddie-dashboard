@@ -15,10 +15,10 @@
     <meta property="og:description" content="Have a question about coaching or soccer training? Send it here, no account needed, and Eddie will get back to you by email or phone.">
     <meta property="og:url" content="https://southboundcoaching.com/contact.html">
     <link rel="canonical" href="https://southboundcoaching.com/contact.html">
-    <meta property="og:image" content="https://southboundcoaching.com/icons/og-image.png">
+    <meta property="og:image" content="https://southboundcoaching.com/icons/og-soccer.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Southbound Coaching">
+    <meta property="og:image:alt" content="Soccer training in Pelham and Birmingham, Alabama. One-on-one and small group. Southbound Coaching.">
     <meta name="twitter:card" content="summary_large_image">
 
     <link rel="stylesheet" href="css/style.css">
@@ -40,14 +40,14 @@
     <main class="pub-page" id="main">
 
         <div class="pub-stage-form">
-            <div class="pub-stage-form-bg" aria-hidden="true"><img src="images/offer-soccer-1on1-1280.webp" width="1280" height="800" decoding="async" alt="" onerror="this.remove()"></div>
+            <div class="pub-stage-form-bg" aria-hidden="true"><!-- Photo: Amina, Unsplash kgObV4clRF0 (free Unsplash licence). --><img src="images/soccer-field-1600.webp" srcset="images/soccer-field-800.webp 800w, images/soccer-field-1600.webp 1600w" sizes="100vw" width="1600" height="900" decoding="async" alt="" onerror="this.remove()"></div>
             <div class="pub-stage-form-inner pub-stage-form-narrow">
             <div class="pub-stage-form-head">
                 <h1>Ask me anything.</h1>
-                <p>No account needed. Send a question about coaching, soccer sessions, or anything else, and I'll get back to you.</p>
+                <p>Ages, times, price, anything. No account needed, and I'll get back to you.</p>
             </div>
 
-            <p class="pub-contact-where"><strong>Based in Pelham, Alabama, serving the Birmingham metro area.</strong> Sessions are by appointment. Tell me your goal, your week, and what's gone wrong before, and I'll get back to you about next steps. <a href="start.html">Apply for coaching</a></p>
+            <p class="pub-contact-where"><strong>Based in Pelham, Alabama, serving the Birmingham metro area.</strong> Sessions are by appointment.</p>
 
             <div class="pub-contact-direct" role="group" aria-label="Reach me directly">
                 <a class="pub-contact-direct-link" href="tel:+12054908943"><span class="pub-contact-direct-label">Call or text</span><span class="pub-contact-direct-value">(205) 490-8943</span></a>
@@ -72,24 +72,24 @@
                             <input type="tel" id="contactPhone" class="pub-input" maxlength="40" autocomplete="tel" inputmode="tel">
                         </div>
                     </div>
-                    <p class="pub-field-hint">Email, phone, or both — however you'd like me to reach you.</p>
+                    <p class="pub-field-hint">Email, phone or both. One is enough.</p>
 
                     <label class="pub-field-label" for="contactInterest">I'm asking about</label>
-                    <select id="contactInterest" class="pub-input"></select>
+                    <select id="contactInterest" class="pub-input"><option value="soccer_1on1">One-on-one soccer</option><option value="soccer_group">Small group soccer</option><option value="online_coaching">Online coaching</option><option value="running_strength">Running or strength</option><option value="other">Something else</option></select>
 
                     <span class="pub-field-label">Who's training?</span>
                     <div class="pub-choice-row" role="radiogroup" aria-label="Who's training?">
-                        <label class="pub-service-check"><input type="radio" name="contactWho" value="self" checked><span>Me</span></label>
-                        <label class="pub-service-check"><input type="radio" name="contactWho" value="child"><span>My child</span></label>
+                        <label class="pub-service-check"><input type="radio" name="contactWho" value="child" checked><span>My child</span></label>
+                        <label class="pub-service-check"><input type="radio" name="contactWho" value="self"><span>Me</span></label>
                     </div>
 
-                    <div id="contactAgeWrap" hidden>
-                        <label class="pub-field-label" for="contactAge">Athlete's age</label>
+                    <div id="contactAgeWrap">
+                        <label class="pub-field-label" for="contactAge">Their age</label>
                         <input type="text" id="contactAge" class="pub-input pub-input-short" maxlength="20" inputmode="numeric">
                     </div>
 
                     <label class="pub-field-label" for="contactMessage">Your question</label>
-                    <textarea id="contactMessage" rows="5" maxlength="2000" placeholder="What are you training for, what days or times work, anything you'd like to know..."></textarea>
+                    <textarea id="contactMessage" rows="5" maxlength="2000" placeholder="Their level, which days work, anything you want to know"></textarea>
 
                     <!-- Spam trap: hidden from people, filled in by bots. Named so
                          browser autofill and password managers never touch it
@@ -100,7 +100,7 @@
                         <input type="text" id="sbLeaveEmpty" name="sb_leave_empty" tabindex="-1" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore>
                     </div>
 
-                    <button type="submit" id="contactSubmitBtn" class="pub-btn-primary" style="width:100%;">Send Question</button>
+                    <button type="submit" id="contactSubmitBtn" class="pub-btn-primary" style="width:100%;">Send question</button>
                     <span id="contactMsg" class="pub-apply-msg" role="status" hidden></span>
                     <p class="pub-field-hint">Your details are only used to answer your question. <a href="privacy.html">Privacy</a>.</p>
 
@@ -109,13 +109,13 @@
                 <div id="contactSuccess" class="pub-apply-success" hidden>
                     <div class="pub-card-icon" data-icon="checkCircle" style="margin:0 auto 12px;"></div>
                     <h3>Question sent</h3>
-                    <p id="contactSuccessText">Thanks — I'll get back to you soon.</p>
-                    <a href="packages.html" class="pub-btn-secondary" style="margin-top:18px;">See Packages</a>
+                    <p id="contactSuccessText">Thanks. I'll get back to you soon.</p>
+                    <a href="packages.html" class="pub-btn-secondary" style="margin-top:18px;">See packages</a>
                 </div>
 
             </div>
 
-            <p class="pub-contact-alt">Ready to start training? <a href="start.html">Apply here</a> instead.</p>
+            <p class="pub-contact-alt">Ready to train? <a href="start.html?sport=soccer">Book a session</a> instead.</p>
 
             </div>
         </div>
@@ -127,10 +127,10 @@
             <div class="pub-footer-lead">
                 <a href="home.html" class="pub-footer-brand" aria-label="Southbound Coaching home"><img src="brand/sb-mark.svg" alt="" class="brand-mark"><span class="pub-footer-word"><span class="brand-word">Southbound</span> <span class="pub-footer-sub">Coaching</span></span></a>
                 <p class="pub-footer-line">Training built around you.</p>
-                <a href="start.html" class="pub-btn-primary">Apply to train with me</a>
+                <a href="start.html" class="pub-btn-primary">Book a session</a>
             </div>
             <nav class="pub-footer-cols" aria-label="Footer">
-                <div><h2>Train</h2><a href="coaching.html">Coaching</a><a href="soccer.html">Soccer</a><a href="packages.html">Packages</a></div>
+                <div><h2>Train</h2><a href="soccer.html">Soccer training</a><a href="packages.html">Packages</a><a href="coaching.html">Running and strength</a></div>
                 <div><h2>Free tools</h2><a href="tools.html#pace">Pace calculator</a><a href="tools.html#fueling">Fueling calculator</a><a href="tools.html#playbook">Soccer Playbook</a><a href="install.html">Get the app</a></div>
                 <div><h2>Southbound</h2><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
             </nav>

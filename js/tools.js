@@ -110,7 +110,8 @@ const started = {};
 // The sections are named tool-pace and so on, so the browser has nothing to jump to and the hero and tabs stay in view.
 // A calculator is fetched and started the first time its tab opens, so the page only pays for what is used.
 function show(name, { scroll = false } = {}) {
-    if (!TOOLS.includes(name)) name = "pace";
+    // The public page opens on the Playbook; inside the app, on Pace.
+    if (!TOOLS.includes(name)) name = html.classList.contains("tl-app") ? "pace" : "playbook";
     document.querySelectorAll(".tl-tab").forEach(tab => {
         const on = tab.dataset.tool === name;
         tab.classList.toggle("on", on);

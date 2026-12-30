@@ -25,6 +25,12 @@ SIZES = {
     "hero-field.jpg": [1024, 1600],
     "footer-lift.jpg": [480, 800],
     "footer-barbell.jpg": [480, 800],
+    "soccer-one-on-one.jpg": [480, 800],
+    "soccer-small-group.jpg": [480, 800],
+    "soccer-sunset.jpg": [480, 800],
+    "soccer-line.jpg": [800, 1600],
+    "soccer-field.jpg": [800, 1600],
+    "eddie-portrait.jpg": [400, 640],
 }
 # Phone crops: a narrow slice of a wide photo for a phone held upright, so the phone doesn't download the
 # whole 1600px picture to show a third of it. Box = (left, top, right, bottom) on the photo scaled to 1600 wide.

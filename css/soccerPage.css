@@ -39,3 +39,18 @@
 .sp-pb-card h2{font-family:var(--font-display);font-weight:400;text-transform:uppercase;font-size:28px;margin:0 0 8px}
 .sp-pb-card p{color:var(--text-secondary);margin:0 0 16px}
 @media(prefers-reduced-motion:reduce){.sp-acc summary::after{transition:none}}
+/* Hero: the words sit over the grass, dark enough to read anywhere on the photo (2026-12-30) */
+.sp-hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(78svh,680px);display:flex;align-items:flex-end}
+.sp-hero-bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.sp-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,22,30,.28) 0%,rgba(14,22,30,.42) 38%,rgba(14,22,30,.9) 100%)}
+.sp-hero-in{width:100%;max-width:var(--pub-max);margin:0 auto;padding:clamp(150px,24svh,230px) var(--pub-gutter) clamp(32px,5vw,60px);box-sizing:border-box}
+.sp-hero h1{margin:0;max-width:11em;font:900 clamp(50px,7.4vw,104px)/.92 var(--font-display);text-transform:uppercase;text-wrap:balance;color:#F5F0E4}
+.sp-hero p{margin:18px 0 0;max-width:32em;font-size:19px;line-height:1.5;color:#F2EEE6}
+.sp-hero .pub-cta-actions{justify-content:flex-start;margin-top:26px}
+.sp-hero .pub-btn-secondary{background:rgba(14,22,30,.45);border-color:rgba(245,240,228,.6);color:#F5F0E4}
+.sp-photo{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:10px;margin-bottom:18px}
+.sp-times h3{margin-top:0}
+.sp-note{font-size:16px;color:var(--text)}
+.sp-times .pub-btn-primary{width:100%;box-sizing:border-box;margin-top:18px}
+.sp-lead,.sp-steps span{color:var(--text)}
+.sp-more a{display:inline-flex;align-items:center;min-height:44px}

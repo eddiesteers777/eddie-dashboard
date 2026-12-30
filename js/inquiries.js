@@ -17,10 +17,10 @@ import {
 
 // Keep in step with the `interest` list in firestore.rules.
 export const INTEREST_OPTIONS = [
-    { value: "online_coaching", label: "Online Coaching" },
-    { value: "running_strength", label: "Running or Strength" },
-    { value: "soccer_1on1", label: "1-on-1 Soccer" },
-    { value: "soccer_group", label: "Group Soccer" },
+    { value: "soccer_1on1", label: "One-on-one soccer" },
+    { value: "soccer_group", label: "Small group soccer" },
+    { value: "online_coaching", label: "Online coaching" },
+    { value: "running_strength", label: "Running or strength" },
     { value: "other", label: "Something else" }
 ];
 

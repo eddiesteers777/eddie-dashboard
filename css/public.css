@@ -1475,3 +1475,31 @@ html body a[href="start.html"].pub-nav-cta.active{ box-shadow:0 0 0 2px var(--bg
 .pub-logo .sb-lock{font-size:21px;}
 @media(max-width:400px){.pub-logo .sb-lock{font-size:18px;}}
 .pub-logo .sb-lock:not(.sb-lock-ready){opacity:0}
+
+/* ==========================================================
+   Soccer first (2026-12-30): About with a real photo, readable price note,
+   the 404 page, icons and small links. The Soccer page has its own file.
+========================================================== */
+.pub-pricing-top{ font:400 18px/1.55 var(--font-body); color:var(--text); }
+.pub-grid .pub-card-icon{ width:52px; height:52px; justify-content:center; }
+.pub-grid .pub-card-icon .ui-icon{ width:28px; height:28px; }
+.pub-stage-form .pub-service-check input:checked{ accent-color:#16232F; }
+.pub-footer-cols a,.pub-legal a,.pub-field-hint a,.pub-contact-alt a{ display:inline-flex; align-items:center; min-height:44px; }
+.pub-footer-cols a{ display:flex; margin:0; padding:0; }
+.ab-top{ max-width:var(--pub-max); margin:0 auto; padding:clamp(28px,5vw,72px) var(--pub-gutter) clamp(20px,3vw,40px); display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:clamp(24px,5vw,72px); align-items:center; }
+.ab-photo img{ display:block; width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:18px; }
+.ab-words h1{ margin:0 0 18px; font:900 clamp(56px,8vw,112px)/.9 var(--font-display); text-transform:uppercase; color:var(--text); }
+.ab-words p{ margin:0 0 16px; font-size:18px; line-height:1.6; color:var(--text-secondary); max-width:36em; }
+.ab-words .ab-lead{ font-size:clamp(20px,2vw,23px); line-height:1.5; color:var(--text); }
+.ab-words .pub-cta-actions{ justify-content:flex-start; margin-top:26px; }
+.nf .pub-cta-actions{ margin-top:26px; }
+.ex-more{ border-top:1px solid var(--border); margin-top:18px; }
+.ex-more>summary{ cursor:pointer; list-style:none; min-height:56px; display:flex; align-items:center; justify-content:space-between; gap:16px; font:600 18px var(--font-body); }
+.ex-more>summary::-webkit-details-marker{ display:none; }
+.ex-more>summary::after{ content:"+"; font:400 26px var(--font-mono); color:var(--primary); }
+.ex-more[open]>summary::after{ content:"\2013"; }
+.ex-more>summary:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+@media(max-width:760px){
+    .ab-top{ grid-template-columns:1fr; gap:22px; }
+    .ab-photo{ max-width:200px; }
+    }

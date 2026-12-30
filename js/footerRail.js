@@ -1,8 +1,8 @@
 /* ==========================================
    Southbound — footer photo rail
 
-   A row of glass photo cards at the top of the public footer: soccer,
-   strength and running. Swipe on a phone, arrows on a computer; every
+   A row of glass photo cards at the top of the public footer: soccer
+   first, then running and strength. Swipe on a phone, arrows on a computer; every
    card is a link. The footer is copied into each public page, so the
    rail is added here once instead of being pasted into all of them.
    Photos are listed by filename: replace a file (and run
@@ -10,23 +10,18 @@
 ========================================== */
 
 export const RAIL_CARDS = [
-    { photo: "offer-soccer-1on1", widths: [480, 800], tag: "Soccer", title: "1-on-1", href: "soccer.html",
-      alt: "Training balls and tackling dummies on a turf pitch at night", pos: "50% 55%" },
-    { photo: "footer-lift", widths: [480, 800], tag: "Strength", title: "Lifting", href: "coaching.html",
-      alt: "An athlete setting up a barbell lift", pos: "50% 50%" },
-    { photo: "gallery-1", widths: [500, 1000], tag: "Soccer", title: "Small group", href: "soccer.html",
-      alt: "A ball in the back of a goal net", pos: "50% 30%" },
-    { photo: "eddie-hero", widths: [560, 840], tag: "Running", title: "Training", href: "coaching.html",
+    { photo: "soccer-one-on-one", widths: [480, 800], tag: "Soccer", title: "One-on-one", href: "soccer.html",
+      alt: "A player dribbling a ball through cones on a turf field", pos: "50% 60%" },
+    { photo: "soccer-small-group", widths: [480, 800], tag: "Soccer", title: "Small group", href: "soccer.html?service=soccer_group",
+      alt: "A player with a foot on the ball, two more balls and a cone on the grass", pos: "50% 60%" },
+    { photo: "eddie-hero", widths: [560, 840], tag: "Online", title: "Running and strength", href: "coaching.html",
       alt: "A runner on a track at sunrise", pos: "60% 50%" },
-    { photo: "offer-soccer-group", widths: [480, 800], tag: "Soccer", title: "Team sessions", href: "soccer.html",
-      alt: "A floodlit soccer pitch from above", pos: "50% 50%" },
-    { photo: "footer-barbell", widths: [480, 800], tag: "Strength", title: "Built in", href: "coaching.html",
-      alt: "A loaded barbell on a gym floor", pos: "50% 60%" },
 ];
 
-/* The photo rail sells the services, so it shows only on the pages about them (Eddie, 2026-11-10). Every other page goes from its
+/* The photo rail sells the services, so it shows only where someone may be looking for the other one
+   (2026-12-30: the Soccer page already has these cards' content, so it left the list). Every other page goes from its
    call to action straight to the footer links. */
-const SHOW = /^(coaching|soccer|about)\.html$/;
+const SHOW = /^(coaching|about)\.html$/;
 
 export function railHtml(cards = RAIL_CARDS) {
     const card = c => {
@@ -40,7 +35,7 @@ export function railHtml(cards = RAIL_CARDS) {
     return `<div class="pub-rail-head"><h2>What I coach</h2>` +
         `<div class="pub-rail-nav"><button type="button" class="pub-rail-prev" aria-label="Scroll photos left">&larr;</button>` +
         `<button type="button" class="pub-rail-next" aria-label="Scroll photos right">&rarr;</button></div></div>` +
-        `<div class="pub-rail-track" role="group" tabindex="0" aria-label="Soccer, strength and running">${cards.map(card).join("")}</div>`;
+        `<div class="pub-rail-track" role="group" tabindex="0" aria-label="Soccer, running and strength">${cards.map(card).join("")}</div>`;
 }
 
 export function mountRail(doc = document, path = location.pathname) {
@@ -50,7 +45,7 @@ export function mountRail(doc = document, path = location.pathname) {
     if (!footer || footer.querySelector(".pub-rail")) return;
     const rail = doc.createElement("section");
     rail.className = "pub-rail";
-    rail.setAttribute("aria-label", "Soccer, strength and running");
+    rail.setAttribute("aria-label", "Soccer, running and strength");
     rail.innerHTML = railHtml();
     footer.prepend(rail);
     const track = rail.querySelector(".pub-rail-track");

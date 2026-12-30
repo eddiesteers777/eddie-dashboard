@@ -1,5 +1,6 @@
 {
   "pages": [
+    "404.html",
     "75.html",
     "75day.html",
     "about.html",
@@ -431,12 +432,15 @@
     "js/soccerPage.js",
     "js/soccerPreview.js",
     "js/soccerProgress.js",
+    "js/soccerRequest.js",
     "js/soccerRoster.js",
     "js/soccerSession.js",
     "js/soccerWeek.js",
     "js/start.js",
     "js/startCarry.js",
     "js/startFlow.js",
+    "js/startPage.js",
+    "js/startSoccer.js",
     "js/stravaArchive.js",
     "js/stravaAuth.js",
     "js/stravaConfig.js",

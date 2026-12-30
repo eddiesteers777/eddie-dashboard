@@ -7,7 +7,7 @@ const read = p => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const skin = read("css/skin.css");
 const part5 = skin.slice(skin.indexOf("/* Part 5: type and shape"));
 // The public site and the Playbook keep their own corners; these stylesheets are theirs alone.
-const NOT_APP = new Set(["playbook.css", "public.css", "publicFog.css", "publicLook.css", "public-example.css", "home.css", "install.css",
+const NOT_APP = new Set(["playbook.css", "public.css", "publicFog.css", "publicLook.css", "public-example.css", "home.css", "homeSoccer.css", "install.css",
     "start.css", "tools.css", "seventyfive.css", "parent.css", "soccerPage.css", "routes.css", "routesBigMap.css"]);
 
 test("the corner scale is set only for the app (html.al-on), with the old control tokens on it", () => {
