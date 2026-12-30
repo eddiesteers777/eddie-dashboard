@@ -1,19 +1,14 @@
 /* ==========================================
    Southbound — home page app tour
 
-   Four short videos of booking a session (videos/tour/<id>.mp4 + a poster
-   .webp), shown in one phone with a tab per video. They play on their
+   Short videos of booking and what comes after it (videos/tour/<id>.mp4 +
+   a poster .webp), shown in one phone with a tab per video. They play on their
    own while the phone is on screen, one after another, until a visitor
    picks a tab (then that one loops). People who ask for less motion
    get the still poster and a play button instead.
 ========================================== */
 
-const CLIPS = {
-    book: "The next group session is at the top, then open one-on-one times.",
-    send: "Pick your player and ask for the time.",
-    booked: "When it is, where to go and what to bring, on one card.",
-    homework: "A short report after the session, then what to practice."
-};
+import { CLIPS } from "./homeSkyModel.js"; // the same words as the scrolling phone
 
 const video = document.getElementById("tourVideo");
 const playBtn = document.getElementById("tourPlay");
@@ -40,7 +35,7 @@ if (video && playBtn && tabs.length) {
         if (!CLIPS[id]) return;
         current = id;
         tabs.forEach(t => { const on = t.dataset.clip === id; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; });
-        blurb.textContent = CLIPS[id];
+        blurb.textContent = CLIPS[id][2];
         if (manual) { auto = false; userPaused = false; }
         video.loop = !auto;
         video.poster = `videos/tour/${id}.webp`;

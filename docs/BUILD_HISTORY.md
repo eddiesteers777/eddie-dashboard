@@ -1109,10 +1109,17 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Fixed: a failed send lost what was typed; offline sends were silent and could double; new weekly work said Behind on day one and never ended; a blank count saved as 0; the finish message and several labels were unreadable in the Day look; a failed load said "No homework yet"; phone Back left Homework; the finish greeted the parent instead of the kid; the Playbook drill dialog picked the first client by itself.
 - Tested with made-up data in a browser at 320, 390 and 1280, Day and Night: send, part failure and retry, offline, Wrap up with and without a plan, linking a new player, family link. Not tested: a real iPhone, a real email.
 
-## 2026-12-30: soccer-first public site (branch soccer-first-home, waiting on "push it", no rules change)
+## 2026-12-30: soccer-first public site (live 2026-12-30 on his "Put it live", no rules change)
 - Eddie wants the public site ready to advertise before summer: simple, mainly soccer, an Upcoming events banner, his photo, free soccer photos, the scroll film kept. He picked "Build the rest" for the 18 ranked fixes on 2026-12-30.
 - **Home:** banner, headline readable before scrolling, his photo and facts, two ways to train, homework photo. **Get started:** a five-screen soccer request that sends without an account. **Soccer:** what and where in the headline over a new photo, steps that match, times and price card per kind. **About:** his photo and a true bio. **Packages:** soccer first, no "Most Popular", readable price note. **Contact:** "My child" and soccer first. **Coaching:** running and strength only, icons fixed, the example week shortened behind a drop-down. **Everywhere:** soccer-first menu and footer, one soccer share picture, search titles and business details, a 404 page, bigger small links, Terms and Privacy brought up to date.
 - **Later the same day:** the booking screens went live, so the scrolling phone now shows booking a session, and the banner reads the group sessions posted there (`publicSessions`). The banner needs booking's rules paste; until then it says the date is coming.
 - Kept: running and strength pages and tools, personal invite links.
 - **Waiting on Eddie:** ages, price and session length, usual field and days, group size, rain plan and what to bring, the first group date; whether 5- and 10-session packs and monthly groups are really offered.
 - Tested: soccer request on phone, small phone and computer with saving mocked (send, failed send, back, forward, leave), every changed page at 390 and 1280, the banner with a made-up session, a refusal and nothing posted. Not tested: a real iPhone, a real save and email, Google sign-in.
+
+## 2026-12-30: every booking and soccer feature on the scrolling phone (branch soccer-first-home, waiting on "push it", no rules change)
+- Eddie, from his iPhone: "Soccer in midfield doesn't make sense", add that he is a teacher, and show all the booking and soccer features as you scroll.
+- **Words:** Home and About say he teaches middle school, coaches soccer and played in college. No school name.
+- **Phone:** five new recordings (change a time, session report, homework, a finished practice week, the family page), in a second part called "After the session". "Work to take home" became a card for the free Playbook, since the phone now shows the homework.
+- **Easier to read:** the pitch lines, dots and ball dim behind the coach text.
+- Tested in a browser at 390 and 1280. Not tested: a real iPhone.

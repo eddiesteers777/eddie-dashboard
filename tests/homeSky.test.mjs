@@ -47,9 +47,9 @@ test("chapters follow the page: start, warm-up, four steps, services, finish", (
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 0 })], "Kick-off");
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 800 })], "Warm-up");
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 2500, step: 1 })], "01 · Pick a time");
-    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 4000, step: 4 })], "04 · Train, then practice");
-    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 5600 })], "More in the app");
-    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 6700 })], "Work to take home");
+    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 4000, step: 4 })], "04 · Need to move it?");
+    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 5600 })], "After the session");
+    assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 6700 })], "Coach a team?");
     assert.equal(CHAPTERS[chapterIndex({ ...base, scrollY: 8300 })], "Goal");
 });
 
@@ -67,24 +67,33 @@ test("the sideways track only moves inside its travel", () => {
     assert.equal(sidewaysProgress(-50, 0), 0);
 });
 
-import { CLIPS, CLIP_ORDER, CHIP_ORDER, storyClipAt, manualFrac, manualActive, phoneFade } from "../js/homeSkyModel.js";
+import { CLIPS, CLIP_ORDER, STORY_CLIPS, FEATURE_CLIPS, chipsFor, storyClipAt, featureStep, featureClipAt, manualFrac, manualActive, phoneFade } from "../js/homeSkyModel.js";
 
 test("every recording has a chip label, a title and a sentence", () => {
-    assert.equal(CLIP_ORDER.length, 4);
-    for (const id of CHIP_ORDER) assert.ok(CLIP_ORDER.includes(id), id);
+    assert.equal(CLIP_ORDER.length, 8);
+    for (const id of CLIP_ORDER) assert.ok(chipsFor(id).includes(id), id);
+    assert.equal(chipsFor("homework"), FEATURE_CLIPS); assert.equal(chipsFor("send"), STORY_CLIPS);
     for (const id of CLIP_ORDER) {
         assert.equal(CLIPS[id].length, 3, id); for (const w of CLIPS[id]) assert.ok(w.length > 2, id);
         for (const f of [`videos/tour/${id}.mp4`, `videos/tour/${id}.webp`, `videos/tour/scrub/${id}.mp4`]) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
     }
 });
 
-test("the story books a session start to end: pick, send, booked, homework, forwards with the scroll", () => {
+test("the story books a session start to end: pick, send, booked, change, forwards with the scroll", () => {
     assert.deepEqual(storyClipAt(0), { id: "book", frac: 0 });
     assert.deepEqual(storyClipAt(0.125), { id: "book", frac: 0.5 });
     assert.deepEqual(storyClipAt(0.25), { id: "send", frac: 0 });
     assert.equal(storyClipAt(0.5).id, "booked");
-    assert.deepEqual(storyClipAt(0.75), { id: "homework", frac: 0 });
-    assert.deepEqual(storyClipAt(1), { id: "homework", frac: 1 });
+    assert.deepEqual(storyClipAt(0.75), { id: "change", frac: 0 });
+    assert.deepEqual(storyClipAt(1), { id: "change", frac: 1 });
+});
+
+test("after the session: report, homework, practice, family page, each start to end", () => {
+    assert.deepEqual(featureClipAt(0), { id: "report", frac: 0 });
+    assert.deepEqual(featureClipAt(0.375), { id: "homework", frac: 0.5 });
+    assert.equal(featureClipAt(0.5).id, "practice");
+    assert.deepEqual(featureClipAt(1), { id: "family", frac: 1 });
+    for (const p of [NaN, -3, 9, undefined]) { const c = featureClipAt(p); assert.ok(FEATURE_CLIPS[featureStep(p)] === c.id && c.frac >= 0 && c.frac <= 1); }
 });
 
 test("scrolling back moves the recording back: the position only depends on where you are", () => {
@@ -140,4 +149,5 @@ test("every recording has two chat messages, and the bubbles grow in then pop ou
     for (const id of CLIP_ORDER) assert.equal(CHAT[id]?.length, 2, id);
     assert.equal(bubbleOn(0, 0.02), false); assert.equal(bubbleOn(0, 0.5), true); assert.equal(bubbleOn(0, 0.95), false);
     assert.equal(bubbleOn(1, 0.3), false); assert.equal(bubbleOn(1, 0.6), true); assert.equal(bubbleOn(1, 0.95), false);
+    for (const f of [0.45, 0.6, 0.8]) assert.ok(!bubbleOn(0, f, "practice") && !bubbleOn(1, f, "practice"), "nothing covers the finish");
 });

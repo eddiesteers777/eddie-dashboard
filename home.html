@@ -214,8 +214,8 @@
                     <a href="about.html" class="sbh-link">More about me</a>
                 </div>
                 <div>
-                    <p class="sbh-big">I'm Eddie. I played college soccer in midfield, and I coach middle school soccer now. <b>Every session is built around your player.</b></p>
-                    <ul class="sbh-facts"><li>College midfielder, Auburn Montgomery</li><li>Middle school soccer coach</li><li>Based in Pelham</li></ul>
+                    <p class="sbh-big">I'm Eddie. I teach middle school, I coach soccer, and I played in college. <b>Every session is built around your player.</b></p>
+                    <ul class="sbh-facts"><li>Middle school teacher</li><li>Middle school soccer coach</li><li>College midfielder, Auburn Montgomery</li><li>Based in Pelham</li></ul>
                 </div>
                 <div class="sbh-photo sbh-photo-me">
                     <img src="images/eddie-portrait.jpg" srcset="images/eddie-portrait-400.webp 400w, images/eddie-portrait-640.webp 640w" sizes="(max-width: 760px) 92vw, 620px" width="640" height="640" loading="lazy" decoding="async" alt="Eddie, smiling, in a light sweater">
@@ -253,23 +253,39 @@
                     <li class="sbh-step"><h3>Pick a time</h3><span class="sbh-chip">In the app</span><p>The next group session is at the top, then open one-on-one times.</p></li>
                     <li class="sbh-step"><h3>Send it</h3><span class="sbh-chip">Two taps</span><p>Pick your player and ask for the time.</p></li>
                     <li class="sbh-step"><h3>I confirm it</h3><span class="sbh-chip">Every request</span><p>You see when it is, where to go and what to bring.</p></li>
-                    <li class="sbh-step"><h3>Train, then practice</h3><span class="sbh-chip">After each session</span><p>You get a short report, and homework your player can do on their own.</p></li>
+                    <li class="sbh-step"><h3>Need to move it?</h3><span class="sbh-chip">Change time</span><p>Pick a new time in the app and send it. I get told right away.</p></li>
                 </ol>
                 <div class="sbh-bar" aria-hidden="true"><div><i></i><span>01</span></div><div><i></i><span>02</span></div><div><i></i><span>03</span></div><div><i></i><span>04</span></div></div>
             </div>
         </section>
 
-        <!-- The same four recordings with tabs, for visitors who skip the scroll effects (css hides it when js/homeSky.js runs). -->
+        <!-- "After the session": the phone carries on with the report, homework, practice and the family page. Shown only when js/homeSky.js is running; the tabs below cover everyone else. -->
+        <section class="sbh-feat" id="sbhFeat" aria-labelledby="sbhFeatTitle" hidden>
+            <div class="sbh-fpin">
+                <div class="sbh-ftxt">
+                    <span class="sbh-meta">After the session</span>
+                    <h2 id="sbhFeatTitle">Session report</h2>
+                    <p id="sbhFeatP">What we worked on, how each skill looked, and what's next.</p>
+                </div>
+                <div class="sbh-fsegs" aria-hidden="true"><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div></div>
+            </div>
+        </section>
+
+        <!-- The same recordings with tabs, for visitors who skip the scroll effects (css hides it when js/homeSky.js runs). -->
         <section class="pub-section" id="tour">
             <div class="pub-feature-split pub-feature-reverse pub-tour">
                 <div class="pub-feature-text">
-                    <h2>Book from your phone.</h2>
-                    <p>Once you're set up, open times and homework are in the Southbound app. It goes on your home screen, no app store needed.</p>
-                    <div class="pub-tour-tabs" role="tablist" aria-label="Booking a session">
+                    <h2>Book, train, practice.</h2>
+                    <p>Once you're set up, booking, session reports and homework are all in the Southbound app. It goes on your home screen, no app store needed.</p>
+                    <div class="pub-tour-tabs" role="tablist" aria-label="Booking and soccer features">
                         <button type="button" role="tab" class="pub-tour-tab" data-clip="book" aria-selected="true">Pick a time</button>
                         <button type="button" role="tab" class="pub-tour-tab" data-clip="send" aria-selected="false">Send it</button>
                         <button type="button" role="tab" class="pub-tour-tab" data-clip="booked" aria-selected="false">Booked</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="change" aria-selected="false">Change it</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="report" aria-selected="false">Report</button>
                         <button type="button" role="tab" class="pub-tour-tab" data-clip="homework" aria-selected="false">Homework</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="practice" aria-selected="false">Practice</button>
+                        <button type="button" role="tab" class="pub-tour-tab" data-clip="family" aria-selected="false">Family page</button>
                     </div>
                     <p class="pub-tour-blurb" id="tourBlurb" aria-live="polite">The next group session is at the top, then open one-on-one times.</p>
                     <a href="install.html" class="pub-btn-primary"><span data-icon="download"></span>Get the app</a>
@@ -284,9 +300,9 @@
             </div>
         </section>
 
-        <section class="sbt sbt-wide" aria-label="After the session">
+        <section class="sbt sbt-wide" aria-label="For coaches">
             <figure class="sbt-shot"><img src="images/soccer-sunset.jpg" srcset="images/soccer-sunset-480.webp 480w, images/soccer-sunset-800.webp 800w" sizes="(max-width: 760px) 92vw, 620px" width="895" height="900" loading="lazy" decoding="async" alt="A player alone with a ball on a field at sunset">
-                <figcaption><h2>Work to take home</h2><p>After a session I send a short report and homework, so your player knows what to practice on their own.</p></figcaption></figure>
+                <figcaption><h2>Coach a team?</h2><p>The Southbound Playbook is free: a tactical board, drills and a practice planner. No account needed.</p><a class="sbt-play" href="playbook.html">Open the Playbook</a></figcaption></figure>
             <p class="sbt-also">I also coach runners and lifters online. <a href="coaching.html">Running and strength</a></p>
         </section>
 

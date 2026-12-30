@@ -101,3 +101,25 @@ html:not(.sbh-open-live) .sbh-hero-inner { opacity: 1 !important; animation: non
 .sbt-also a { color: #F5F0E4; }
 @media (prefers-reduced-motion: reduce) { .sbh-hero-inner { padding-top: 16px; } .sbt-wide { padding-top: 40px; } }
 @media (min-width: 761px) { html.sbh-sky-on .sbt-wide { padding-top: 14svh; } }
+
+/* ---- "After the session": the phone's second part, set like the booking steps before it ---- */
+.sbh-feat { height: calc(4 * 42vh + 100vh); }
+.sbh-ftxt h2 { font: 300 clamp(38px, 4.6vw, 64px)/1.05 var(--font-body); text-transform: none; letter-spacing: -.02em; }
+.sbh-ftxt p { color: var(--text); font-size: 18px; text-wrap: pretty; }
+@media (min-width: 761px) { .sbh-fpin { align-items: flex-end; padding-bottom: 72px; } }
+.sbh-fsegs { grid-template-columns: repeat(4, 1fr); right: auto; bottom: 30px; width: min(460px, 46%); }
+@media (max-width: 760px) {
+    .sbh-fpin { padding-top: 40px; }
+    .sbh-ftxt .sbh-meta { margin-bottom: 12px; }
+    .sbh-ftxt h2 { font-size: 32px; }
+    .sbh-ftxt p { font-size: 16.5px; margin-top: 10px; }
+    .sbh-fsegs { display: grid; top: 20px; bottom: auto; left: 20px; right: 20px; width: auto; }
+}
+/* The pitch behind the page steps back while there is a paragraph to read: no lines, dots or ball through the words (Eddie, 2026-12-30). */
+.sbh-pitch > * { transition: opacity .5s ease; }
+.sbh-pitch.is-calm > .sbh-pass.is-done, .sbh-pitch.is-calm > .sbh-pass-live, .sbh-pitch.is-calm > circle { opacity: .1; }
+.sbh-pitch.is-calm > .sbh-pitch-lines { opacity: .3; }
+.sbt-play { display: inline-flex; align-items: center; min-height: 46px; margin-top: 20px; padding: 0 20px; border-radius: 10px; border: 1.5px solid rgba(243, 238, 226, .55); color: #F3EEE2; font: 700 16px/1 var(--font-body); text-decoration: none; }
+.sbt-play:hover { background: #F3EEE2; color: #16232F; }
+.sbt-play:focus-visible { outline: 3px solid #D2AD62; outline-offset: 2px; }
+@media (max-width: 760px) { .sbh-pass.is-done { opacity: .4; } }

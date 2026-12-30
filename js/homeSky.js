@@ -7,7 +7,7 @@
    opacity and transform change per frame, nothing repaints.
 ========================================== */
 
-import { skyState, runProgress, sidewaysProgress, storyClipAt, manualFrac, manualActive, phoneFade, CLIPS, CHIP_ORDER, CHAT, bubbleOn, PASS_COUNT, passAt, PLAYERS, PASS_SEQ, playerPos } from "./homeSkyModel.js";
+import { skyState, runProgress, sidewaysProgress, storyClipAt, featureStep, featureClipAt, manualFrac, manualActive, phoneFade, CLIPS, FEATURE_CLIPS, chipsFor, CHAT, bubbleOn, PASS_COUNT, passAt, PLAYERS, PASS_SEQ, playerPos } from "./homeSkyModel.js";
 
 const mq = (q) => window.matchMedia(q).matches;
 if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !== true) {
@@ -149,9 +149,11 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         }
         const barH = () => document.querySelector(".pub-navbar")?.offsetHeight || 64;
 
-        // A phone beside the story, showing the app's real booking screens.
+        // A phone beside the story and "After the session", showing the app's real screens.
         // The scroll drives the recording (forwards and backwards at the visitor's pace); it never plays on its own.
         // Chips under it let a visitor pick any of them; it then follows the scroll for a screen or so.
+        const feat = document.getElementById("sbhFeat");
+        if (feat) feat.hidden = false;
         const ride = document.createElement("div");
         ride.className = "sbh-ride";
         ride.innerHTML = '<div class="sbh-dev"><i class="sbh-key sbh-key-1"></i><i class="sbh-key sbh-key-2"></i><i class="sbh-key sbh-key-3"></i><div class="sbh-phone"><video class="sbh-pv" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" poster="videos/tour/book.webp" src="videos/tour/scrub/book.mp4"></video><div class="sbh-push" aria-hidden="true"><b>E</b><span><strong>Coach Eddie <em>now</em></strong>You\'re booked. Wednesday at 5:00 PM.</span></div><i class="sbh-glare"></i></div><div class="sbh-chat" aria-hidden="true"></div></div><span class="sbh-pex" aria-hidden="true">Example screens and data</span><div class="sbh-chips" role="group" aria-label="Pick a feature of the app"></div>';
@@ -201,18 +203,30 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         pv.addEventListener("seeked", kick);
         const showClip = (id) => {
             if (id === shown) return;
-            shown = id; snapNext = true;
+            shown = id; snapNext = true; layChips(id);
             chipsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
             pv.classList.remove("is-swap"); void pv.offsetWidth; pv.classList.add("is-swap");
             pv.poster = `videos/tour/${id}.webp`; pv.src = `videos/tour/scrub/${id}.mp4`; pv.load();
         };
-        CHIP_ORDER.forEach((id) => {
-            const b = document.createElement("button");
-            b.type = "button"; b.dataset.id = id; b.textContent = CLIPS[id][0];
-            b.setAttribute("aria-pressed", String(id === shown));
-            b.addEventListener("click", () => { manual = id; manualAt = window.scrollY; showClip(id); want = 0; kick(); });
-            chipsEl.append(b);
-        });
+        let chipSet = null;
+        const layChips = (id) => {
+            const set = chipsFor(id);
+            if (set === chipSet) return;
+            const held = chipsEl.contains(document.activeElement); // the row changes under a keyboard visitor: keep their place in it
+            chipSet = set;
+            chipsEl.replaceChildren(...set.map((c) => {
+                const b = document.createElement("button");
+                b.type = "button"; b.dataset.id = c; b.textContent = CLIPS[c][0];
+                b.setAttribute("aria-pressed", String(c === shown));
+                b.addEventListener("click", () => { manual = c; manualAt = window.scrollY; showClip(c); want = 0; kick(); queue(); });
+                return b;
+            }));
+            if (held) chipsEl.firstElementChild.focus({ preventScroll: true });
+        };
+        layChips(shown);
+        const featTitle = document.getElementById("sbhFeatTitle"), featText = document.getElementById("sbhFeatP"), featBox = feat?.querySelector(".sbh-ftxt");
+        const featSegs = feat ? [...feat.querySelectorAll(".sbh-fsegs i")] : [];
+        let featShown = "report", calm = null;
         let lastWordsT = -1, lastRun = -1;
 
         let riseTops = [], bigTop = 0, bigH = 0;
@@ -227,9 +241,8 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 storyTop: story.getBoundingClientRect().top + y,
                 storyBottom: story.getBoundingClientRect().bottom + y,
                 closeTop: close.getBoundingClientRect().top + y,
-                // The phone leaves with the story: no section of its own after it.
-                featTop: story.getBoundingClientRect().bottom + y,
-                featBottom: story.getBoundingClientRect().bottom + y,
+                featTop: (feat || story).getBoundingClientRect()[feat ? "top" : "bottom"] + y,
+                featBottom: (feat || story).getBoundingClientRect().bottom + y,
             };
             // Positions of the reveal elements, read once here so the scroll loop never touches layout.
             riseTops = rises.map((el) => el.getBoundingClientRect().top + y);
@@ -318,12 +331,23 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 if (vis > 0.01) phone.style.transform = `perspective(1300px) rotateY(${(Math.sin(y / 600) * 4).toFixed(2)}deg) translateY(${(Math.sin(y / 180) * 5).toFixed(1)}px)`;
                 if (manual && !manualActive(y - manualAt, vh)) manual = null;
                 const sp = Math.min(1, Math.max(0, (y - tops.storyTop) / Math.max(1, tops.storyBottom - tops.storyTop - vh)));
-                const c = storyClipAt(sp);
+                const fp = Math.min(1, Math.max(0, (y - tops.featTop) / Math.max(1, featH - vh)));
+                const inFeat = !!feat && y + vh * 0.5 >= tops.featTop;
+                if (manual && FEATURE_CLIPS.includes(manual) !== inFeat) manual = null;
+                const c = inFeat ? featureClipAt(fp) : storyClipAt(sp);
                 // The coach's note slides onto the screen as "I confirm it" opens.
                 const pushOn = !manual && c.id === "booked" && c.frac < 0.55;
                 if (push._on !== pushOn) { push._on = pushOn; push.classList.toggle("is-on", pushOn); }
                 if (manual) { showClip(manual); want = manualFrac(y - manualAt, vh); }
                 else { showClip(c.id); want = c.frac; }
+                if (feat && featTitle) {
+                    const fs = featureStep(fp), fid = manual && inFeat ? manual : FEATURE_CLIPS[fs];
+                    featSegs.forEach((sg, i) => { sg.style.width = (i < fs ? 100 : i === fs ? Math.max(6, (fp * FEATURE_CLIPS.length - fs) * 100) : 0) + "%"; });
+                    if (fid !== featShown) {
+                        featShown = fid; featTitle.textContent = CLIPS[fid][1]; featText.textContent = CLIPS[fid][2];
+                        featBox.classList.remove("is-swap"); void featBox.offsetWidth; featBox.classList.add("is-swap");
+                    }
+                }
                 {
                     const cid = manual || c.id, cf = manual ? want : c.frac;
                     if (chat._id !== cid) {
@@ -331,7 +355,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                         chat.innerHTML = CHAT[cid].map(([who, name, text]) => `<div class="sbh-msg ${who}"><small>${name}</small>${text}<u></u><u></u><u></u><u></u><u></u><u></u></div>`).join("");
                     }
                     [0, 1].forEach((i) => {
-                        const el = chat.children[i], on = bubbleOn(i, cf);
+                        const el = chat.children[i], on = bubbleOn(i, cf, cid);
                         if (!el || el._on === on) return;
                         el._on = on;
                         if (on) { el.classList.remove("pop"); el.classList.add("in"); }
@@ -340,6 +364,9 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 }
                 kick();
             }
+            // The pitch steps back while there is a paragraph to read (your coach, two ways to train).
+            const quiet = y > tops.heroH * 0.55 && y < tops.storyTop - vh * 0.45;
+            if (quiet !== calm) { calm = quiet; pitch.classList.toggle("is-calm", quiet); }
             const step = parseInt(stick?.dataset.s, 10) || 1;
             if (numeral && numeral.textContent !== String(step)) numeral.textContent = step;
             if (hz && cards) cards.style.transform = `translate3d(${(-sidewaysProgress(tops.hzTop - y - barH(), hzMax) * hzMax).toFixed(1)}px,0,0)`;

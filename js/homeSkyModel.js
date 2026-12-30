@@ -38,8 +38,8 @@ export function skyState({ scrollY, vh, heroH, storyTop, storyBottom, closeTop }
 
 export const CHAPTERS = [
     "Kick-off", "Warm-up",
-    "01 · Pick a time", "02 · Send it", "03 · I confirm it", "04 · Train, then practice",
-    "More in the app", "Work to take home", "Goal",
+    "01 · Pick a time", "02 · Send it", "03 · I confirm it", "04 · Need to move it?",
+    "After the session", "Coach a team?", "Goal",
 ];
 
 /* ---- The pitch behind the page: a ball is passed from player to player as the visitor scrolls ---- */
@@ -85,23 +85,38 @@ export function sidewaysProgress(top, travel) {
 
 /* ---- The phone that rides beside the story: real recordings of the app ---- */
 
-/* The recordings on the phone (videos/tour/<id>.mp4), in order, with the words shown for each: booking a session, start to end
-   (Eddie, 2026-12-30). Made from the real booking screens with example data: scripts/record-booking.mjs. */
+/* The recordings on the phone (videos/tour/<id>.mp4), with the tab, title and sentence for each: booking a session, then everything
+   that comes after it (Eddie, 2026-12-30). Made from the real screens with example data: scripts/record-booking.mjs. */
 export const CLIPS = {
     book: ["Pick a time", "Pick a time", "The next group session is at the top, then open one-on-one times."],
     send: ["Send it", "Send it", "Pick your player and ask for the time."],
     booked: ["Booked", "Booked", "When it is, where to go and what to bring, on one card."],
-    homework: ["Homework", "Report and homework", "A short report after the session, then what to practice."],
+    change: ["Change it", "Need to move it?", "Pick a new time in the app and send it. I get told right away."],
+    report: ["Report", "Session report", "What we worked on, how each skill looked, and what's next."],
+    homework: ["Homework", "Homework", "Drills picked for your player, with the steps and how often."],
+    practice: ["Practice", "Practice at home", "They log each one and watch the week fill up. I see it too."],
+    family: ["Family", "A page for the family", "One private link with the last session and the homework. No sign-in."],
 };
-export const CLIP_ORDER = ["book", "send", "booked", "homework"];
-/* The tabs under the phone: one row. */
-export const CHIP_ORDER = CLIP_ORDER;
+export const STORY_CLIPS = ["book", "send", "booked", "change"]; // "How booking works", one per step
+export const FEATURE_CLIPS = ["report", "homework", "practice", "family"]; // "After the session"
+export const CLIP_ORDER = [...STORY_CLIPS, ...FEATURE_CLIPS];
+/* The tabs under the phone: one row, for the part of the page the visitor is in. */
+export const chipsFor = (id) => (FEATURE_CLIPS.includes(id) ? FEATURE_CLIPS : STORY_CLIPS);
 
 /* Which recording the phone shows, and how far through it (0..1), for a point in the story.
    progress is 0..1 through the pinned story (four equal steps), one recording per step. */
 export function storyClipAt(progress) {
     const p = clamp(num(progress)) * 4, step = Math.min(3, Math.floor(p)), local = clamp(p - step);
-    return { id: CLIP_ORDER[step], frac: local };
+    return { id: STORY_CLIPS[step], frac: local };
+}
+
+/* The "After the session" part: each recording plays start to end while its share of the section scrolls past. */
+export function featureStep(progress) {
+    return Math.min(FEATURE_CLIPS.length - 1, Math.floor(clamp(num(progress)) * FEATURE_CLIPS.length));
+}
+export function featureClipAt(progress) {
+    const p = clamp(num(progress)) * FEATURE_CLIPS.length, step = featureStep(progress);
+    return { id: FEATURE_CLIPS[step], frac: clamp(p - step) };
 }
 
 /* A tapped chip: the chosen recording follows the scroll for a screen or so from where the visitor was,
@@ -113,7 +128,7 @@ export function manualActive(dy, vh) {
     return d > -v * 0.4 && d < v * MANUAL_SPAN;
 }
 
-/* How visible the phone is: arrives just before the story, leaves as the story ends (featTop + featH). */
+/* How visible the phone is: arrives just before the story, leaves as "After the session" ends (featTop + featH). */
 export function phoneFade({ scrollY, vh, storyTop, featTop, featH }) {
     const y = num(scrollY), v = Math.max(1, num(vh));
     const end = num(featTop) + num(featH) - v;
@@ -128,10 +143,15 @@ export const CHAT = {
     book: [["me", "You", "Is Wednesday open?"], ["coach", "Eddie", "5:00 is. Tap it and it comes to me."]],
     send: [["me", "You", "Sent. It's for Riley."], ["coach", "Eddie", "Got it. I'll take a look."]],
     booked: [["coach", "Eddie", "See you Wednesday at 5:00."], ["me", "You", "We'll be there."]],
-    homework: [["coach", "Eddie", "The left foot is catching up."], ["me", "You", "Riley did wall passes tonight."]],
+    change: [["me", "You", "Can we move Wednesday?"], ["coach", "Eddie", "Saturday at 10 is open."]],
+    report: [["coach", "Eddie", "First touch moved up today."], ["me", "You", "We read it on the drive home."]],
+    homework: [["coach", "Eddie", "Cone weaves, twice this week."], ["me", "You", "Cones are out."]],
+    practice: [["me", "You", "Last one this week."], ["coach", "Eddie", "I saw. Good week, Riley."]],
+    family: [["me", "You", "Can Grandpa see it too?"], ["coach", "Eddie", "Yes. Send him this link."]],
 };
 /* Is bubble 0 or 1 showing at this point (0 to 1) of its recording? Each grows in, then pops near the end. */
-export function bubbleOn(index, frac) {
+export function bubbleOn(index, frac, id) {
     const f = clamp(num(frac));
+    if (id === "practice") return index === 0 ? f > 0.06 && f < 0.42 : f > 0.86 && f < 0.98; // keep clear of "Week complete"
     return index === 0 ? f > 0.08 && f < 0.9 : f > 0.4 && f < 0.92;
 }

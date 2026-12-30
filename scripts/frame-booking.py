@@ -26,4 +26,5 @@ def clip(name,dirs):
         first=first or c[k]; p.stdin.write(c[k].tobytes())
     p.stdin.close(); p.wait(); first.save(OUT+name+'.webp','WEBP',quality=80)
     subprocess.check_call(['ffmpeg','-v','error','-y','-i',OUT+name+'.mp4','-an','-vf','fps=15,scale=360:-2','-c:v','libx264','-preset','slow','-crf','30','-g','3','-keyint_min','3','-sc_threshold','0','-pix_fmt','yuv420p','-movflags','+faststart',OUT+'scrub/'+name+'.mp4']); print(name,len(fs),os.path.getsize(OUT+name+'.mp4')//1024,os.path.getsize(OUT+'scrub/'+name+'.mp4')//1024)
-for n,d in (('book',['book']),('send',['send','send2']),('booked',['booked']),('homework',['homework'])): clip(n,d)
+ALL={'book':['book'],'send':['send','send2'],'booked':['booked'],'change':['change'],'report':['report'],'homework':['homework','homework2'],'practice':['practice'],'family':['family']}
+for n in (sys.argv[2].split(',') if len(sys.argv)>2 else ALL): clip(n,ALL[n])
