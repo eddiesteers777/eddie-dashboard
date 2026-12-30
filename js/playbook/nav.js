@@ -19,7 +19,7 @@ function moreSheet(util) {
     head.className = "pb-menu-head";
     head.innerHTML = `<b>Playbook</b>`;
     const close = document.createElement("button");
-    close.type = "button"; close.className = "pb-menu-x"; close.setAttribute("aria-label", "Close"); close.textContent = "Done";
+    close.type = "button"; close.className = "pb-menu-x"; close.textContent = "Done";
     head.append(close);
     const body = document.createElement("div");
     body.className = "pb-menu-body";

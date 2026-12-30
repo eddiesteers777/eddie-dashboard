@@ -1084,3 +1084,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Restoring a roster or team backup asks before it replaces what is there. Boards and drills already add to what is there, so they don't ask.
 - An open drill has "Add to practice" (or "Remove from practice"), the same tray as the + on the list. "Assign as homework" is now a secondary button.
 - Checked in Chromium with made-up data at phone and computer width. Static tests pass. Not run: a real iPhone, Eddie's account, smoke, full a11y, rules tests.
+
+## 2026-12-30: checks that had been skipped, and what they found (branch `claude/project-thread-r4gssa`, no rules change)
+
+- Ran the smoke test, the axe check on the website and app, the 96 database rules tests, and axe on all 17 Playbook pages with a made-up team and the main pop-ups open (111 views, signed out and coach, light and dark).
+- Fixed: the Season month and the Game plan period buttons claimed to be a grid and a tab list for screen readers without the parts those need (now labelled groups); the Playbook menu's "Done" button was named "Close"; the day number on 75 Day was nearly invisible in the Day look; past days on Sessions and empty days on Weekly Review were a little too faint.
+- Not faults: smoke's "covered buttons" on Today is the opening splash; the home page's dark first screen is the scroll opening (2026-10).
+- Left alone: axe `label-content-name-mismatch` on day buttons and player tiles. Their spoken names are fuller than the short text on them, and each starts with or holds the main word.

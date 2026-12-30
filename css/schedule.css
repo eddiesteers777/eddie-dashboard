@@ -605,7 +605,7 @@ a.sched-ev:hover{ background:rgba(236,230,212,.14); }
 .sb-wday{ min-height:68px; padding:6px 0; border-radius:var(--sb-r-sm,10px); border:1px solid var(--border); background:rgba(4,11,8,.28); color:var(--text); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; cursor:pointer; font:inherit; }
 .sb-wday small{ font:600 10px var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
 .sb-wday b{ font:900 22px/1 var(--font-display); }
-.sb-wday.is-past{ opacity:.65; }
+.sb-wday.is-past{ opacity:.8; }
 .sb-wday.is-today{ box-shadow:inset 0 2px 0 var(--gold, var(--primary)); }
 .sb-wday.is-picked{ background:var(--sb-bubble-raised-bg); border-color:var(--primary); }
 .sb-wdots{ display:flex; gap:4px; min-height:7px; }
