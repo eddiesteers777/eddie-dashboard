@@ -1,0 +1,103 @@
+/* Southbound: soccer-first home page (2026-12-30). Loaded after home.css and publicFog.css.
+   .sbe  = the Upcoming events banner at the top of the hero
+   .sbt  = "Two ways to train" and "Work to take home" */
+
+/* ---- hero: banner at the top, headline at the bottom, both readable before any scrolling ---- */
+.sbh-hero-inner { position: relative; z-index: 5; justify-content: space-between; padding-top: calc(var(--sbh-bar, 64px) + 14px); }
+html:not(.sbh-open-live) .sbh-hero-inner { opacity: 1 !important; animation: none !important; }
+.sbh-hero-words { display: flex; flex-direction: column; gap: 20px; }
+.sbh-headline { font-size: clamp(76px, 11vw, 160px); }
+.sbh-cta-line .sbh-where { font-size: 19px; line-height: 1.45; }
+.sbh-cue { bottom: 14px; }
+
+/* ---- the banner ---- */
+.sbe {
+    align-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 0 28px;
+    padding: 14px 18px 14px 24px; border-radius: 16px; background: #F3EEE2; color: #16232F;
+    box-shadow: 0 22px 44px -18px rgba(3, 8, 14, .7);
+}
+.sbe-title { margin: 0; max-width: 6ch; font: 800 24px/.98 var(--font-display); text-transform: uppercase; color: #16232F; }
+.sbe-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-left: 28px; border-left: 1px solid rgba(22, 35, 47, .16); }
+.sbe-tile { display: grid; justify-items: center; align-content: center; width: 60px; height: 60px; border-radius: 12px; background: #1F3447; color: #F3EEE2; }
+.sbe-tile i { font: 600 13px/1.1 var(--font-body); font-style: normal; color: #E6CB8E; }
+.sbe-tile b { font: 800 23px/1 var(--font-display); }
+.sbe-tile-solo { background: #D2AD62; color: #16232F; }
+.sbe-tile-solo b { font-size: 27px; }
+.sbe-txt { display: grid; gap: 2px; min-width: 0; }
+.sbe-txt b { font: 700 18px/1.2 var(--font-body); color: #16232F; }
+.sbe-txt span { font: 500 15.5px/1.35 var(--font-body); color: #41505E; }
+.sbe-btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 18px; border-radius: 10px; white-space: nowrap;
+    background: #1F3447; color: #F3EEE2; border: 1.5px solid #1F3447; font: 700 16px/1 var(--font-body); text-decoration: none;
+}
+.sbe-btn-line { background: transparent; color: #1F3447; }
+.sbe-btn:hover { background: #16232F; color: #F3EEE2; }
+.sbe-btn:focus-visible { outline: 3px solid #A8883F; outline-offset: 2px; }
+
+/* ---- his photo and the short facts ---- */
+.sbh-coach .sbh-photo-me { aspect-ratio: 1; }
+.sbh-coach .sbh-photo-me img { object-position: center 20%; }
+.sbh-facts { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 10px; font: 500 17px/1.4 var(--font-body); color: var(--text); }
+.sbh-facts li { padding-left: 18px; position: relative; }
+.sbh-facts li::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 50%; background: #D2AD62; }
+
+/* ---- two ways to train, work to take home ---- */
+.sbt { position: relative; max-width: var(--pub-max); margin: 0 auto; padding: 40px var(--pub-gutter) 96px; }
+.sbt-head h2, .sbt-shot h2 { margin: 0; font: 900 clamp(40px, 5vw, 64px)/.95 var(--font-display); text-transform: uppercase; color: var(--text); }
+.sbt-head { margin-bottom: 26px; }
+.sbt-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.sbt .sbh-card { min-height: 440px; }
+.sbt .sbh-card-photo { object-position: center 60%; filter: saturate(.86) contrast(1.04); }
+.sbt .sbh-card p { font-size: 17px; color: #F2EEE6; }
+.sbt-shot { position: relative; margin: 0; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; border-radius: 18px; overflow: hidden; background: #1b2a38; }
+.sbt-shot img { display: block; width: 100%; height: 460px; object-fit: cover; object-position: center 56%; }
+.sbt-shot figcaption { padding: 36px 44px; }
+.sbt-shot p { margin: 16px 0 0; font: 400 19px/1.55 var(--font-body); color: #E9E6DD; max-width: 34ch; }
+.sbt-also { margin: 30px 0 0; font: 400 17px/1.5 var(--font-body); color: var(--text); }
+.sbt-also a { color: #E6CB8E; font-weight: 600; text-underline-offset: 4px; display: inline-block; padding: 12px 0; }
+
+@media (max-width: 1040px) and (min-width: 761px) {
+    .sbe { grid-template-columns: 1fr 1fr; row-gap: 10px; }
+    .sbe-title { grid-column: 1 / -1; max-width: none; }
+    .sbe-row { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 760px) {
+    .sbh-hero-inner { padding-bottom: 26px; gap: 16px; }
+    .sbh-hero-words { gap: 12px; }
+    .sbh-headline { font-size: clamp(72px, 23vw, 100px); }
+    .sbh-cta { padding: 0; }
+    .sbh-cta-line { margin-bottom: 14px; }
+    .sbh-cta-line .sbh-where { font-size: 17.5px; }
+    .sbh-cue { display: none; }
+    .sbe { grid-template-columns: 1fr; gap: 0; padding: 13px 14px 4px; margin-inline: -4px; }
+    .sbe-title { max-width: none; font-size: 21px; padding-bottom: 9px; }
+    .sbe-row { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 12px; padding: 10px 0; border-left: 0; border-top: 1px solid rgba(22, 35, 47, .16); }
+    .sbe-tile { width: 50px; height: 50px; border-radius: 10px; }
+    .sbe-tile i { font-size: 12px; } .sbe-tile b { font-size: 19px; } .sbe-tile-solo b { font-size: 23px; }
+    .sbe-txt b { font-size: 16.5px; } .sbe-txt span { font-size: 15px; }
+    .sbe-btn { min-height: 44px; padding: 0 13px; font-size: 15px; }
+    .sbt { padding: 20px var(--pub-gutter) 56px; }
+    .sbt-cards { grid-template-columns: 1fr; gap: 14px; }
+    .sbt .sbh-card { min-height: 330px; }
+    .sbt-shot { grid-template-columns: 1fr; }
+    .sbt-shot img { height: 300px; }
+    .sbt-shot figcaption { padding: 24px 22px 28px; }
+    .sbt-shot p { font-size: 17.5px; }
+}
+
+/* the date tile grows its number once there is a real date */
+.sbe-group.is-dated .sbe-tile b { font-size: 32px; }
+.sbt .sbh-card { display: flex; flex-direction: column; justify-content: flex-end; }
+@media (min-width: 761px) { .sbh-hero-inner { padding-top: calc(var(--sbh-bar, 64px) + 34px); } }
+@media (max-width: 760px) {
+    .sbe-group.is-dated .sbe-tile b { font-size: 27px; }
+    /* his photo sits beside the label, not a full screen of its own */
+    .sbh-coach .sbh-intro-grid { grid-template-columns: 128px minmax(0, 1fr) !important; align-items: center; gap: 22px 18px; }
+    .sbh-coach .sbh-photo-me { grid-column: 1; grid-row: 1; width: 128px; }
+    .sbh-coach .sbh-intro-lab { grid-column: 2; grid-row: 1; }
+    .sbh-coach .sbh-intro-grid > div:not([class]) { grid-column: 1 / -1; }
+    /* room for the scrolling phone to fade out before this photo arrives */
+    .sbt-wide { padding-top: 46svh; }
+}
+.sbt-also a { color: #F5F0E4; }
+@media (prefers-reduced-motion: reduce) { .sbh-hero-inner { padding-top: 16px; } .sbt-wide { padding-top: 40px; } }

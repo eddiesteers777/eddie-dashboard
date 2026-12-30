@@ -6,12 +6,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Southbound Coaching | Running &amp; Soccer Coaching in Birmingham, Alabama</title>
+    <title>Southbound Coaching | Soccer Training in Pelham and Birmingham, Alabama</title>
 
     <meta name="description" content="Personal running and soccer coaching in the Birmingham area, based in Pelham. Plans written by hand, checked every week. Apply for coaching.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Southbound Coaching">
-    <meta property="og:title" content="Southbound Coaching | Running &amp; Soccer Coaching in Birmingham, Alabama">
+    <meta property="og:title" content="Southbound Coaching | Soccer Training in Pelham and Birmingham, Alabama">
     <meta property="og:description" content="Personal running and soccer coaching in the Birmingham area, based in Pelham. Plans written by hand, checked every week. Apply for coaching.">
     <meta property="og:url" content="https://southboundcoaching.com/home.html">
     <link rel="canonical" href="https://southboundcoaching.com/home.html">
@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="css/public.css">
     <link rel="stylesheet" href="css/home.css">
     <link rel="stylesheet" href="css/publicFog.css">
+    <link rel="stylesheet" href="css/homeSoccer.css">
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
@@ -171,28 +172,59 @@
             <div class="sbh-leader" aria-hidden="true"></div>
             <div class="sbh-film" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span class="sbh-cue">Scroll</span></div>
             <div class="sbh-hero-inner">
-                <h1 class="sbh-headline" id="sbhHeadline">Built<br>around you</h1>
-                <div class="sbh-hero-row">
-                    <div class="sbh-cta">
-                        <p class="sbh-cta-line"><strong class="sbh-where">Personal running and soccer coaching in the Birmingham area, based in Pelham, Alabama.</strong></p>
-                        <p class="sbh-cta-line">I've run seven marathons and a 50-mile ultra. I played college soccer at Auburn Montgomery. Now I coach runners, lifters and soccer players in the Birmingham metro area, with plans written by hand around your week, not generated and left alone.</p>
-                        <a href="start.html" class="pub-btn-primary sbh-btn">Apply for coaching <svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+                <!-- Upcoming events: filled by js/homeEvents.js from js/upcomingEvents.js. The words here are the no-date version, so it reads right before any script runs. -->
+                <aside class="sbe" id="sbeBanner" aria-labelledby="sbeTitle">
+                    <h2 class="sbe-title" id="sbeTitle">Upcoming events</h2>
+                    <div class="sbe-row sbe-group">
+                        <span class="sbe-tile" aria-hidden="true"><i>Date</i><b>Soon</b></span>
+                        <span class="sbe-txt"><b>Small group session</b><span>Date coming soon</span></span>
+                        <a class="sbe-btn" href="contact.html?about=soccer_group">Tell me first</a>
                     </div>
-                                    </div>
+                    <div class="sbe-row sbe-solo">
+                        <span class="sbe-tile sbe-tile-solo" aria-hidden="true"><b>1:1</b></span>
+                        <span class="sbe-txt"><b>One-on-one session</b><span>By request</span></span>
+                        <a class="sbe-btn sbe-btn-line" href="start.html?sport=soccer">Book</a>
+                    </div>
+                </aside>
+                <div class="sbh-hero-words">
+                    <h1 class="sbh-headline" id="sbhHeadline">Soccer <br>training</h1>
+                    <div class="sbh-hero-row">
+                        <div class="sbh-cta">
+                            <p class="sbh-cta-line"><strong class="sbh-where">One-on-one and small group sessions in Pelham and the Birmingham area, built around your player.</strong></p>
+                            <a href="start.html?sport=soccer" class="pub-btn-primary sbh-btn">Book a session <svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <section class="sbh-intro sbh-cream" aria-label="How I coach">
+        <section class="sbh-intro sbh-cream sbh-coach" aria-label="Your coach">
             <div class="sbh-intro-grid" data-rise>
                 <div class="sbh-intro-lab">
-                    <span class="sbh-meta">How I coach</span>
-                    <span class="sbh-meta">Online</span>
+                    <span class="sbh-meta">Your coach</span>
                     <a href="about.html" class="sbh-link">More about me</a>
                 </div>
-                <p class="sbh-big">I write your week, read how it went, and change it by hand. <b>Plans that adapt.</b></p>
-                <div class="sbh-photo">
-                    <img src="images/eddie-hero.jpg" srcset="images/eddie-hero-560.webp 560w, images/eddie-hero-840.webp 840w, images/eddie-hero-1120.webp 1120w" sizes="(max-width: 760px) 100vw, 380px" width="1120" height="1400" loading="lazy" decoding="async" alt="A runner on a track at sunrise" onerror="this.parentNode.hidden=true">
+                <div>
+                    <p class="sbh-big">I'm Eddie. I played college soccer in midfield, and I coach middle school soccer now. <b>Every session is built around your player.</b></p>
+                    <ul class="sbh-facts"><li>College midfielder, Auburn Montgomery</li><li>Middle school soccer coach</li><li>Based in Pelham</li></ul>
                 </div>
+                <div class="sbh-photo sbh-photo-me">
+                    <img src="images/eddie-portrait.jpg" width="640" height="640" loading="lazy" decoding="async" alt="Eddie Steers, smiling, in a light sweater">
+                </div>
+            </div>
+        </section>
+
+        <section class="sbt" aria-labelledby="sbtTitle">
+            <div class="sbt-head"><h2 id="sbtTitle">Two ways to train</h2></div>
+            <div class="sbt-cards">
+                <a class="sbh-card" href="soccer.html">
+                    <img class="sbh-card-photo" src="images/soccer-one-on-one.jpg" width="1112" height="740" loading="lazy" decoding="async" alt="">
+                    <div class="sbh-card-foot"><div><h3>One-on-one</h3><p>One player, one coach, and a plan for what to work on next.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
+                </a>
+                <a class="sbh-card" href="soccer.html?service=soccer_group">
+                    <img class="sbh-card-photo" src="images/soccer-small-group.jpg" width="1112" height="740" loading="lazy" decoding="async" alt="">
+                    <div class="sbh-card-foot"><div><h3>Small group</h3><p>A few players together, with lots of touches and real competition.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
+                </a>
             </div>
         </section>
 
@@ -233,50 +265,6 @@
             </div>
         </section>
 
-        <section class="sbh-hand" aria-labelledby="sbhHandTitle">
-            <div class="sbh-hand-inner" data-rise>
-                <div class="sbh-hand-lead">
-                    <span class="sbh-meta">I change it by hand</span>
-                    <h2 id="sbhHandTitle">Checked every week. Changed by hand.</h2>
-                </div>
-                <div class="sbh-hand-body">
-                    <div class="sbh-hand-week" role="img" aria-label="Example week: easy run Monday, strength Tuesday, Thursday's tempo run changed to an easy run after a check-in, long run Saturday">
-                        <div class="sbh-hand-day"><span>Mon</span><b>Easy 5 mi</b></div>
-                        <div class="sbh-hand-day"><span>Tue</span><b>Strength A<small>40 min</small></b></div>
-                        <div class="sbh-hand-day"><span>Thu</span><b><s>Tempo 6 mi</s><em>Easy 4 mi</em></b></div>
-                        <div class="sbh-hand-day"><span>Sat</span><b>Long run 9 mi</b></div>
-                    </div>
-                    <p class="sbh-hand-note"><b>Your check-in</b>Legs heavy after Tuesday. Slept about 6 hours.</p>
-                    <p class="sbh-hand-note sbh-hand-co"><b>From Eddie</b>Moved the tempo to next week. Easy Thursday, keep Saturday.</p>
-                    <p class="sbh-meta sbh-hand-ex">Example week. Not a real client.</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="sbh-svc" aria-labelledby="sbhSvcTitle">
-            <div class="sbh-svc-head"><h2 id="sbhSvcTitle">What I coach</h2><span class="sbh-meta">Three ways in</span></div>
-            <!-- [CONFIRM: IN-PERSON / REMOTE] Eddie must confirm the split before the next sentence is added. Draft wording: "Running plans can be followed wherever you train; soccer sessions are in person in the Birmingham area." Do not publish as final until confirmed. -->
-            <!-- [CONFIRM: SERVICE AREA] Draft towns (Birmingham, Pelham, Hoover, Vestavia Hills, Homewood, Alabaster, Helena, Shelby County): not published. Visible copy says only "Birmingham metro area" and "Pelham, Alabama". -->
-            <p class="sbh-svc-where">Coaching is based in Pelham and serves the Birmingham metro area.</p>
-            <div class="sbh-cards">
-                <a class="sbh-card sbh-card-run" href="coaching.html">
-                    <img class="sbh-card-photo" src="images/eddie-hero-840.webp" srcset="images/eddie-hero-560.webp 560w, images/eddie-hero-840.webp 840w" sizes="(max-width: 760px) 100vw, 400px" width="840" height="1050" loading="lazy" decoding="async" alt="" onerror="this.remove()">
-                    <span class="sbh-meta">Running</span>
-                    <div class="sbh-card-foot"><div><h3>Running</h3><p>Plans for your race and the weeks around it.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
-                </a>
-                <a class="sbh-card" href="coaching.html">
-                    <img class="sbh-card-photo" src="images/offer-running-strength-800.webp" srcset="images/offer-running-strength-480.webp 480w, images/offer-running-strength-800.webp 800w" sizes="(max-width: 760px) 100vw, 440px" width="800" height="500" loading="lazy" decoding="async" alt="" onerror="this.remove()">
-                    <span class="sbh-meta">Strength</span>
-                    <div class="sbh-card-foot"><div><h3>Strength</h3><p>Lifting that fits around your running or your sport.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
-                </a>
-                <a class="sbh-card" href="soccer.html">
-                    <img class="sbh-card-photo" src="images/offer-soccer-1on1-800.webp" srcset="images/offer-soccer-1on1-480.webp 480w, images/offer-soccer-1on1-800.webp 800w" sizes="(max-width: 760px) 100vw, 440px" width="800" height="500" loading="lazy" decoding="async" alt="" onerror="this.remove()">
-                    <span class="sbh-meta">Soccer</span>
-                    <div class="sbh-card-foot"><div><h3>Soccer</h3><p>Fitness and skills for players, plus the free Playbook.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
-                </a>
-            </div>
-        </section>
-
         <section class="pub-section" id="tour">
             <div class="pub-feature-split pub-feature-reverse pub-tour">
                 <div class="pub-feature-text">
@@ -305,26 +293,18 @@
             </div>
         </section>
 
-        <section class="pub-section">
-            <div class="pub-cta-band">
-                <div class="pub-hero-kicker">Free tools</div>
-                <h2>Work out your paces and your fueling</h2>
-                <p>Get training paces from a real result, then how many carbs, how much fluid and sodium an hour, and when to take them for your next long run. No account needed.</p>
-                <div class="pub-cta-actions">
-                    <a href="tools.html#pace" class="pub-btn-secondary">Pace calculator</a>
-                    <a href="tools.html#fueling" class="pub-btn-secondary">Fueling calculator</a>
-                    <a href="tools.html#playbook" class="pub-btn-secondary">Soccer Playbook</a>
-                    <a href="install.html" class="pub-btn-secondary">Get the App</a>
-                </div>
-            </div>
+        <section class="sbt sbt-wide" aria-label="After the session">
+            <figure class="sbt-shot"><img src="images/soccer-sunset.jpg" width="895" height="900" loading="lazy" decoding="async" alt="A player alone with a ball on a field at sunset">
+                <figcaption><h2>Work to take home</h2><p>After a session I send a short report and homework, so your player knows what to practice on their own.</p></figcaption></figure>
+            <p class="sbt-also">I also coach runners and lifters online. <a href="coaching.html">Running and strength</a></p>
         </section>
 
         <section class="sbh-close" aria-labelledby="sbhCloseTitle">
             <div class="sbh-close-inner">
-                <h2 id="sbhCloseTitle">Plans that adapt.<span>Checked every week.</span></h2>
+                <h2 id="sbhCloseTitle">Get your player<span>on the field.</span></h2>
                 <div class="sbh-close-end">
-                    <span class="sbh-meta">Online · apply to start</span>
-                    <a href="start.html" class="sbh-close-btn">Apply for coaching</a>
+                    <span class="sbh-meta">Pelham and the Birmingham area</span>
+                    <a href="start.html?sport=soccer" class="sbh-close-btn">Book a session</a>
                     <a href="contact.html" class="sbh-close-link">Ask a question first</a>
                 </div>
             </div>
@@ -355,6 +335,7 @@
     <script type="module" src="js/icons.js"></script>
     <script type="module" src="js/loadPublicHeader.js"></script>
     <script type="module" src="js/publicTour.js"></script>
+    <script type="module" src="js/homeEvents.js"></script>
     <script type="module" src="js/homeHero.js"></script>
     <script type="module" src="js/homeSky.js"></script>
 

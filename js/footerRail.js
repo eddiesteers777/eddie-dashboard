@@ -26,7 +26,7 @@ export const RAIL_CARDS = [
 
 /* The photo rail sells the services, so it shows only on the pages about them (Eddie, 2026-11-10). Every other page goes from its
    call to action straight to the footer links. */
-const SHOW = /^(home|coaching|soccer|about)\.html$/;
+const SHOW = /^(coaching|soccer|about)\.html$/;
 
 export function railHtml(cards = RAIL_CARDS) {
     const card = c => {

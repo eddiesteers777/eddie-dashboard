@@ -282,7 +282,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 if (open && (p < 1 || openWas < 1)) {
                     openWas = p;
                     const flick = p < 0.6 ? 0.1 * Math.abs(Math.sin(p * 95)) : 0;
-                    leader.style.opacity = Math.min(1, Math.max(0, 0.5 * (1 - ez(cl01(p, 0, 0.5))) + flick)).toFixed(3);
+                    leader.style.opacity = Math.min(1, Math.max(0, 0.34 * (1 - ez(cl01(p, 0, 0.5))) + flick)).toFixed(3);
                     film.style.opacity = (0.2 - 0.1 * ez(p)).toFixed(3);
                     if (cue) cue.style.opacity = (1 - cl01(p, 0, 0.12)).toFixed(2);
                     const W = window.innerWidth, fade = 1 - cl01(p, 0.3, 0.7);
@@ -290,7 +290,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                         el.style.transform = `translate3d(${(((Math.sin(p * 40 + k * 7.1) + 1) / 2) * W).toFixed(0)}px,0,0)`;
                         el.style.opacity = (fade * (k % 2 ? 0.45 : 0.85)).toFixed(2);
                     });
-                    const a = ez(cl01(p, 0.55, 0.9));
+                    const a = 1; // the headline and the events banner show from the first moment (2026-12-30)
                     heroInner.style.opacity = a.toFixed(3);
                     heroInner.style.transform = `translate3d(0,${((1 - a) * 24).toFixed(1)}px,0)`;
                 }
