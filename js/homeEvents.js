@@ -7,10 +7,20 @@ const row = document.querySelector("#sbeBanner .sbe-group");
 
 function draw(event, today) {
     const s = bannerState(event, today);
-    row.querySelector(".sbe-tile i").textContent = s.top;
-    row.querySelector(".sbe-tile b").textContent = s.big;
-    row.querySelector(".sbe-txt b").textContent = s.title;
-    row.querySelector(".sbe-txt span").textContent = s.line;
+    const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+    row.querySelector(".sbe-lab").textContent = s.label;
+    row.querySelector(".sbe-tiles").replaceChildren(...[...s.tiles].map((c, i) => {
+        const tile = el(c === " " ? "u" : "i", c);
+        tile.style.setProperty("--n", i);
+        return tile;
+    }));
+    /* the tiles are hidden from screen readers, so the line under them carries the date for them */
+    const line = row.querySelector(".sbe-line");
+    line.textContent = s.line;
+    if (s.dated) line.prepend(Object.assign(el("span", `${s.spoken}, `), { className: "sbe-sr" }));
+    row.querySelector(".sbe-lamps").replaceChildren(...s.lights.map(open => Object.assign(el("s", ""), { className: open ? "is-open" : "" })));
+    row.querySelector(".sbe-spots b").textContent = s.spots;
+    row.querySelector(".sbe-spots").hidden = !s.spots;
     const btn = row.querySelector(".sbe-btn");
     btn.textContent = s.button;
     btn.href = s.dated ? `start.html?sport=soccer&service=soccer_group&session=${s.date}` : "contact.html?about=soccer_group";

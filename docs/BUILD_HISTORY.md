@@ -1117,7 +1117,13 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - **Waiting on Eddie:** ages, price and session length, usual field and days, group size, rain plan and what to bring, the first group date; whether 5- and 10-session packs and monthly groups are really offered.
 - Tested: soccer request on phone, small phone and computer with saving mocked (send, failed send, back, forward, leave), every changed page at 390 and 1280, the banner with a made-up session, a refusal and nothing posted. Not tested: a real iPhone, a real save and email, Google sign-in.
 
-## 2026-12-30: every booking and soccer feature on the scrolling phone (branch soccer-first-home, waiting on "push it", no rules change)
+## 2026-12-30: the events banner is a gold scoreboard (branch soccer-first-home, waiting on "push it", no rules change)
+- Eddie asked for a different look for the Upcoming events banner, picked the scoreboard out of five, then "Floodlight gold" out of five colors.
+- The date sits on flip tiles ("SOON" until a group session is posted), one light per spot (dark = open, up to 10 spots; past that the words say it alone), and "5 spots left" in words. A session with its own title shows that title. The tiles turn over once when a real date arrives, still with reduced motion on.
+- Phone: top of the first screen. Tablet: one wide row. Computer (1041px and up): lower right, beside the headline.
+- Same data, links and buttons as before.
+
+## 2026-12-30: every booking and soccer feature on the scrolling phone (live 2026-12-30 on his "Put it live", no rules change)
 - Eddie, from his iPhone: "Soccer in midfield doesn't make sense", add that he is a teacher, and show all the booking and soccer features as you scroll.
 - **Words:** Home and About say he teaches middle school, coaches soccer and played in college. No school name.
 - **Phone:** five new recordings (change a time, session report, homework, a finished practice week, the family page), in a second part called "After the session". "Work to take home" became a card for the free Playbook, since the phone now shows the homework.

@@ -15,6 +15,7 @@ export const GROUP_EVENT = {
     place: "",  // "Pelham"
 };
 
+const PLAIN = "Small group session", MAX_LIGHTS = 10;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -23,10 +24,15 @@ export function bannerState(event, today) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event?.date || "");
     const d = m && new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     const real = d && d.getMonth() === Number(m[2]) - 1 && event.date >= today;
-    if (!real) return { dated: false, title: event?.title || "Small group session", top: "Date", big: "Soon", line: "Date coming soon", button: "Tell me first" };
+    if (!real) return { dated: false, label: "Next group session", tiles: "SOON", spots: "", lights: [], line: "Date coming soon", button: "Tell me first" };
+    const left = Number(event.spotsLeft) || 0, all = Number(event.capacity) || 0;
     return {
-        dated: true, title: event.title, top: MONTHS[d.getMonth()], big: String(d.getDate()),
-        line: [DAYS[d.getDay()], event.time, event.place].filter(Boolean).join(", "), button: "Save a spot", date: event.date,
+        dated: true, label: !event.title || event.title === PLAIN ? "Next group session" : event.title,
+        tiles: `${MONTHS[d.getMonth()].toUpperCase()} ${m[3]}`,
+        spots: left > 0 ? `${left} ${left === 1 ? "spot" : "spots"} left` : "",
+        /* one light per spot, taken ones first; past 10 the words say it alone */
+        lights: left > 0 && all >= left && all <= MAX_LIGHTS ? Array.from({ length: all }, (_, i) => i >= all - left) : [],
+        line: [DAYS[d.getDay()], event.time, event.place].filter(Boolean).join(", "), spoken: `${MONTHS[d.getMonth()]} ${d.getDate()}`, button: "Save a spot", date: event.date,
     };
 }
 
@@ -51,8 +57,8 @@ export const sessionsQuery = (today) => ({ structuredQuery: {
 export function nextSession(rows, today) {
     const text = (f) => String(f?.stringValue ?? "").trim();
     const list = (Array.isArray(rows) ? rows : []).map((r) => r?.document?.fields).filter(Boolean).map((f) => ({
-        title: text(f.title) || "Small group session", date: text(f.date), start: text(f.startTime),
-        time: timeRange(text(f.startTime), text(f.endTime)), place: text(f.place), spotsLeft: Number(f.spotsLeft?.integerValue ?? 0),
+        title: text(f.title) || PLAIN, date: text(f.date), start: text(f.startTime),
+        time: timeRange(text(f.startTime), text(f.endTime)), place: text(f.place), spotsLeft: Number(f.spotsLeft?.integerValue ?? 0), capacity: Number(f.capacity?.integerValue ?? 0),
     })).filter((e) => bannerState(e, today).dated && e.spotsLeft > 0);
     return list.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))[0] || null;
 }

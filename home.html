@@ -183,16 +183,22 @@
             <div class="sbh-hero-inner">
                 <!-- Upcoming events: filled by js/homeEvents.js from js/upcomingEvents.js. The words here are the no-date version, so it reads right before any script runs. -->
                 <aside class="sbe" id="sbeBanner" aria-labelledby="sbeTitle">
-                    <h2 class="sbe-title" id="sbeTitle">Upcoming events</h2>
+                    <h2 class="sbe-sr" id="sbeTitle">Upcoming events</h2>
                     <div class="sbe-row sbe-group">
-                        <span class="sbe-tile" aria-hidden="true"><i>Date</i><b>Soon</b></span>
-                        <span class="sbe-txt"><b>Small group session</b><span>Date coming soon</span></span>
+                        <div class="sbe-main">
+                            <h3 class="sbe-lab">Next group session</h3>
+                            <div class="sbe-tiles" aria-hidden="true"><i>S</i><i>O</i><i>O</i><i>N</i></div>
+                            <p class="sbe-line">Date coming soon</p>
+                            <p class="sbe-spots" hidden><span class="sbe-lamps" aria-hidden="true"></span><b></b></p>
+                        </div>
                         <a class="sbe-btn" href="contact.html?about=soccer_group">Tell me first</a>
                     </div>
                     <div class="sbe-row sbe-solo">
-                        <span class="sbe-tile sbe-tile-solo" aria-hidden="true"><b>1:1</b></span>
-                        <span class="sbe-txt"><b>One-on-one session</b><span>By request</span></span>
-                        <a class="sbe-btn sbe-btn-line" href="start.html?sport=soccer">Book</a>
+                        <div class="sbe-main">
+                            <h3 class="sbe-lab">One-on-one</h3>
+                            <div class="sbe-pair"><div class="sbe-tiles" aria-hidden="true"><i>1</i><u>:</u><i>1</i></div><p class="sbe-line">By request</p></div>
+                        </div>
+                        <a class="sbe-btn sbe-btn-line" href="start.html?sport=soccer" aria-label="Book a one-on-one session">Book</a>
                     </div>
                 </aside>
                 <div class="sbh-hero-words">

@@ -12,10 +12,19 @@ test("no date, a past date or a date that isn't real says it's coming soon", () 
 });
 
 test("the banner shows the next posted session that still has a spot", () => {
-    const next = nextSession([row({ date: "2027-06-12", spotsLeft: 4 }), row({ spotsLeft: 0 }), row({ date: "2027-06-08", spotsLeft: 1 })], today);
+    const next = nextSession([row({ date: "2027-06-12", spotsLeft: 4 }), row({ spotsLeft: 0 }), row({ date: "2027-06-08", spotsLeft: 1, capacity: 4 })], today);
     assert.equal(next.date, "2027-06-08");
     const s = bannerState(next, today);
-    assert.deepEqual([s.top, s.big, s.line, s.button], ["Jun", "8", "Tuesday, 9:00 to 10:30 AM, Main field", "Save a spot"]);
+    assert.deepEqual([s.label, s.tiles, s.spots, s.line, s.button], ["Next group session", "JUN 08", "1 spot left", "Tuesday, 9:00 to 10:30 AM, Main field", "Save a spot"]);
+});
+
+test("the scoreboard lights: one per spot, open ones last, none when the group is big or the numbers don't add up", () => {
+    const lights = (spotsLeft, capacity) => bannerState({ title: "Finishing", date: "2027-06-05", spotsLeft, capacity }, today).lights;
+    assert.deepEqual(lights(2, 4), [false, false, true, true]);
+    for (const [left, all] of [[5, 12], [5, 0], [5, 3], [0, 8]]) assert.deepEqual(lights(left, all), [], `${left} of ${all}`);
+    const own = bannerState({ title: "Finishing", date: "2027-06-05", spotsLeft: 5, capacity: 8 }, today);
+    assert.deepEqual([own.label, own.spots, own.tiles], ["Finishing", "5 spots left", "JUN 05"]);
+    assert.deepEqual([bannerState({}, today).tiles, bannerState({}, today).lights], ["SOON", []]);
 });
 
 test("nothing posted, a refusal or nonsense leaves the banner as it is", () => {
