@@ -92,7 +92,7 @@ function render() {
             const pick = h("button", "dr-pick", on ? "\u2713" : "+"); pick.type = "button";
             pick.setAttribute("aria-pressed", String(on));
             pick.setAttribute("aria-label", (on ? "Remove " : "Add ") + d.name + (on ? " from" : " to") + " practice");
-            pick.onclick = () => { if (picked.has(d.id)) picked.delete(d.id); else picked.add(d.id); render(); };
+            pick.dataset.id = d.id; pick.onclick = () => togglePick(d.id);
             row.append(c, pick);
             grid.append(row);
         }
@@ -103,6 +103,11 @@ const D_int = () => $("fInt").value;
 
 // Picked drills collect in a tray; "Open practice" adds them to the current practice and opens the planner.
 const picked = new Set();
+function togglePick(id) {
+    if (picked.has(id)) picked.delete(id); else picked.add(id);
+    render();
+    [...document.querySelectorAll(".dr-pick")].find(b => b.dataset.id === id)?.focus({ preventScroll: true }); // the row was redrawn
+}
 function renderTray() {
     const chosen = drills.filter(d => picked.has(d.id));
     $("tray").hidden = !chosen.length;
@@ -153,7 +158,8 @@ function showDetail(id) {
     const act = h("div", "dr-detail-actions");
     const btn = (label, cls, fn) => { const b = h("button", "pb-btn " + cls, label); b.type = "button"; b.onclick = () => fn(b); act.append(b); return b; };
     if (board) { const a = h("a", "pb-btn", "Open diagram on board"); a.href = "playbook-board.html?board=" + encodeURIComponent(board.id); act.append(a); }
-    if (isCoachUser()) btn("Assign as homework", "pb-primary", () => openAssign(d, board));
+    btn(picked.has(id) ? "Remove from practice" : "Add to practice", picked.has(id) ? "" : "pb-primary", () => { dlg.close(); togglePick(id); });
+    if (isCoachUser()) btn("Assign as homework", "", () => openAssign(d, board));
     btn("Print", "", () => window.print());
     btn("Edit", "", () => { dlg.close(); openEditor(id); });
     btn("Copy", "", () => { const r = D.duplicateDrill(drills, id); write(r.list); dlg.close(); toast("Copy added"); });

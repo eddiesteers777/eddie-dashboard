@@ -44,6 +44,7 @@ function draw() {
     const p = m.player;
     document.title = `${p.name} | Southbound Playbook`;
     $("pfName").textContent = p.name;
+    $("pfEdit").href = `playbook-roster.html?edit=${encodeURIComponent(p.id)}`;
     $("pfMeta").textContent = [p.num == null ? "" : "#" + p.num, R.POSITION_LABELS[p.pos]].filter(Boolean).join(" · ");
     $("pfStatus").value = m.status; $("pfBack").value = m.back; $("pfBackL").hidden = !m.status;
 

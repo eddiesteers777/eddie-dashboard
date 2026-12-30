@@ -62,6 +62,7 @@ function render() {
     }
 }
 
+const count = n => `${n} player${n === 1 ? "" : "s"}`;
 function openEditor(id) {
     editing = id || null;
     const p = id ? roster.find(x => x.id === id) : null, f = $("form").elements;
@@ -172,6 +173,8 @@ function wire() {
         const inc = R.parseRoster(await file.text());
         $("moreDlg").close();
         if (!inc) return toast("That isn't a roster file");
+        // A backup replaces the whole list, so ask first (2026-12-29).
+        if (roster.length && !await sbConfirm(`The backup has ${count(inc.length)}. It replaces the ${count(roster.length)} on your roster now.`, { title: "Replace your roster?", confirmLabel: "Replace roster", cancelLabel: "Keep my roster", danger: true })) return;
         write(inc, { other: true }); toast(`Restored ${inc.length} players`);
     };
 }
@@ -180,4 +183,13 @@ function wire() {
     migrateOldKeys(); applyTheme();
     roster = read();
     wire(); render();
+    // "Edit on Roster" on a player's profile opens that player here; closing goes back to the profile (2026-12-29).
+    const id = new URLSearchParams(location.search).get("edit");
+    if (id) {
+        history.replaceState(null, "", location.pathname);
+        if (roster.some(p => p.id === id)) {
+            openEditor(id);
+            $("editor").addEventListener("close", () => { if (roster.some(p => p.id === id)) location.replace("playbook-player.html?id=" + encodeURIComponent(id)); }, { once: true });
+        }
+    }
 })();

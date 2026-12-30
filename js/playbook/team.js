@@ -5,6 +5,7 @@ import * as R from "./rosterModel.js";
 import * as S from "./sampleModel.js";
 import { timeText } from "./weekModel.js";
 import { KEYS } from "./store.js";
+import { sbConfirm } from "../ui.js";
 
 const $ = id => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -259,7 +260,11 @@ function wire() {
         if (!f) return;
         const t = T.parseTeam(await f.text());
         if (!t) return toast("That isn't a team file");
-        $("setDlg").close(); save(t); toast("Restored");
+        $("setDlg").close();
+        // A backup replaces the schedule, attendance and runs, so ask first (2026-12-29).
+        const days = n => `${n} day${n === 1 ? "" : "s"}`;
+        if ((team.sessions.length || team.runs.length) && !await sbConfirm(`The backup has ${days(t.sessions.length)}. It replaces the ${days(team.sessions.length)} you have now, with their schedule, attendance and make-up runs.`, { title: "Replace your season?", confirmLabel: "Replace it", cancelLabel: "Keep what I have", danger: true })) return;
+        save(t); toast("Restored");
     };
 }
 

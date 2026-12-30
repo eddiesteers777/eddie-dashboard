@@ -1077,3 +1077,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Past days show who came and link to that day's attendance (`playbook-team.html?date=&kind=`, earlier days only). Season takes `?date=…&open` and `?paste`, then cleans the address.
 - The record strip waits for the first saved game. The tool list under "What's in the Playbook" shows only signed out (Quick tools has the same links). Signed out with a schedule, the title is small and the sign-in note sits at the bottom.
 - Checked in Chromium with made-up data: signed out and a stand-in coach, 375 to 1280 wide, light and dark, empty, practice, conditioning, game and day-off weeks. Static tests pass. Not run: a real iPhone, Eddie's account, smoke, full a11y, rules tests.
+
+## 2026-12-29: Playbook, three small ones (branch `claude/project-thread-r4gssa`, no rules change)
+
+- "Edit on Roster" on a player's profile opens that player's editor (`playbook-roster.html?edit=<id>`), and saving or cancelling goes back to the profile.
+- Restoring a roster or team backup asks before it replaces what is there. Boards and drills already add to what is there, so they don't ask.
+- An open drill has "Add to practice" (or "Remove from practice"), the same tray as the + on the list. "Assign as homework" is now a secondary button.
+- Checked in Chromium with made-up data at phone and computer width. Static tests pass. Not run: a real iPhone, Eddie's account, smoke, full a11y, rules tests.
