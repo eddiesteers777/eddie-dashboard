@@ -5,6 +5,7 @@ import { todayColumn, MAIN_SECTIONS, FULL_SECTIONS } from "../js/todayColumns.js
 import { CLIENT_TODAY } from "../js/todayLayout.js";
 
 test("the day goes left, what surrounds it right, the tiles full width", () => {
+    assert.equal(todayColumn("todayHomework"), "main");
     assert.equal(todayColumn("todayCard"), "main");
     assert.equal(todayColumn("weekSection"), "main");
     assert.equal(todayColumn("todayTiles"), "main");

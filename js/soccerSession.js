@@ -5,7 +5,8 @@
    private note each. Start from the last plan for this open time, a
    Playbook practice, or blank. Players see the focus, drill names and
    times (sessionPlans); the notes are coach only (sessionPlanNotes).
-   Pure logic: js/sessionBuild.js. Wrap up comes next (step 2).
+   Pure logic: js/sessionBuild.js. Wrap up sends the summary and, if
+   picked, one drill as homework (js/homeworkPicks.js, js/homeworkDeliver.js).
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
@@ -16,8 +17,12 @@ import { listTemplates, saveTemplate, deleteTemplate } from "./sessionTemplates.
 import { saveSessionLog } from "./sessionLogs.js";
 import { listMyClients } from "./coachAccess.js";
 import { sendSessionSummaryEmail } from "./emailNotify.js";
-import { refreshParentLinks } from "./parentShare.js";
+import { mountFamilies } from "./parentShare.js";
 import { listHomeworkIAssigned } from "./homework.js";
+import { suggestAfter, defaultWhen, whenText, homeworkLine } from "./homeworkPicks.js";
+import { library } from "./homeworkOverview.js";
+import { openSend, pickRowHtml, starterDrills, loadDrills, resolveInput } from "./homeworkSend.js";
+import { deliverHomework, refreshLinks } from "./homeworkDeliver.js";
 import { wrapParts, cleanWrap, logsFor, canWrap, hasWords, emailText, carryNotes, carryPart } from "./sessionWrap.js";
 import { getMyProfile } from "./userProfile.js";
 import { linesFromPractice } from "./sessionPlanModel.js";
@@ -36,7 +41,9 @@ const MAX_PARTS = 12;
 const dateLong = d => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const time = t => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
 
-const st = { group: null, plans: [], existing: null, parts: [], playbook: null, dirty: false, wrap: { missed: [], carry: [], parts: [], summary: "", lines: {} }, sentAt: null, wrapDirty: false, links: new Map() };
+const st = { group: null, plans: [], existing: null, parts: [], playbook: null, dirty: false, wrap: { missed: [], carry: [], parts: [], summary: "", lines: {} }, sentAt: null, wrapDirty: false, links: new Map(),
+    // Homework step: the drill picked, how often, who is left out, what already went out for this session.
+    hw: { drills: [], sent: [], item: null, when: null, out: new Set(), done: [] } };
 
 const hasContent = () => st.parts.some(p => p.name || p.note);
 
@@ -281,11 +288,49 @@ function renderLines() {
         <button type="button" class="sc-chip ss-carry-btn${st.wrap.carry.includes(p.clientUid) ? " on" : ""}" data-carry="${esc(p.clientUid)}" aria-pressed="${st.wrap.carry.includes(p.clientUid)}">${st.wrap.carry.includes(p.clientUid) ? "✓ Goes to their next 1-on-1" : "Carry to their next 1-on-1"}</button></div>`).join("") : `<div class="sc-empty">Nobody is marked as coming.</div>`;
 }
 
+const cameNow = () => st.group.players.filter(p => !st.wrap.missed.includes(p.clientUid));
+const getsHomework = () => (st.hw.item ? cameNow().filter(p => !st.hw.out.has(p.clientUid)) : []);
+
+function renderSendButton() {
+    const n = cameNow().length, k = getsHomework().length, people = x => `${x} ${x === 1 ? "player" : "players"}`;
+    $("ssSend").textContent = !k ? `Send summary to ${people(n)}` : k === n ? `Send summary + homework to ${n}` : `Send summary to ${n}, homework to ${k}`;
+}
+
+// One drill to take home: ideas from what was done today, or any other drill.
+function renderHw() {
+    const h = st.hw;
+    const parts = st.wrap.parts.map(p => ({ name: p.name, status: p.status }));
+    const ideas = suggestAfter({ parts, focus: $("ssFocus").value.trim() || st.existing?.focus || "", drills: h.drills });
+    const rows = h.item && !ideas.some(i => i.key === h.item.key) ? [h.item, ...ideas] : ideas;
+    const already = h.done.length ? `<p class="ss-hint">Already sent for this session: ${h.done.map(d => `${esc(d.title)} (${esc(d.names.join(", "))})`).join(", ")}.</p>` : "";
+    $("ssHw").innerHTML = `${already}${rows.length ? `<p class="ss-hint">${ideas.length ? "Ideas from today. Tap one to send it with the summary." : "This goes out with the summary."}</p><div class="hs-list">${rows.map(i => pickRowHtml(i, i.key === h.item?.key, i.did ? `<span class="hs-tag">Did it today</span>` : "")).join("")}</div>`
+        : `<p class="ss-hint">Nothing to go on yet. Add what you did, or pick any drill.</p>`}
+        ${h.item ? `<div class="hs-line"><span>${esc(whenText(h.when))}</span><button type="button" data-hw-change>Change</button></div>
+            ${cameNow().length > 1 ? `<div><span class="hs-k">Who gets it</span><div class="hs-chips">${cameNow().map(p => { const out = h.out.has(p.clientUid); return `<button type="button" class="hs-chip${out ? " out" : " on"}" data-hw-who="${esc(p.clientUid)}" aria-pressed="${!out}">${esc(first(p.name))}</button>`; }).join("")}</div></div>` : ""}` : ""}
+        <button type="button" class="sb-btn sb-btn-secondary hs-more" data-hw-all>${rows.length ? "All drills" : "Choose a drill"}</button>`;
+    renderSendButton();
+}
+
+async function pickHomework(details = false) {
+    const result = await openSend({ mode: "pick", sent: library(st.hw.sent), item: st.hw.item, when: st.hw.when && { ...st.hw.when }, details });
+    if (!result?.item) return;
+    Object.assign(st.hw, { item: result.item, when: result.when });
+    st.wrapDirty = true; renderHw();
+}
+
+// Homework already given to these players on this session's day, from this coach.
+function markDone() {
+    const by = new Map();
+    for (const h of st.hw.sent) {
+        const p = h.createdDate === DATE && h.status !== "archived" && st.group.players.find(x => x.clientUid === h.clientUid);
+        if (p) by.set(h.title, [...(by.get(h.title) || []), first(p.name)]);
+    }
+    st.hw.done = [...by].map(([title, names]) => ({ title, names }));
+}
+
 function renderWrap() {
-    renderCame(); renderDid(); renderLines();
+    renderCame(); renderDid(); renderLines(); renderHw();
     $("ssSummary").value = st.wrap.summary;
-    const n = st.group.players.filter(p => !st.wrap.missed.includes(p.clientUid)).length;
-    $("ssSend").textContent = `Send summary to ${n} ${n === 1 ? "player" : "players"}`;
     $("ssSend").disabled = !canWrap(DATE, today);
     $("ssWrapNote").textContent = canWrap(DATE, today) ? "It takes about a minute, and it starts from your plan." : "You can wrap this up on the day of the session.";
     $("ssSentNote").hidden = !st.sentAt;
@@ -314,21 +359,43 @@ async function sendWrap() {
         const failed = results.filter(r => r.status === "rejected");
         await saveWrap(KEY, DATE, wrap, { sent: failed.length < results.length }).catch(e => console.warn("Southbound: wrap-up copy not saved.", e));
         const sentOk = results.map((r, i) => (r.status === "fulfilled" ? players[i] : null)).filter(Boolean);
+        // The homework goes next, so its line can ride in the same email.
+        const chosen = getsHomework().filter(p => sentOk.includes(p));
+        let hwSent = new Set(), hwFailed = [], hwText = "";
+        if (chosen.length) {
+            const input = await resolveInput(st.hw.item, st.hw.when);
+            const result = await deliverHomework(chosen.map(p => ({ uid: p.clientUid, name: p.name })), input, { email: false, links: false });
+            hwSent = new Set(result.sent.map(x => x.uid));
+            hwFailed = result.failed;
+            hwText = homeworkLine(input);
+            st.hw.sent.push(...result.sent.map(x => x.hw));
+            markDone();
+            // Sent: clear the pick so sending again can't give it twice. Not sent: it stays picked for those players only.
+            if (!hwFailed.length) Object.assign(st.hw, { item: null, when: null, out: new Set() });
+            else st.hw.out = new Set(came.map(p => p.clientUid).filter(u => !hwFailed.some(f => f.uid === u)));
+        }
         if (email) {
             const me = await getMyProfile().catch(() => null);
             for (const p of sentOk.filter(p => !wrap.missed.includes(p.clientUid))) {
-                const link = st.links.get(p.clientUid);
-                sendSessionSummaryEmail({ clientEmail: link?.clientEmail || "", clientName: first(p.name), coachName: me?.displayName || "", dateLabel: dateLong(DATE), text: emailText(wrap, p.clientUid, focus) });
+                const text = [emailText(wrap, p.clientUid, focus), hwSent.has(p.clientUid) ? `New homework: ${hwText}.` : ""].filter(Boolean).join("\n\n");
+                sendSessionSummaryEmail({ clientEmail: st.links.get(p.clientUid)?.clientEmail || "", clientName: first(p.name), coachName: me?.displayName || "", dateLabel: dateLong(DATE), text });
             }
         }
         // Keep any parent link for these players current (quietly).
-        Promise.all([listRequestsForMyClients(), listHomeworkIAssigned()]).then(([requests, homework]) => import("./auth.js").then(a => a.waitForUser()).then(u => u && refreshParentLinks({
-            coachUid: u.uid, coachName: u.displayName || "", uids: sentOk.map(p => p.clientUid), names: new Map(sentOk.map(p => [p.clientUid, p.name])), requests, homework
-        }))).catch(() => {});
-        st.wrap = wrap; st.sentAt = failed.length < results.length ? Date.now() : st.sentAt; st.wrapDirty = false;
+        refreshLinks(sentOk.map(p => ({ uid: p.clientUid, name: p.name })), "").catch(() => {});
+        st.wrap = wrap; st.sentAt = failed.length < results.length ? Date.now() : st.sentAt; st.wrapDirty = Boolean(st.hw.item);
         renderWrap();
         if (failed.length) { console.error(failed[0].reason); toast(`Sent to ${sentOk.length}. ${failed.length} didn't save, try again.`, { type: "error" }); }
-        else toast(`Sent to ${came.length} ${came.length === 1 ? "player" : "players"}`);
+        else if (hwFailed.length) toast(`The summary went out. The homework didn't reach ${hwFailed.map(p => first(p.name)).join(", ")}. Try again.`, { type: "error" });
+        else {
+            toast(`Sent to ${came.length} ${came.length === 1 ? "player" : "players"}`);
+            $("ssFams").hidden = false;
+            // A fresh list each time, so a second send doesn't stack its taps.
+            const list = $("ssFamList").cloneNode(false); $("ssFamList").replaceWith(list);
+            mountFamilies(list, came.map(p => ({ uid: p.clientUid, name: p.name })));
+            $("ssFamsTitle").focus({ preventScroll: true });
+            $("ssFams").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        }
     } catch (error) {
         console.error(error);
         toast(friendlyError(error, "send the summary"), { type: "error" });
@@ -336,7 +403,7 @@ async function sendWrap() {
 }
 
 async function saveDraft() {
-    try { st.wrap = readWrap(); await saveWrap(KEY, DATE, st.wrap); st.wrapDirty = false; toast("Saved for later"); }
+    try { st.wrap = readWrap(); await saveWrap(KEY, DATE, st.wrap); st.wrapDirty = false; toast(st.hw.item ? "Saved for later. Pick the homework again when you send." : "Saved for later"); }
     catch (error) { toast(friendlyError(error, "save that"), { type: "error" }); }
 }
 
@@ -352,7 +419,7 @@ function wireWrap() {
         const row = e.target.closest(".ss-did"), b = e.target.closest("[data-st]");
         if (!row || !b) return;
         st.wrap.parts[Number(row.dataset.i)].status = b.dataset.st;
-        st.wrapDirty = true; renderDid();
+        st.wrapDirty = true; renderDid(); renderHw();
     });
     $("ssDid").addEventListener("input", e => {
         const row = e.target.closest(".ss-did");
@@ -372,7 +439,24 @@ function wireWrap() {
         const name = await sbPromptName();
         if (!name) return;
         st.wrap.parts.push({ name: name.slice(0, 60), kind: "Other", mins: 0, status: "done", how: "" });
-        st.wrapDirty = true; renderDid();
+        st.wrapDirty = true; renderDid(); renderHw();
+    });
+    $("ssHw").addEventListener("click", e => {
+        const h = st.hw, row = e.target.closest("[data-item]"), who = e.target.closest("[data-hw-who]");
+        if (e.target.closest("[data-hw-all]")) { pickHomework(); return; }
+        if (e.target.closest("[data-hw-change]")) { pickHomework(true); return; }
+        if (row) {
+            const key = row.dataset.item;
+            if (h.item?.key === key) Object.assign(h, { item: null, when: null });
+            else {
+                const item = suggestAfter({ parts: st.wrap.parts, focus: $("ssFocus").value.trim() || st.existing?.focus || "", drills: h.drills }).find(i => i.key === key);
+                if (!item) return;
+                Object.assign(h, { item, when: defaultWhen(item, today) });
+            }
+            st.wrapDirty = true; renderHw();
+            document.querySelector(`#ssHw [data-item="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+        }
+        if (who) { const u = who.dataset.hwWho; h.out.has(u) ? h.out.delete(u) : h.out.add(u); st.wrapDirty = true; renderHw(); document.querySelector(`#ssHw [data-hw-who="${CSS.escape(u)}"]`)?.focus({ preventScroll: true }); }
     });
     $("ssSend").addEventListener("click", sendWrap);
     $("ssWrapSave").addEventListener("click", saveDraft);
@@ -422,6 +506,11 @@ listenForAuth(async user => {
         st.links = new Map(links.map(l => [l.clientUid, l]));
         if (wrapDoc) { st.wrap = cleanWrap({ ...wrapDoc, parts: wrapDoc.parts || [] }, g.players); st.sentAt = wrapDoc.sentAt ? Date.now() : null; }
         wireWrap();
+        // The homework step fills in quietly: starter drills, the coach's own, and what was already sent.
+        const redraw = () => { if (!$("ssWrapPane").hidden) renderHw(); };
+        starterDrills().then(d => { if (!st.hw.drills.length) { st.hw.drills = d; redraw(); } }).catch(() => {});
+        loadDrills().then(pb => { st.hw.drills = [...pb.drills.values()]; redraw(); }).catch(() => {});
+        listHomeworkIAssigned().then(list => { st.hw.sent = list; markDone(); redraw(); }).catch(() => {});
         // Lines carried from a group session into this one (only before the session itself).
         if (DATE >= today) listWraps().then(w => { st.carry = carryNotes(w, g.players.map(p => p.clientUid), DATE); renderCarry(); }).catch(() => {});
         document.querySelectorAll(".ss-tab[data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));

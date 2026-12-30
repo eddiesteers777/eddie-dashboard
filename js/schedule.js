@@ -765,7 +765,7 @@ function renderNextCard() {
     const t = localToday();
     const rel = s.date === t ? "Today" : formatDateShort(s.date);
     const plan = myPlans.find(p => planMatches(p, s)) || null;
-    const weekly = hwOpenItems().filter(h => hwProgress(h, t).kind !== "goal").slice(0, 3);
+    const weekly = hwOpenItems().filter(h => ["week", "once"].includes(hwProgress(h, t).kind)).slice(0, 3);
     const left = weekly.reduce((n, h) => { const p = hwProgress(h, t); return n + Math.max(0, p.target - p.done); }, 0);
     box.innerHTML = `
         <div class="sb-next-top"><span class="sb-kick tan">Next session \u00b7 ${escapeHtml(rel)}</span><span class="sb-chip">Booked</span></div>
@@ -820,7 +820,12 @@ function renderHomeworkRows() {
 
 async function loadHomework() {
     if (!can("homework")) return;
-    try { hwItems = await listMyHomework(); } catch (error) { console.warn("Southbound: couldn't load homework.", error); return; }
+    try { hwItems = await listMyHomework(); } catch (error) { console.warn("Southbound: couldn't load homework.", error);
+        // Say so, or an empty week reads as "nothing to practice".
+        dayEl("hwWrap").hidden = false;
+        dayEl("hwRows").innerHTML = `<a class="sb-hw-row" href="homework.html"><span class="sb-hw-main"><b>Homework didn't load</b><small>Check your connection, then open Homework.</small></span></a>`;
+        return;
+    }
     renderNextCard();
     renderHomeworkRows();
     renderProgress();

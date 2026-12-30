@@ -3,18 +3,20 @@
 
    Overview (to review, needs a nudge, this week by group, streaks),
    Players (progress per player), Library (homework already assigned,
-   one tap to assign again). Assigning reuses the Client Hub sheet and
-   assignHomework, once per player. Pure logic: js/homeworkOverview.js.
+   one tap to assign again). Assigning opens the quick sheet
+   (js/homeworkSend.js). Pure logic: js/homeworkOverview.js.
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
 import { listMyClients } from "./coachAccess.js";
 import { getProfile } from "./userProfile.js";
-import { listHomeworkIAssigned, assignHomework, markReviewed, replyToHomework } from "./homework.js";
-import { standing, progress, streak, isoOf, addDays } from "./homeworkModel.js";
-import { playerRows } from "./soccerCoachModel.js";
-import { overview, playerProgress, library, librarySkills, filterLibrary, prefillFrom } from "./homeworkOverview.js";
-import { openSheet } from "./homeworkCoach.js";
+import { listHomeworkIAssigned, markReviewed, replyToHomework } from "./homework.js";
+import { standing, progress, streak, isoOf } from "./homeworkModel.js";
+import { playerRows, todayGroups } from "./soccerCoachModel.js";
+import { overview, playerProgress, library, librarySkills, filterLibrary } from "./homeworkOverview.js";
+import { openSend } from "./homeworkSend.js";
+import { sentItem } from "./homeworkPicks.js";
+import { listRequestsForMyClients } from "./scheduling.js";
 import { esc, dueText } from "./homeworkView.js";
 import { toast, friendlyError, sbPrompt } from "./ui.js";
 
@@ -25,7 +27,7 @@ const initials = n => String(n || "?").split(/\s+/).map(w => w[0]).slice(0, 2).j
 const empty = t => `<div class="sc-empty">${esc(t)}</div>`;
 const ago = ms => { if (!ms) return "no practice yet"; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? "practiced today" : d === 1 ? "practiced yesterday" : `practiced ${d} days ago`; };
 
-const st = { tab: "overview", homework: [], rows: [], links: [], profiles: new Map(), skill: "all", search: "" };
+const st = { tab: "overview", requests: [], homework: [], rows: [], links: [], profiles: new Map(), skill: "all", search: "" };
 const standingOf = h => standing(h, today);
 const progressOf = h => progress(h, today);
 const rebuildRows = () => { st.rows = playerRows({ links: st.links, profiles: st.profiles, homework: st.homework, standingOf }); };
@@ -95,55 +97,26 @@ function show(tab) {
 }
 const refresh = () => { rebuildRows(); RENDER[st.tab](); };
 
-// Pick who gets it (everyone ticked), then the assign sheet.
-function pickPlayers(preticked = []) {
-    return new Promise(resolve => {
-        const picked = new Set(preticked);
-        const dialog = document.createElement("dialog");
-        dialog.className = "sb-dialog ss-pick";
-        const draw = () => {
-            dialog.querySelector(".ss-pick-list").innerHTML = st.rows.map(r => `<label class="sc-row hwp-pick"><input type="checkbox" data-u="${esc(r.uid)}" ${picked.has(r.uid) ? "checked" : ""}><div><b>${esc(r.name)}</b><small>${esc(r.kind)}</small></div></label>`).join("") || empty("No soccer clients yet.");
-            dialog.querySelector("[data-go]").textContent = picked.size ? `Next · ${picked.size} picked` : "Pick players";
-            dialog.querySelector("[data-go]").disabled = !picked.size;
-        };
-        dialog.innerHTML = `<form class="sb-dialog-form" method="dialog" novalidate><h2 class="sb-dialog-title" style="font-size:24px">Who is it for?</h2>
-            <div class="sc-chips"><button type="button" class="sc-chip" data-set="all">Everyone</button><button type="button" class="sc-chip" data-set="group">Group</button><button type="button" class="sc-chip" data-set="one">1-on-1</button><button type="button" class="sc-chip" data-set="none">Clear</button></div>
-            <div class="ss-pick-list"></div>
-            <div class="sb-dialog-actions"><button type="button" class="sb-btn sb-btn-tertiary" data-cancel>Cancel</button><button type="button" class="sb-btn sb-btn-primary" data-go disabled>Pick players</button></div></form>`;
-        let result = [];
-        dialog.addEventListener("change", e => { const u = e.target.dataset.u; if (u) { e.target.checked ? picked.add(u) : picked.delete(u); draw(); } });
-        dialog.addEventListener("click", e => {
-            const s = e.target.closest("[data-set]");
-            if (s) { picked.clear(); st.rows.filter(r => s.dataset.set === "all" || (s.dataset.set === "group" && r.group) || (s.dataset.set === "one" && r.one)).forEach(r => picked.add(r.uid)); draw(); }
-            if (e.target.closest("[data-go]")) { result = [...picked]; dialog.close(); }
-            if (e.target.closest("[data-cancel]")) dialog.close();
-        });
-        dialog.addEventListener("close", () => { dialog.remove(); resolve(result); });
-        document.body.append(dialog); draw(); dialog.showModal();
+// Everything goes out through the quick sheet (js/homeworkSend.js), which stays open until it's saved.
+async function send(options = {}) {
+    const emails = new Map(st.links.map(l => [l.clientUid, l.clientEmail]));
+    const presets = todayGroups(st.requests, today);
+    const result = await openSend({
+        players: st.rows.map(r => ({ uid: r.uid, name: r.name, group: r.group, one: r.one, email: emails.get(r.uid) || "" })),
+        presets, to: presets.length === 1 && !options.item ? presets[0].uids.filter(u => st.rows.some(r => r.uid === u)) : [],
+        sent: library(st.homework), ...options
     });
-}
-
-async function assignTo(uids, prefill = null) {
-    const rows = uids.map(u => st.rows.find(r => r.uid === u)).filter(Boolean);
-    if (!rows.length) return;
-    const input = await openSheet({ firstName: rows.length === 1 ? first(rows[0].name) : `${rows.length} players`, prefill: prefill ? { ...prefill, dueDate: addDays(today, 7) } : null });
-    if (!input) return;
-    const results = await Promise.allSettled(rows.map(r => assignHomework(r.uid, input)));
-    const ok = results.filter(r => r.status === "fulfilled");
-    st.homework.push(...ok.map(r => r.value));
-    refresh();
-    if (ok.length < results.length) toast(`Assigned to ${ok.length}. ${results.length - ok.length} didn't save, try those again.`, { type: "error" });
-    else toast(rows.length === 1 ? `Assigned to ${first(rows[0].name)}` : `Assigned to ${rows.length} players`);
+    if (result?.sent) { st.homework.push(...result.sent.map(x => x.hw)); refresh(); }
 }
 
 function wire() {
     document.querySelectorAll(".ss-tab[data-tab]").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
-    $("hwNew").addEventListener("click", async () => { const u = await pickPlayers(); if (u.length) assignTo(u); });
+    $("hwNew").addEventListener("click", () => send());
     $("hwBody").addEventListener("click", async e => {
         const a = e.target.closest("[data-assign]");
-        if (a) { assignTo([a.dataset.assign]); return; }
+        if (a) { send({ to: [a.dataset.assign] }); return; }
         const lib = e.target.closest("[data-lib]");
-        if (lib) { const item = library(st.homework).find(i => i.key === lib.dataset.lib); if (!item) return; const u = await pickPlayers(); if (u.length) assignTo(u, prefillFrom(item)); return; }
+        if (lib) { const item = library(st.homework).find(i => i.key === lib.dataset.lib); if (item) send({ item: sentItem(item) }); return; }
         const sk = e.target.closest("[data-skill]");
         if (sk) { st.skill = sk.dataset.skill; renderLibrary(); return; }
         const card = e.target.closest("[data-hw]");
@@ -154,7 +127,7 @@ function wire() {
             else if (e.target.closest("[data-reply]")) {
                 const name = st.rows.find(r => r.uid === hw.clientUid)?.name || "them";
                 const text = await sbPrompt(`A line ${first(name)} sees on this homework.`, { title: "Reply", defaultValue: hw.coachReply || "", multiline: true, maxLength: 300, confirmLabel: "Send" });
-                if (text == null) return;
+                if (text == null || (!text.trim() && !hw.coachReply)) return;
                 hw.coachReply = await replyToHomework(hw.id, text); hw.reviewedMs = Date.now(); refresh(); toast("Reply saved");
             }
         } catch (error) { console.error(error); toast(friendlyError(error, "save that"), { type: "error" }); }
@@ -165,9 +138,9 @@ function wire() {
 listenForAuth(async user => {
     if (!user) return;
     try {
-        const [homework, links] = await Promise.all([listHomeworkIAssigned(), listMyClients().catch(() => [])]);
+        const [homework, links, requests] = await Promise.all([listHomeworkIAssigned(), listMyClients().catch(() => []), listRequestsForMyClients().catch(() => [])]);
         await Promise.all(links.map(async l => { try { const p = await getProfile(l.clientUid); if (p) st.profiles.set(l.clientUid, p); } catch { /* left out: type unknown */ } }));
-        Object.assign(st, { homework, links });
+        Object.assign(st, { homework, links, requests });
         rebuildRows();
         wire();
         const tab = new URLSearchParams(location.search).get("tab");

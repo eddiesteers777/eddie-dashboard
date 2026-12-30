@@ -17,6 +17,7 @@ import { meets } from "./navAccess.js";
 // TODAY (with NEXT), then the week, then the coach's note, so a client
 // feels coached right under their week (premium pass, 2026-10-18).
 export const CLIENT_TODAY = Object.freeze([
+    { id: "todayHomework", requires: "homework" },            // the next soccer homework (js/todayHomework.js; hidden when none)
     { id: "todayCard", requires: "plan,sessions" },           // today's workouts / sessions, then NEXT
     { id: "weekSection", requires: "plan,sessions" },         // this week, one line a day (busy days only without a plan)
     { id: "coachCardSection", requires: "updates,profile" },  // From Your Coach: check-in, updates, notes ("waiting for approval")

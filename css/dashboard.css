@@ -1078,3 +1078,18 @@ body.page-today .eos-today-hero > div:first-child{flex:1 1 0}
 
 .eos-today-rest strong{display:block;color:var(--text);font-weight:650}
 .eos-today-rest strong + span{display:block}
+
+/* Your homework, on a client's Today (js/todayHomework.js) */
+.thw-off{ display:none !important; }
+.thw{ display:flex; align-items:center; gap:14px; }
+.thw-main{ flex:1; min-width:0; }
+.thw-main h2{ margin:5px 0 4px; font:800 24px/1 var(--font-display); text-transform:uppercase; letter-spacing:.01em; }
+.thw-main p{ margin:0; color:var(--text-secondary); font-size:14px; line-height:1.45; }
+.thw-k{ font:600 11px var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
+.thw .sb-btn{ flex:0 0 auto; min-height:46px; }
+.thw-reply{ margin:12px 0 0 !important; padding-left:12px; border-left:2px solid var(--gold); }
+.thw a:not(.sb-btn), .thw-reply a{ color:inherit; } .thw-reply a{ text-decoration:none; }
+.today-col > .thw-off{ display:none !important; }
+/* The phone layout strips today cards bare; this one keeps its card. */
+html body #todayHomework:not(.thw-off){ padding:16px 18px !important; margin:0 0 18px !important; border-radius:var(--sb-r-lg,18px) !important; }
+.thw-main p a{ white-space:nowrap; }

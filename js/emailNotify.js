@@ -256,6 +256,19 @@ export function sendSessionSummaryEmail({ clientEmail, clientName, coachName, da
     });
 }
 
+// Coach sent homework (js/homeworkDeliver.js). It goes to the account's email,
+// which is the parent's for a kid. `text` is the drill, how often and by when.
+export function sendHomeworkEmail({ clientEmail, clientName, coachName, text }) {
+    return clientUpdate({
+        toEmail: clientEmail,
+        toName: clientName,
+        subject: "New soccer homework",
+        headline: `${coachName || "Your coach"} sent new homework.`,
+        details: text || "",
+        page: "homework.html"
+    });
+}
+
 // Coach asked the client to check some profile answers (Client Hub).
 export function sendProfileAskEmail({ clientEmail, clientName, coachName, items = [] }) {
     return clientUpdate({

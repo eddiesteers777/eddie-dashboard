@@ -1,0 +1,68 @@
+/* ==========================================
+   Southbound — the quick homework sheet (js/homeworkSend.js) and the
+   homework step in Wrap up (js/soccerSession.js). Phone: a sheet from the
+   bottom, send button always in reach. Computer: a normal dialog.
+========================================== */
+
+.hs-dialog [hidden], .hs-wrap [hidden]{ display:none !important; }
+.hs-dialog{ width:min(520px, calc(100vw - 32px)); overflow:hidden; }
+.hs-sheet{ display:flex; flex-direction:column; max-height:calc(100dvh - 48px); }
+.hs-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 10px 6px 20px; }
+.hs-head h2{ font:800 26px/1 var(--font-display); text-transform:uppercase; letter-spacing:.01em; outline:none; }
+.hs-x{ flex:0 0 44px; width:44px; height:44px; display:grid; place-items:center; border:0; background:none; color:var(--text-secondary); cursor:pointer; }
+.hs-x svg{ width:20px; height:20px; }
+.hs-body{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 20px 8px; }
+.hs-foot{ flex:0 0 auto; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px 20px calc(16px + env(safe-area-inset-bottom)); border-top:1px solid var(--border); }
+.hs-foot > div:empty{ display:none; }
+.hs-go{ width:100%; min-height:50px; }
+.hs-err{ margin:0; color:var(--red); font-size:14px; }
+.hs-k{ font:600 11px var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--text-secondary); }
+.hs-lead{ margin:0 0 14px; color:var(--text-secondary); font-size:15px; line-height:1.5; }
+.hs-none{ margin:0; padding:14px 0; color:var(--text-secondary); font-size:14px; }
+
+.hs-skills, .hs-chips{ display:flex; gap:8px; }
+.hs-skills{ flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
+.hs-skills .hs-chip{ padding:0 12px; }
+.hs-chips{ overflow-x:auto; scrollbar-width:none; margin:6px -20px 0; padding:0 20px; }
+.hs-chips.hs-names{ flex-wrap:wrap; max-height:148px; overflow-y:auto; }
+.hs-chip{ flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:99px; border:1px solid var(--border); background:transparent; color:var(--text); font:600 14px var(--font-body); cursor:pointer; }
+.hs-chip.on{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+.hs-search{ margin-bottom:6px; }
+
+.hs-row{ display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:9px 2px; border:0; border-top:1px solid var(--border); background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.hs-list .hs-row:first-child{ border-top:0; }
+.hs-main{ flex:1; min-width:0; }
+.hs-main b{ display:block; font-size:16px; line-height:1.3; }
+.hs-main small{ display:block; margin-top:1px; color:var(--text-secondary); font-size:13px; }
+.hs-tick, .hs-plus{ flex:0 0 26px; width:26px; height:26px; display:grid; place-items:center; border-radius:50%; border:1.5px solid var(--text-secondary); color:transparent; }
+.hs-tick svg, .hs-plus svg{ width:14px; height:14px; }
+.hs-plus{ border-style:dashed; color:var(--text-secondary); }
+.hs-row.on .hs-tick{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+.hs-tag{ flex:0 0 auto; font:600 11px var(--font-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--gold); }
+
+.hs-line{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:15px; }
+.hs-line button{ min-width:44px; min-height:44px; padding:0 4px; border:0; background:none; color:var(--primary); font:600 15px var(--font-body); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.hs-details{ display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.hs-seg{ display:flex; gap:4px; }
+.hs-seg button{ flex:1; min-width:0; min-height:44px; padding:0; border:1px solid var(--border); border-radius:var(--sb-r-sm,8px); background:none; color:var(--text); font:600 14px var(--font-body); cursor:pointer; }
+.hs-seg button.on{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+.hs-field{ display:grid; gap:4px; font-size:13px; color:var(--text-secondary); }
+
+.hs-fam{ display:flex; align-items:center; gap:12px; min-height:62px; padding:8px 0; border-top:1px solid var(--border); }
+.hs-av{ flex:0 0 36px; width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:rgba(var(--sb-mist-rgb),.16); font-weight:700; }
+.hs-fam .sb-btn{ flex:0 0 auto; min-height:44px; }
+
+/* Wrap up */
+.hs-wrap .hs-chips{ flex-wrap:wrap; margin:6px 0 0; padding:0; }
+.hs-wrap .hs-chip.out{ text-decoration:line-through; color:var(--text-secondary); }
+#ssFams .clients-section-title{ margin:0; outline:none; }
+.hs-wrap .hs-more{ justify-self:start; min-height:44px; }
+
+@media (min-width:601px){ .hs-chips{ flex-wrap:wrap; } }
+@media (max-width:600px){
+    .hs-dialog{ width:100vw; max-width:none; margin:auto 0 0; border-radius:20px 20px 0 0; border-width:1px 0 0; max-height:92dvh; }
+    .hs-sheet{ max-height:92dvh; }
+    /* Changing how often: only the chosen drill stays, so the options fit a small phone. */
+    .hs-sheet.is-details :is(.hs-skills, .hs-search, .hs-row:not(.on)){ display:none !important; }
+    .hs-sheet.is-details .hs-row{ border-top:0; }
+}
