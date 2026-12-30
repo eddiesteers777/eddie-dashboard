@@ -32,12 +32,12 @@ export function prepSummary({ sessions = [], homework = [], today = "", standing
     return { next, last, skills, behind };
 }
 
-// A few solo-friendly drills for what they are working on, skipping ones already assigned.
+// A few drills one kid can do alone for what they are working on, skipping ones already assigned.
 export function suggestDrills(drills = [], skills = [], assignedTitles = [], limit = 4) {
     const have = new Set(assignedTitles.map(t => String(t).toLowerCase()));
     const topics = [...new Set(skills.flatMap(s => TOPICS_FOR_SKILL[s] || []))];
     const wanted = topics.length ? topics : GENERAL;
-    const pool = drills.filter(d => (d.minPlayers || 1) <= 2 && !have.has(String(d.name).toLowerCase()));
+    const pool = drills.filter(d => (d.minPlayers || 1) <= 1 && !have.has(String(d.name).toLowerCase()));
     const out = [];
     // Round-robin over the wanted topics so one skill doesn't crowd out the rest.
     const lists = wanted.map(t => pool.filter(d => d.topic === t));

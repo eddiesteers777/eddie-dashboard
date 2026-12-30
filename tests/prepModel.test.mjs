@@ -31,7 +31,7 @@ const drills = [
 ];
 test("suggestions: solo-friendly, on their skills, mixed across topics, not already assigned", () => {
     const s = suggestDrills(drills, ["Passing", "Dribbling"], ["wall passes"], 3).map(d => d.name);
-    assert.deepEqual(s, ["Pass and move", "Cone weave", "Dribble gates"]);
-    assert.ok(!suggestDrills(drills, ["Passing"], []).some(d => d.minPlayers > 2));
+    assert.deepEqual(s, ["Cone weave", "Dribble gates"]);
+    assert.ok(!suggestDrills(drills, ["Passing"], []).some(d => d.minPlayers > 1));
     assert.ok(suggestDrills(drills, [], []).length > 0);
 });

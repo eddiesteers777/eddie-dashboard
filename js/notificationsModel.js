@@ -4,12 +4,13 @@
    What needs the client's attention right now, built from the same lists
    the Today "From Your Coach" card reads (js/coachCard.js): a plan waiting
    for "Got it", unread messages, unread updates, a weekly check-in that is
-   due, and a coach reply to one. Nothing new is stored: the count goes down
+   due, a coach reply to one, and new homework. Nothing new is stored: the count goes down
    when the client reads the thing, on its own page.
 ========================================== */
 
 import { checkinRows } from "./todayGlance.js";
 import { unreadFor } from "./messageThread.js";
+import { isNewHomework, isFreshReply } from "./homeworkModel.js";
 import { awaitingAck, noticeVersionOf } from "./planWindow.js";
 
 // A line of someone's words, shortened, with reaction codes (":sb_high_five:") taken out.
@@ -26,7 +27,7 @@ export function localIso(date = new Date()) {
 //   plans, messages, updates, checkins: the client's own lists
 //   today: "YYYY-MM-DD"; hasCoach / canCheckins: from the account
 // Returns [{ id, icon, title, detail, link }]
-export function notificationItems({ plans = [], messages = [], updates = [], checkins = [], today = localIso(), hasCoach = false, canCheckins = false } = {}) {
+export function notificationItems({ plans = [], messages = [], updates = [], checkins = [], homework = [], now = Date.now(), today = localIso(), hasCoach = false, canCheckins = false } = {}) {
     const items = [];
 
     for (const plan of plans.filter(awaitingAck)) {
@@ -62,6 +63,11 @@ export function notificationItems({ plans = [], messages = [], updates = [], che
             link: "updates.html"
         });
     }
+
+    // New homework until it's practiced, and a coach's reply on one until the next practice.
+    const fresh = homework.filter(h => isNewHomework(h, now));
+    if (fresh.length) items.push({ id: "homework", icon: "target", title: fresh.length === 1 ? "New homework" : `${fresh.length} new homework drills`, detail: words(fresh.map(h => h.title).join(", ")), link: fresh.length === 1 ? `homework.html#${encodeURIComponent(fresh[0].id)}` : "homework.html" });
+    for (const h of homework.filter(h => isFreshReply(h, now))) items.push({ id: `homework-reply:${h.id}`, icon: "target", title: `Your coach replied on ${h.title}`, detail: words(h.coachReply), link: `homework.html#${encodeURIComponent(h.id)}` });
 
     // Only the check-in rows that ask for something: one due now, or a reply. "Due Sunday" and "sent" are not news.
     if (hasCoach && canCheckins) {

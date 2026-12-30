@@ -23,6 +23,15 @@ export function upcomingSessions(requests = [], today = "", limit = 6) {
     return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime).localeCompare(String(b.startTime))).slice(0, limit);
 }
 
+// Today's sessions as send-to groups: [{ label, uids }].
+export function todayGroups(requests = [], today = "") {
+    return upcomingSessions(requests, today, 20).filter(s => s.date === today).map((s, _, all) => {
+        const [h, m] = String(s.startTime || "").split(":").map(Number);
+        const at = all.length > 1 && s.startTime ? ` ${h % 12 || 12}:${String(m).padStart(2, "0")}` : "";
+        return { label: s.players.length > 1 ? `Today's group${at}` : `Today's player${at}`, uids: [...new Set(s.players.map(p => p.clientUid).filter(Boolean))] };
+    });
+}
+
 export const waitingRequests = (requests = []) => (requests || []).filter(r => r?.status === "requested");
 
 // Homework with practices logged since the coach last reviewed it.

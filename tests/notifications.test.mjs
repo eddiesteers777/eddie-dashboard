@@ -46,3 +46,17 @@ test("a coach reply to a check-in is news; 'sent' is not", () => {
     assert.equal(reply[0].id, "checkin-reply");
     assert.equal(reply[0].detail, "Good week.");
 });
+
+test("new homework shows until it's practiced; a reply shows until the next practice", () => {
+    const now = Date.UTC(2026, 11, 30, 18), day = 864e5;
+    const hw = (o = {}) => ({ id: "h1", title: "Wall passes", status: "active", logs: [], createdMs: now - day, coachReply: "", reviewedMs: 0, ...o });
+    const get = homework => notificationItems({ today: "2026-12-30", now, homework });
+    assert.deepEqual(get([hw()]).map(i => [i.title, i.detail, i.link]), [["New homework", "Wall passes", "homework.html#h1"]]);
+    assert.equal(get([hw(), hw({ id: "h2" })])[0].title, "2 new homework drills");
+    assert.deepEqual(get([hw({ logs: [{ at: now }] })]), []);
+    assert.deepEqual(get([hw({ createdMs: now - 5 * day })]), [], "old homework isn't news");
+    assert.deepEqual(get([hw({ status: "archived" })]), []);
+    const replied = { logs: [{ at: now - 2 * day }], coachReply: "Good left foot.", reviewedMs: now - day };
+    assert.equal(get([hw(replied)])[0].detail, "Good left foot.");
+    assert.deepEqual(get([hw({ ...replied, logs: [{ at: now }] })]), [], "practiced since");
+});

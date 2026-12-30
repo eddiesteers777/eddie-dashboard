@@ -161,7 +161,7 @@ function selectTab(name) {
     }
     if (name === "homework" && !homeworkMounted && record) {
         homeworkMounted = true;
-        import("./homeworkCoach.js").then(({ mountHomework }) => mountHomework($("hubHomework"), { clientUid, firstName: firstName(), sessions: sessionList(record.requests || [], isoDate(new Date())) }));
+        import("./homeworkCoach.js").then(({ mountHomework }) => mountHomework($("hubHomework"), { clientUid, firstName: firstName(), email: record.profile?.email || record.link?.clientEmail || "", sessions: sessionList(record.requests || [], isoDate(new Date())) }));
     }
     if (name === "messages" && !messagesMounted && record) {
         messagesMounted = true;

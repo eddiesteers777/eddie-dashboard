@@ -176,20 +176,24 @@ function showDetail(id) {
 async function openAssign(d, board) {
     let links = [], mod = null;
     try {
-        const [ca, hw] = await Promise.all([import("../coachAccess.js"), import("../homework.js")]);
+        const [ca, hw] = await Promise.all([import("../coachAccess.js"), import("../homeworkDeliver.js")]);
         mod = hw; links = await ca.listMyClients();
+        // Soccer players only; a profile that won't load stays in the list.
+        const [{ getProfile }, { hasSoccerService }] = await Promise.all([import("../userProfile.js"), import("../services.js")]);
+        const soccer = await Promise.all(links.map(l => getProfile(l.clientUid).then(p => !p || hasSoccerService(p.services), () => true)));
+        links = links.filter((_, i) => soccer[i]);
     } catch { return toast("Couldn't reach your clients. Check your connection."); }
-    if (!links.length) { const { sbAlert } = await import("../ui.js"); return sbAlert("Link a client first (Clients), then you can send them drills.", { title: "No clients yet" }); }
+    if (!links.length) { const { sbAlert } = await import("../ui.js"); return sbAlert("A client with a soccer service shows up here. Then you can send them drills.", { title: "No soccer players yet" }); }
     const dlg = $("assign"); dlg.replaceChildren();
-    let pick = links[0].clientUid;
+    const picked = new Set(links.length === 1 ? [links[0].clientUid] : []);
     const e = (tag, cls, text) => h(tag, cls, text);
     const field = (label, el) => { const l = e("label"); l.append(label, el); return l; };
     dlg.append(e("h2", "", "Assign as homework"));
     const who = e("div", "gm-squad");
-    const chips = links.map(l => { const b = e("button", "gm-chip", (l.clientName || "Client").split(" ")[0]); b.type = "button"; b.onclick = () => { pick = l.clientUid; sync(); }; who.append(b); return [b, l.clientUid]; });
-    const sync = () => chips.forEach(([b, u]) => { b.classList.toggle("on", u === pick); b.setAttribute("aria-pressed", String(u === pick)); });
+    const chips = links.map(l => { const b = e("button", "gm-chip", (l.clientName || "Client").split(" ")[0]); b.type = "button"; b.onclick = () => { picked.has(l.clientUid) ? picked.delete(l.clientUid) : picked.add(l.clientUid); sync(); }; who.append(b); return [b, l.clientUid]; });
+    const sync = () => chips.forEach(([b, u]) => { b.classList.toggle("on", picked.has(u)); b.setAttribute("aria-pressed", String(picked.has(u))); });
     sync();
-    const lbl = e("p", "pb-hint", "Who is it for"); dlg.append(lbl, who);
+    const lbl = e("p", "pb-hint", "Who is it for? Tap one or more."); dlg.append(lbl, who);
     const title = e("input"); title.maxLength = 100; title.value = d.name;
     const cad = e("select"); [["weekly", "Weekly"], ["daily", "Daily"], ["once", "Once"]].forEach(([v, t]) => cad.add(new Option(t, v)));
     const per = e("input"); per.type = "number"; per.min = 1; per.max = 7; per.value = 3; per.inputMode = "numeric";
@@ -216,16 +220,19 @@ async function openAssign(d, board) {
     const cancel = e("button", "pb-btn", "Cancel"); cancel.type = "button"; cancel.onclick = () => dlg.close();
     const go = e("button", "pb-btn pb-primary", "Assign"); go.type = "button";
     go.onclick = async () => {
+        if (!picked.size) return toast("Pick a player first.");
+        if (due.value && due.value < todayIso()) return toast("That due date has passed. Pick today or later.");
         go.disabled = true;
-        try {
-            await mod.assignHomework(pick, { ...HW.assignmentFor(d, { diagram: withPic ? token : "", due: due.value, cadence: cad.value, timesPerWeek: Number(per.value) }), title: title.value, note: note.value });
-            const name = links.find(l => l.clientUid === pick)?.clientName?.split(" ")[0] || "them";
-            dlg.close(); toast(`Assigned to ${name}`);
-        } catch (err) {
-            go.disabled = false;
-            const { friendlyError, toast: t2 } = await import("../ui.js");
-            t2(friendlyError(err, "assign that"));
+        const players = links.filter(l => picked.has(l.clientUid)).map(l => ({ uid: l.clientUid, name: l.clientName, email: l.clientEmail }));
+        const result = await mod.deliverHomework(players, { ...HW.assignmentFor(d, { diagram: withPic ? token : "", due: due.value, cadence: cad.value, timesPerWeek: Number(per.value) }), title: title.value, note: note.value });
+        go.disabled = false;
+        if (result.failed.length) {
+            // Only the ones that didn't go stay picked.
+            picked.clear(); result.failed.forEach(p => picked.add(p.uid)); sync();
+            const { friendlyError } = await import("../ui.js");
+            return toast(result.sent.length ? `Sent to ${result.sent.length}. ${result.failed.length} didn't go, try again.` : friendlyError(result.error, "send that"));
         }
+        dlg.close(); toast(mod.deliveredText(result, players.map(p => p.name)));
     };
     foot.append(cancel, go); dlg.append(foot);
     $("detail").close(); dlg.showModal();

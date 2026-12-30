@@ -79,6 +79,16 @@ export function weekStart(iso) { const d = parse(iso); d.setDate(d.getDate() - (
 // ---- progress ----
 const logDays = hw => new Set((hw.logs || []).map(l => l.date));
 
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+// The day it was given (local), or "" for older data without one.
+const givenOn = hw => hw.createdDate || (hw.createdMs ? isoOf(new Date(hw.createdMs)) : "");
+// Weekly and daily work is over the day after it was due.
+export const hasEnded = (hw, today) => Boolean((hw.cadence === "weekly" || hw.cadence === "daily") && hw.dueDate && hw.dueDate < today);
+function lastWindowStart(hw) {
+    const week = addDays(hw.dueDate, -6), given = givenOn(hw);
+    return given > week && given <= hw.dueDate ? given : week;
+}
+
 // What "done" means this week, for the assignment's cadence.
 export function targetPerWeek(hw) {
     if (hw.cadence === "daily") return 7;
@@ -97,9 +107,17 @@ export function progress(hw, today) {
     if (hw.cadence === "once") {
         return { kind: "once", done: total ? 1 : 0, target: 1, complete: total > 0, today: logs.some(l => l.date === today), label: total ? "Done" : "Not yet" };
     }
+    const target = targetPerWeek(hw);
+    // Past its due date it stops asking for a new week: what counts is the last seven days before it was due
+    // (or since it was given), plus anything logged late. Kind "past", so week totals leave it out.
+    if (hasEnded(hw, today)) {
+        const from = lastWindowStart(hw);
+        const days = new Set((hw.logs || []).filter(l => l.date >= from && l.date <= today).map(l => l.date)).size;
+        const want = Math.min(target, daysBetween(from, hw.dueDate) + 1);
+        return { kind: "past", done: days, target: want, complete: days >= want, today: logDays(hw).has(today), label: `${days} of ${want}, was due` };
+    }
     const start = weekStart(today), end = addDays(start, 6);
     const thisWeek = new Set((hw.logs || []).filter(l => l.date >= start && l.date <= end).map(l => l.date)).size;
-    const target = targetPerWeek(hw);
     return { kind: "week", done: thisWeek, target, complete: thisWeek >= target, today: logDays(hw).has(today), label: `${thisWeek} of ${target} this week` };
 }
 
@@ -110,8 +128,12 @@ export function standing(hw, today) {
     if (p.complete) return "done";
     if (hw.dueDate && hw.dueDate < today && hw.cadence === "once") return "overdue";
     if (p.kind === "week" && hw.cadence !== "once") {
-        const dayOfWeek = ((parse(today).getDay() + 6) % 7) + 1; // Mon=1..Sun=7
-        const expected = Math.floor(p.target * dayOfWeek / 7);
+        // Fair share of the target for the days already gone (today isn't over yet), counted from the day
+        // it was given, so work sent on a Wednesday doesn't start out behind.
+        const monday = weekStart(today), given = givenOn(hw);
+        const from = given > monday && given <= today ? given : monday;
+        const window = daysBetween(from, addDays(monday, 6)) + 1;
+        const expected = Math.floor(p.target * (window / 7) * (daysBetween(from, today) / window));
         return p.done >= expected ? "on-track" : "behind";
     }
     if (hw.dueDate && hw.dueDate < today) return "overdue";
@@ -174,14 +196,17 @@ export function cleanAssignment(input = {}) {
     };
 }
 
-export function validAssignment(a) {
+// `today` (optional): new homework can't be due in the past.
+export function validAssignment(a, today = "") {
     if (!a.title) return "Give it a title.";
     if (a.cadence === "goal" && !a.goal) return "Set the goal number.";
+    if (today && a.dueDate && a.dueDate < today) return "That due date has passed. Pick today or later.";
     return "";
 }
 
 export function cleanLog({ date, count = null, feel = "", note = "" } = {}, now = Date.now()) {
-    const n = Math.round(Number(count));
+    // Left blank is "no count", not zero.
+    const n = count == null || count === "" ? NaN : Math.round(Number(count));
     return {
         date: /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : isoOf(new Date(now)),
         count: Number.isFinite(n) && n >= 0 && n <= 100000 ? n : null,
@@ -196,4 +221,28 @@ export function sortForClient(list, today) {
     const rank = hw => { const p = progress(hw, today); return p.complete ? 3 : p.today ? 2 : 1; };
     return [...list].filter(h => h.status !== "archived").sort((a, b) =>
         rank(a) - rank(b) || String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999")) || (a.createdMs || 0) - (b.createdMs || 0));
+}
+
+// "due Jan 6", or "was due Jan 6" once it has passed. `fmt` turns the date into words.
+export const dueLabel = (hw, today, fmt) => (!hw?.dueDate ? "" : `${hw.dueDate < today ? "was due" : "due"} ${fmt(hw.dueDate)}`);
+
+const RECENT = 3 * 864e5;
+// New homework nobody has practiced yet, given in the last three days.
+export const isNewHomework = (hw, now = Date.now()) => hw?.status !== "archived" && !(hw?.logs || []).length && Boolean(hw?.createdMs) && now - hw.createdMs < RECENT;
+// The coach's reply, until the next practice is logged (or three days).
+export const isFreshReply = (hw, now = Date.now()) => hw?.status !== "archived" && Boolean(hw?.coachReply) && Boolean(hw.reviewedMs) && now - hw.reviewedMs < RECENT
+    && !(hw.logs || []).some(l => (l.at || 0) > hw.reviewedMs);
+
+/**
+ * The one homework to put on a client's Today: open, not practiced today, not long past its date.
+ * Returns { hw, fresh, label, more, reply } or null. `reply` = { title, text } of a new coach reply.
+ */
+export function homeworkForToday(list = [], today = "", now = Date.now()) {
+    const old = addDays(today, -7);
+    const open = sortForClient(list, today).filter(h => { const p = progress(h, today); return !p.complete && !p.today && !(h.dueDate && h.dueDate < old); });
+    const said = list.filter(h => isFreshReply(h, now)).sort((a, b) => b.reviewedMs - a.reviewedMs)[0];
+    const reply = said ? { id: said.id, title: said.title, text: said.coachReply } : null;
+    // Something just given goes first, so the family sees it the day it arrives.
+    const hw = open.find(h => isNewHomework(h, now)) || open[0] || null;
+    return hw || reply ? { hw, fresh: hw ? isNewHomework(hw, now) : false, label: hw ? progress(hw, today).label : "", more: Math.max(0, open.length - 1), reply } : null;
 }

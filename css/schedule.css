@@ -614,6 +614,7 @@ a.sched-ev:hover{ background:rgba(236,230,212,.14); }
 .sc-cols{ display:grid; gap:0 18px; }
 @media (min-width:901px){ .sc-cols{ grid-template-columns:1fr 1fr; } }
 .sc-block{ margin:0 0 22px; }
+html.al-light .sc-page > p > .sc-more{ color:var(--sb-ink-link); }
 .sc-more{ font-size:13px; color:var(--primary); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }
 html.al-light .sc-block > .sb-sec-row .sc-more{ color:var(--sb-ink-link); }
 .sc-list{ display:flex; flex-direction:column; gap:8px; }
