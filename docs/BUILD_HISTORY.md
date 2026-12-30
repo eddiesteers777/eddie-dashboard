@@ -1092,6 +1092,18 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Not faults: smoke's "covered buttons" on Today is the opening splash; the home page's dark first screen is the scroll opening (2026-10).
 - Left alone: axe `label-content-name-mismatch` on day buttons and player tiles. Their spoken names are fuller than the short text on them, and each starts with or holds the main word.
 
+## 2026-12-30: booking a session, audit fixes (branch `claude/project-thread-6ebwfg`, no rules change)
+
+- Days off: `datedTimes` takes `blackoutDates`, so a client is no longer offered a time on the coach's day off; the request form refuses one and `approveRequest` throws `day-off`.
+- `clientSessions().next` is the next session still on. A session the coach cancelled no longer shows as "Next session, Booked".
+- Reschedule keeps the old booking until the new request is sent ("Don't move it" backs out). The start date can't be in the past or on another weekday (`startDateProblem`).
+- Freed spots open again when the coach opens the dashboard or Soccer page, or cancels in the Client Hub (`syncSlotBookings`, never from an offline copy).
+- New emails on the two existing EmailJS templates: sign-up waiting (coach), booked session cancelled by a client (coach), account approved (client), session cancelled by the coach (client). Booking emails now carry the date.
+- Still open: the audit's other findings and the mock-ups are in `/mnt/project-files/booking/2026-12-30/`.
+- Checked in Chromium with made-up data at 390px (day off, cancelled next session, reschedule, date checks). Not run: a real iPhone, a real email, rules tests, full a11y.
+
+**Booking, option A (2026-12-30, RULES CHANGED, branch only until Eddie's "push it"):** Eddie picked "Group card, then open times". Built the family screen, one-tap approve with Undo, Offer a time, one-date group sessions with place, price, ages and what to bring, the player's name on a booking, "Tell me when there's a date", add to calendar and directions, and a public list of posted group sessions for the website. Details in `docs/APP_REFERENCE.md` "Booking a session: group card, then open times". The parent Get started form (no Google sign-in) belongs to the website branch.
+
 **Sending soccer homework (2026-12-30, no rules change):** Eddie picked "A after sessions, B everywhere else" from the homework audit mock-ups.
 - Homework step in Wrap up, one quick sheet in place of the long form, an email per family, a Today card and bell items for clients, and a "Text link" row per family after a send.
 - Fixed: a failed send lost what was typed; offline sends were silent and could double; new weekly work said Behind on day one and never ended; a blank count saved as 0; the finish message and several labels were unreadable in the Day look; a failed load said "No homework yet"; phone Back left Homework; the finish greeted the parent instead of the kid; the Playbook drill dialog picked the first client by itself.
@@ -1100,7 +1112,7 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 ## 2026-12-30: soccer-first public site (branch soccer-first-home, waiting on "push it", no rules change)
 - Eddie wants the public site ready to advertise before summer: simple, mainly soccer, an Upcoming events banner, his photo, free soccer photos, the scroll film kept. He picked "Build the rest" for the 18 ranked fixes on 2026-12-30.
 - **Home:** banner, headline readable before scrolling, his photo and facts, two ways to train, homework photo. **Get started:** a five-screen soccer request that sends without an account. **Soccer:** what and where in the headline over a new photo, steps that match, times and price card per kind. **About:** his photo and a true bio. **Packages:** soccer first, no "Most Popular", readable price note. **Contact:** "My child" and soccer first. **Coaching:** running and strength only, icons fixed, the example week shortened behind a drop-down. **Everywhere:** soccer-first menu and footer, one soccer share picture, search titles and business details, a 404 page, bigger small links, Terms and Privacy brought up to date.
-- **Later the same day:** the booking screens were built (branch claude/project-thread-6ebwfg), so the scrolling phone now shows booking a session, and the banner reads the group sessions posted there (`publicSessions`). Go live order: booking first, then its rules paste, then this branch.
+- **Later the same day:** the booking screens went live, so the scrolling phone now shows booking a session, and the banner reads the group sessions posted there (`publicSessions`). The banner needs booking's rules paste; until then it says the date is coming.
 - Kept: running and strength pages and tools, personal invite links.
 - **Waiting on Eddie:** ages, price and session length, usual field and days, group size, rain plan and what to bring, the first group date; whether 5- and 10-session packs and monthly groups are really offered.
 - Tested: soccer request on phone, small phone and computer with saving mocked (send, failed send, back, forward, leave), every changed page at 390 and 1280, the banner with a made-up session, a refusal and nothing posted. Not tested: a real iPhone, a real save and email, Google sign-in.

@@ -132,5 +132,13 @@ test("the client's Schedule: coming up, past with notes, waiting, recently turne
     assert.deepEqual(c.declined.map(x => x.id), ["d1"], "an old no isn't news");
     assert.equal(c.attendance.line, "Attended 1 of 2 · 1 no-show · 1 cancelled");
     assert.equal(clientSessions([r], TODAY, { pastLimit: 1 }).past.length, 1);
-    assert.deepEqual(clientSessions([], TODAY), { upcoming: [], past: [], waiting: [], declined: [], attendance: attendance([]) });
+    assert.deepEqual(clientSessions([], TODAY), { upcoming: [], past: [], waiting: [], declined: [], attendance: attendance([]), next: null });
+});
+
+test("a session the coach cancelled is never the next session", () => {
+    const requests = attachLogs([{ id: "b1", status: "approved", dates: ["2026-10-06", "2026-10-13"], startTime: "17:00" }],
+        [{ bookingId: "b1", date: "2026-10-06", status: "cancelled" }]);
+    const s = clientSessions(requests, "2026-10-05");
+    assert.equal(s.upcoming[0].date, "2026-10-06");
+    assert.equal(s.next.date, "2026-10-13");
 });

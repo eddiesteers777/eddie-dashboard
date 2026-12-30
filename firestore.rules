@@ -819,6 +819,23 @@ service cloud.firestore {
           && request.resource.data.status in ["approved", "denied", "cancelled"]
           && onlyChanges(["status", "coachNote", "respondedAt"]))
         ||
+        // The coach undoes an approval: it goes back to waiting (2026-12-30).
+        (request.auth.uid == resource.data.coachUid
+          && resource.data.status == "approved"
+          && request.resource.data.status == "requested"
+          && onlyChanges(["status", "coachNote", "respondedAt"]))
+        ||
+        // The coach can't make it but offers another open time.
+        (request.auth.uid == resource.data.coachUid
+          && resource.data.status == "requested"
+          && request.resource.data.status == "denied"
+          && onlyChanges(["status", "coachNote", "respondedAt", "offer"])
+          && request.resource.data.offer is map
+          && request.resource.data.offer.keys().hasOnly(["slotId", "date"])
+          && request.resource.data.offer.keys().hasAll(["slotId", "date"])
+          && request.resource.data.offer.slotId is string && request.resource.data.offer.slotId.size() <= 60
+          && request.resource.data.offer.date is string && request.resource.data.offer.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        ||
         // The client can only cancel their own request.
         (request.auth.uid == resource.data.clientUid
           && request.resource.data.status == "cancelled"
@@ -826,6 +843,32 @@ service cloud.firestore {
       );
 
       allow delete: if false;
+    }
+
+    // Group sessions the admin coach put on the website (2026-12-30,
+    // js/scheduling.js publishSession). Anyone can read them, signed in or
+    // not, so only these fields fit: never who is booked, just spots left.
+    function validPublicSession(d) {
+      return d.keys().hasOnly(["coachUid", "title", "date", "startTime", "endTime", "place", "ages", "price", "bring", "capacity", "spotsLeft", "updatedAt"])
+        && d.keys().hasAll(["coachUid", "title", "date", "startTime", "endTime", "place", "ages", "price", "bring", "capacity", "spotsLeft", "updatedAt"])
+        && d.coachUid == request.auth.uid
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.startTime is string && d.startTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && d.endTime is string && d.endTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && d.place is string && d.place.size() <= 120
+        && d.ages is string && d.ages.size() <= 40
+        && d.price is string && d.price.size() <= 40
+        && d.bring is string && d.bring.size() <= 120
+        && d.capacity is int && d.capacity >= 2 && d.capacity <= 200
+        && d.spotsLeft is int && d.spotsLeft >= 0 && d.spotsLeft <= d.capacity
+        && d.updatedAt == request.time;
+    }
+    match /publicSessions/{eventId} {
+      allow read: if true;
+      allow create: if isAdminCoach() && validPublicSession(request.resource.data);
+      allow update: if isAdminCoach() && resource.data.coachUid == request.auth.uid && validPublicSession(request.resource.data);
+      allow delete: if isAdminCoach() && (resource == null || resource.data.coachUid == request.auth.uid);
     }
 
     // Waitlist for a full session date (Phase D, js/scheduling.js). A client

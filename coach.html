@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/clients.css">
     <link rel="stylesheet" href="css/coach.css">
+    <link rel="stylesheet" href="css/booking.css">
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
@@ -54,6 +55,10 @@
 
             <div class="coach-cols">
                 <div class="coach-col coach-col-main">
+            <section id="coachRequestsWrap" class="bk-inbox-wrap" aria-labelledby="coachRequestsTitle" hidden>
+                <h2 class="clients-section-title" id="coachRequestsTitle"></h2>
+                <div id="coachRequests" class="bk-inbox"></div>
+            </section>
             <section class="coach-focus" id="coachFocus" aria-live="polite" hidden></section>
             <section class="coach-queue" aria-labelledby="coachQueueTitle">
                 <h2 class="sr-only" id="coachQueueTitle">Who needs you today</h2>

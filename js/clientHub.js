@@ -1632,8 +1632,18 @@ function sessionHistoryForPackage(currentSession) {
 
 async function saveLog(s, fields) {
     const { saveSessionLog } = await import("./sessionLogs.js");
+    const wasOff = CANCELLED.includes(s.log?.status);
     const log = await saveSessionLog({ bookingId: s.bookingId, date: s.date, clientUid, ...fields });
     setLog(s, log);
+    if (CANCELLED.includes(fields.status) && s.date >= isoDate(new Date())) {
+        // Free the spot for other clients now, and tell this one.
+        import("./scheduling.js").then(m => m.syncSlotBookings()).catch(error => console.warn("Southbound: couldn't free that time.", error));
+        if (!wasOff) import("./emailNotify.js").then(m => m.sendSessionCancelledEmail({
+            clientEmail: record.profile?.email || record.link?.clientEmail, clientName: firstName(), coachName: record.link?.coachName || "",
+            date: s.date, sessionType: SESSION_TYPES.find(t => t.value === s.sessionType)?.label || s.sessionType, label: s.label,
+            dayLabel: new Date(`${s.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "long" }), startTime: niceTime(s.startTime), endTime: niceTime(s.endTime)
+        })).catch(() => {});
+    }
     return log;
 }
 

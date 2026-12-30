@@ -33,14 +33,15 @@ function withFuel(weeks) {
 }
 
 // -> how many events went into the file (0 = nothing to add).
-export function downloadCalendar(weeks, { filename = "southbound-training.ics", name = "Southbound Training" } = {}) {
-    const events = eventsFromWeeks(withFuel(weeks), { linkFor });
-    if (!events.length) {
-        toast("Nothing to add: no workouts or sessions in that range.", { type: "error" });
-        return 0;
-    }
-    const blob = new Blob([buildCalendar(events, { name })], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
+// One session, from its booked card.
+export async function downloadSession(session) {
+    const { eventFromSession } = await import("./calendarExport.js");
+    saveIcs(buildCalendar([eventFromSession(session)], { name: "Southbound" }), "southbound-session.ics");
+    toast("Ready. Open the file to add it to your calendar.");
+}
+
+function saveIcs(text, filename) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
@@ -48,6 +49,15 @@ export function downloadCalendar(weeks, { filename = "southbound-training.ics", 
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function downloadCalendar(weeks, { filename = "southbound-training.ics", name = "Southbound Training" } = {}) {
+    const events = eventsFromWeeks(withFuel(weeks), { linkFor });
+    if (!events.length) {
+        toast("Nothing to add: no workouts or sessions in that range.", { type: "error" });
+        return 0;
+    }
+    saveIcs(buildCalendar(events, { name }), filename);
     toast(`${events.length} ${events.length === 1 ? "event" : "events"} ready. Open the file to add ${events.length === 1 ? "it" : "them"} to your calendar.`);
     return events.length;
 }

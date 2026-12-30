@@ -71,23 +71,3 @@ export function slotBookingFields(requests, slots, today) {
     }
     return { bookedCounts: sorted, fullDates: fullDatesBySlot(sorted, slots) };
 }
-
-// Which of `dates` a client can't ask for on this slot: full, or one
-// they've already asked for (waiting or approved).
-export function takenDates(slot, dates, fullDates = {}, myRequests = []) {
-    const taken = new Set(fullDates?.[slot.id] || []);
-    for (const r of myRequests) {
-        if (r.slotId === slot.id && (r.status === "requested" || r.status === "approved")) {
-            for (const d of r.dates || []) taken.add(d);
-        }
-    }
-    return dates.filter(d => taken.has(d));
-}
-
-// The first date on or after `fromDate` this slot can still be asked
-// for, looking a year ahead; null when every week is taken.
-export function nextOpenDate(slot, fromDate, fullDates = {}, myRequests = []) {
-    const dates = generateWeeklyDates(fromDate, slot.dayOfWeek, 52);
-    const taken = new Set(takenDates(slot, dates, fullDates, myRequests));
-    return dates.find(d => !taken.has(d)) || null;
-}

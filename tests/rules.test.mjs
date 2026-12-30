@@ -787,6 +787,49 @@ test("a coach can only give the five known services", async () => {
     await assertFails(updateDoc(doc(as("client"), "userProfiles/client"), { services: ["running"] }));
 });
 
+// ---- Undo, offers and sessions on the website (2026-12-30) ----
+
+test("the coach can undo an approval or offer another time; nobody else can", async () => {
+    await seedLinkAndBooking();
+    const at = who => doc(as(who), "bookingRequests/b1");
+    const offer = { slotId: "s1", date: "2026-10-27" };
+    // Offers: from the coach, on a waiting request, with exactly these fields.
+    await assertFails(updateDoc(at("client"), { status: "denied", offer, respondedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("coach"), { status: "denied", offer: { ...offer, note: "x" }, respondedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("coach"), { status: "denied", offer: { slotId: "s1" }, respondedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("coach"), { status: "approved", offer, respondedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(at("coach"), { status: "approved", coachNote: "", respondedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("client"), { status: "requested", respondedAt: null }));
+    await assertFails(updateDoc(at("coach"), { status: "requested", dates: ["2026-12-25"] }));
+    await assertSucceeds(updateDoc(at("coach"), { status: "requested", coachNote: "", respondedAt: null }));
+    await assertSucceeds(updateDoc(at("coach"), { status: "denied", coachNote: "", offer, respondedAt: serverTimestamp() }));
+    // A declined or cancelled one can't be brought back by the client or the coach.
+    await assertFails(updateDoc(at("coach"), { status: "requested", respondedAt: null }));
+});
+
+test("a session on the website: anyone reads it, only the admin coach writes it, and it holds no names", async () => {
+    await seedLinkAndBooking();
+    const good = { coachUid: "coach", title: "Finishing", date: "2027-01-23", startTime: "10:00", endTime: "11:30", place: "Field", ages: "U11", price: "$20", bring: "Ball", capacity: 8, spotsLeft: 3, updatedAt: serverTimestamp() };
+    const ref = who => doc(as(who), "publicSessions/e1");
+    await assertFails(setDoc(ref("client"), { ...good, coachUid: "client" }));
+    await assertFails(setDoc(ref("coach"), { ...good, players: ["Jordan"] }));
+    await assertFails(setDoc(ref("coach"), { ...good, spotsLeft: 9 }));
+    await assertFails(setDoc(ref("coach"), { ...good, title: "x".repeat(81) }));
+    await assertFails(setDoc(ref("coach"), { ...good, coachUid: "someoneElse" }));
+    await assertSucceeds(setDoc(ref("coach"), good));
+    await assertSucceeds(setDoc(ref("coach"), { ...good, spotsLeft: 2 }));
+    const guest = env.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(guest, "publicSessions/e1")));
+    await assertSucceeds(getDocs(query(collection(guest, "publicSessions"), where("date", ">=", "2027-01-01"))));
+    await assertFails(setDoc(doc(guest, "publicSessions/e2"), good));
+    await assertFails(deleteDoc(ref("client")));
+    // A soccer-only coach can't put things on Eddie's website.
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "userProfiles/coach"), { coachScope: "soccer" }));
+    await assertFails(setDoc(ref("coach"), good));
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "userProfiles/coach"), { coachScope: "admin" }));
+    await assertSucceeds(deleteDoc(ref("coach")));
+});
+
 // ---- Booking waitlist (Phase D) ----
 
 test("waitlist: a soccer client joins and leaves; nobody forges or edits one", async () => {

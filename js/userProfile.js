@@ -101,6 +101,8 @@ export async function ensureProfile() {
     await setDoc(ref, profile);
     forgetMyProfile();
     syncDirectoryQuietly(profile);
+    // The coach hears about a new sign-up; sign-in never waits on the email.
+    import("./emailNotify.js").then(m => m.sendSignupEmail({ name: profile.displayName, email: profile.email })).catch(() => {});
     return profile;
 }
 

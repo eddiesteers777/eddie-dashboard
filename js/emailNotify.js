@@ -93,8 +93,10 @@ export async function flushEmailOutbox() {
     flushing = true;
     let sent = 0;
     try {
-        const fresh = readOutbox().filter(item => Date.now() - item.at < 3 * 86400000);
-        writeOutbox([]);
+        const all = readOutbox().filter(item => Date.now() - item.at < 3 * 86400000);
+        // One still inside its Undo time stays (holdBookingResponseEmail).
+        const fresh = all.filter(item => !(item.after > Date.now()));
+        writeOutbox(all.filter(item => item.after > Date.now()));
         for (const item of fresh) {
             if (await send(item.templateId, item.params)) sent++;
         }
@@ -153,15 +155,43 @@ function sessionLine({ sessionType, label, dayLabel, startTime, endTime }) {
     return `${sessionType || "Session"}${label ? ` (${label})` : ""}: ${dayLabel || ""}s, ${startTime || ""}–${endTime || ""}`;
 }
 
+// "Tue, Jan 5", and for a weekly booking how many and until when.
+function datesLine(dates = []) {
+    const list = [...dates].sort();
+    if (!list.length) return "";
+    const day = iso => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    return list.length === 1 ? `Date: ${day(list[0])}` : `${list.length} sessions: ${day(list[0])} to ${day(list[list.length - 1])}`;
+}
+
 // ---- To the coach ----
 
-export function sendBookingRequestEmail({ clientName, dates, ...session }) {
+export function sendBookingRequestEmail({ playerName, clientName, dates, clientNote, ...session }) {
     const count = dates?.length || 1;
     return coachAlert({
         subject: `New session request from ${clientName || "a client"}`,
         headline: `${clientName || "A client"} requested ${count === 1 ? "a session" : `${count} sessions`}.`,
-        details: lines(sessionLine(session), dates?.[0] ? `Starting ${niceDate(dates[0])}` : ""),
+        details: lines(sessionLine(session), datesLine(dates), playerName ? `Player: ${playerName}` : "", clientNote ? `Note: ${clientNote}` : ""),
         page: "schedule.html?tab=availability"
+    });
+}
+
+// A client cancelled a session that was already booked.
+export function sendBookingCancelledEmail({ clientName, dates, ...session }) {
+    return coachAlert({
+        subject: `${clientName || "A client"} cancelled a session`,
+        headline: `${clientName || "A client"} cancelled a booked session.`,
+        details: lines(sessionLine(session), datesLine(dates)),
+        page: "schedule.html?tab=availability"
+    });
+}
+
+// Someone signed in for the first time and is waiting to be approved.
+export function sendSignupEmail({ name, email }) {
+    return coachAlert({
+        subject: `New sign-up: ${name || "someone new"}`,
+        headline: `${name || "Someone new"} signed up and is waiting for you to approve them.`,
+        details: email ? `Email: ${email}` : "",
+        page: "clients.html?tab=pending"
     });
 }
 
@@ -206,15 +236,73 @@ export function sendCheckinSubmittedEmail({ clientName, weekOf, rating, notes })
 
 // ---- To the client ----
 
-export function sendBookingResponseEmail({ clientEmail, clientName, coachName, status, coachNote, ...session }) {
+export const sendBookingResponseEmail = args => clientUpdate(bookingResponse(args));
+
+// The same email after a few seconds, so Undo can stop it. It waits in the
+// outbox, so closing the page doesn't lose it: the next page load sends it.
+export function holdBookingResponseEmail(args, ms) {
+    const m = bookingResponse(args);
+    if (!m.toEmail) return () => {};
+    const hold = `h${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
+    writeOutbox([...readOutbox(), {
+        templateId: TEMPLATE_CLIENT_UPDATE_ID, at: Date.now(), after: Date.now() + ms, hold,
+        params: { to_email: m.toEmail, to_name: m.toName || "there", subject: m.subject, headline: m.headline, details: m.details, link: pageUrl(m.page) }
+    }].slice(-20));
+    // Another email may be going out at that moment: look again until it's gone.
+    let timer = setTimeout(async function go() {
+        await flushEmailOutbox();
+        if (navigator.onLine !== false && readOutbox().some(item => item.hold === hold)) timer = setTimeout(go, 3000);
+    }, ms + 100);
+    return () => { clearTimeout(timer); writeOutbox(readOutbox().filter(item => item.hold !== hold)); };
+}
+
+function bookingResponse({ clientEmail, clientName, coachName, playerName, status, coachNote, dates, place, bring, offer, ...session }) {
     const approved = status === "approved";
+    const who = playerName ? ` for ${playerName}` : "";
+    return {
+        toEmail: clientEmail,
+        toName: clientName,
+        subject: approved ? "Your session is booked" : offer ? "Can you do another time?" : "About your session request",
+        headline: offer ? `${coachName || "Your coach"} can't make the time you asked for${who}, but can do ${offer}. Open the app to take it.`
+            : `${coachName || "Your coach"} ${approved ? "approved" : "couldn't make"} your session request${who}.`,
+        details: lines(sessionLine(session), datesLine(dates), approved && place ? `Where: ${place}` : "", approved && bring ? `Bring: ${bring}` : "", coachNote ? `Note: ${coachNote}` : ""),
+        page: "schedule.html?tab=book"
+    };
+}
+
+// The coach cancelled one session (Client Hub > Sessions).
+export function sendSessionCancelledEmail({ clientEmail, clientName, coachName, date, ...session }) {
     return clientUpdate({
         toEmail: clientEmail,
         toName: clientName,
-        subject: approved ? "Your session is booked" : "About your session request",
-        headline: `${coachName || "Your coach"} ${approved ? "approved" : "couldn't make"} your session request.`,
-        details: lines(sessionLine(session), coachNote ? `Note: ${coachNote}` : ""),
+        subject: "Your session was cancelled",
+        headline: `Your session with ${coachName || "your coach"} was cancelled.`,
+        details: lines(sessionLine(session), datesLine([date])),
         page: "schedule.html?tab=book"
+    });
+}
+
+// A group session was posted and this client asked to hear about it.
+export function sendGroupPostedEmail({ clientEmail, clientName, coachName, name, when, place }) {
+    return clientUpdate({
+        toEmail: clientEmail,
+        toName: clientName,
+        subject: "A group session is open",
+        headline: `${coachName || "Your coach"} posted a group session: ${name}, ${when}.`,
+        details: lines(place ? `Where: ${place}` : "", "Open the app to save a spot."),
+        page: "schedule.html?tab=book"
+    });
+}
+
+// The account was approved: they can use the app now.
+export function sendApprovedEmail({ clientEmail, clientName, canBook }) {
+    return clientUpdate({
+        toEmail: clientEmail,
+        toName: clientName,
+        subject: "You're in",
+        headline: "Your Southbound account is approved.",
+        details: canBook ? "Open the app to pick a time for your first session." : "Open the app to get started.",
+        page: canBook ? "schedule.html?tab=book" : "index.html"
     });
 }
 

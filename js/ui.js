@@ -66,14 +66,14 @@ export function toast(message, { type = "success", duration = 3200, action = nul
 
 // ---------- Dialogs ----------
 
-function openDialog({ title, message, body = "", actions, danger = false, stack = false, onOpen }) {
+function openDialog({ title, message, body = "", actions, danger = false, stack = false, className = "", onOpen }) {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = ++dialogId;
     const titleId = `sb-dialog-title-${id}`;
     const messageId = `sb-dialog-message-${id}`;
     return new Promise(resolve => {
         const dialog = document.createElement("dialog");
-        dialog.className = `sb-dialog${danger ? " is-danger" : ""}`;
+        dialog.className = `sb-dialog${danger ? " is-danger" : ""}${className ? ` ${className}` : ""}`;
         if (title) dialog.setAttribute("aria-labelledby", titleId);
         else if (message) dialog.setAttribute("aria-label", message);
         if (message) dialog.setAttribute("aria-describedby", messageId);
@@ -120,9 +120,9 @@ function openDialog({ title, message, body = "", actions, danger = false, stack 
 
 // A few labelled choices ("This week" / "Whole plan"). Resolves to the
 // chosen value, or null when cancelled. `stack` puts long labels one under the other on a phone.
-export async function sbChoose(message, { title = "", choices = [], cancelLabel = "Cancel", stack = false } = {}) {
+export async function sbChoose(message, { title = "", choices = [], cancelLabel = "Cancel", stack = false, className = "" } = {}) {
     const { action } = await openDialog({
-        title, message, stack,
+        title, message, stack, className,
         actions: [
             { value: "cancel", label: cancelLabel, className: "sb-btn-tertiary" },
             ...choices.map((c, i) => ({ value: `choice:${i}`, label: c.label, className: c.primary ? "sb-btn-primary" : "sb-btn-secondary" }))

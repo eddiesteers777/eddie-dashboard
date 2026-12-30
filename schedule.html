@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/clients.css">
     <link rel="stylesheet" href="css/schedule.css">
+    <link rel="stylesheet" href="css/booking.css">
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
@@ -55,7 +56,7 @@
 
                 <section id="waitingWrap" class="sched-waiting" hidden>
                     <h2 class="clients-section-title">Waiting on you <span id="waitingCount" class="sched-count"></span></h2>
-                    <div id="waitingList" class="clients-list sched-waiting-list"></div>
+                    <div id="waitingList" class="bk-inbox"></div>
                 </section>
 
                 <section id="waitlistWrap" class="sched-waiting" hidden>
@@ -75,7 +76,7 @@
                             <button type="button" class="clients-btn-secondary" data-week-step="-1" aria-label="Previous week" id="schedPrev">‹</button>
                             <button type="button" class="clients-btn-secondary" id="schedWeekNow">This week</button>
                             <button type="button" class="clients-btn-secondary" data-week-step="1" aria-label="Next week" id="schedNext">›</button>
-                            <a class="clients-btn-primary" href="#addSlotBox" id="addSlotLink"><span data-icon="plus"></span> Open time</a>
+                            <button type="button" class="clients-btn-primary" data-post><span data-icon="plus"></span> Post a session</button>
                         </div>
                     </div>
                     <div id="schedWeek" class="sched-week"></div>
@@ -84,28 +85,15 @@
                     <p class="sched-key"><span class="sched-key-booked">Booked</span><span class="sched-key-asked">Asked</span><span class="sched-key-open">Open time</span></p>
                 </section>
 
-                <details class="clients-add" id="addSlotBox">
-                    <summary><span data-icon="plus"></span> Add a weekly time</summary>
-                    <div class="clients-card">
-                        <h2>Add a weekly time slot</h2>
-                        <p class="clients-card-note">Clients you've linked can request to book this recurring time.</p>
-                        <form id="slotForm" class="sched-slot-form">
-                            <label class="sched-field"><span>Day</span><select id="slotDay" required></select></label>
-                            <label class="sched-field"><span>Type</span><select id="slotType" required></select></label>
-                            <label class="sched-field"><span>Starts</span><input type="time" id="slotStart" required></label>
-                            <label class="sched-field"><span>Ends</span><input type="time" id="slotEnd" required></label>
-                            <label class="sched-field sched-field-wide"><span>Label (optional)</span><input type="text" id="slotLabel" placeholder="e.g. U10 Group"></label>
-                            <label class="sched-field"><span>Spots</span><input type="number" id="slotCapacity" min="1" value="1"></label>
-                            <button type="submit" class="clients-btn-primary">Add Slot</button>
-                        </form>
-                        <p id="slotMsg" class="clients-msg" hidden></p>
-                    </div>
-                </details>
+                <div id="eventsListWrap">
+                    <h2 class="clients-section-title">One-date sessions</h2>
+                    <div id="eventsList" class="bk-posted"></div>
+                </div>
 
                 <div id="slotsListWrap">
                     <h2 class="clients-section-title">Your weekly open times</h2>
-                    <div id="slotsList" class="sched-slot-list"></div>
-                    <p id="slotsEmptyMsg" class="clients-card-note" hidden>No open times yet. Use “Open time” above to add one.</p>
+                    <div id="slotsList" class="bk-posted"></div>
+                    <p id="slotsEmptyMsg" class="clients-card-note" hidden>No weekly times yet. Use “Post a session” and pick Every week.</p>
                 </div>
 
                 <div class="clients-card">
@@ -132,9 +120,41 @@
 
                 <p id="noCoachesMsg" class="clients-card clients-card-note" hidden>You're not connected to your coach yet. <a href="clients.html?tab=share">Connect with your coach</a> first, then their open times show up here.</p>
 
-                <!-- Soccer client: next session + its homework, then booking, then homework. -->
-                <section id="soccerWeek" class="sb-week" aria-labelledby="sbWeekTitle" hidden></section>
+                <!-- What's booked, then what can be booked: the group session first
+                     (Eddie, 2026-12-30, option A), then one-on-one times. -->
                 <section id="soccerNext" class="sb-next" hidden></section>
+
+                <div id="myRequestsWrap" hidden>
+                    <h2 class="clients-section-title">Your requests</h2>
+                    <div id="myRequestsList" class="clients-list"></div>
+                </div>
+
+                <section id="availableSlotsWrap" class="bk-book" aria-labelledby="bookTitle">
+                    <h2 id="bookTitle">Book a session</h2>
+                    <p id="coachOneLine" class="bk-lead" hidden></p>
+                    <!-- Only when they have more than one coach. -->
+                    <div id="coachPickWrap" class="sched-coach-pick" hidden>
+                        <label for="coachSelect">Coach</label>
+                        <select id="coachSelect" class="sched-coach-select"></select>
+                    </div>
+                    <p id="reschedNote" class="sb-resched-note" hidden></p>
+                    <div class="bk-cols" aria-live="polite">
+                        <div id="bookGroup"></div>
+                        <div id="bookSolo"></div>
+                    </div>
+                </section>
+
+                <div id="comingUpWrap" hidden>
+                    <h2 class="clients-section-title" id="comingUpTitle">Coming up</h2>
+                    <div id="comingUpList" class="clients-list"></div>
+                </div>
+
+                <section id="soccerWeek" class="sb-week" aria-labelledby="sbWeekTitle" hidden></section>
+
+                <section id="hwWrap" hidden>
+                    <div class="sb-sec-row"><h2 class="clients-section-title">Homework</h2><a class="sb-kick sb-link" href="homework.html" id="hwAll">See all</a></div>
+                    <div id="hwRows" class="sb-hw"></div>
+                </section>
 
                 <section id="progressWrap" class="sb-progress" aria-labelledby="progressTitle" hidden>
                     <div class="sb-sec-row"><h2 class="clients-section-title" id="progressTitle">Your progress</h2><a class="sb-kick sb-link" href="session-summaries.html">All summaries</a></div>
@@ -145,41 +165,6 @@
                         </div>
                         <div id="progLast" class="sb-progress-last" hidden></div>
                     </div>
-                </section>
-
-                <div id="comingUpWrap">
-                    <h2 class="clients-section-title" id="comingUpTitle">Coming up</h2>
-                    <div id="comingUpList" class="clients-list"></div>
-                    <div id="comingUpEmptyMsg" class="sb-empty" hidden><span class="sb-empty-icon" data-icon="calendar"></span><strong class="sb-empty-title">Nothing booked yet</strong><p class="sb-empty-text">Pick an open time below. Your coach confirms each request.</p></div>
-                </div>
-
-                <div id="myRequestsWrap" hidden>
-                    <h2 class="clients-section-title">Waiting on your coach</h2>
-                    <div id="myRequestsList" class="clients-list"></div>
-                </div>
-
-                <div id="availableSlotsWrap">
-                    <section class="sb-book" aria-labelledby="bookTitle">
-                        <div class="sb-sec-row"><h2 class="clients-section-title" id="bookTitle">Book a session</h2><span class="sb-kick" id="bookCount"></span></div>
-                        <!-- Only when they have more than one coach. -->
-                        <div id="coachPickWrap" class="sched-coach-pick" hidden>
-                            <label for="coachSelect">Coach</label>
-                            <select id="coachSelect" class="sched-coach-select"></select>
-                        </div>
-                        <p id="noticeNote" class="clients-card-note" hidden></p>
-                        <p id="reschedNote" class="sb-resched-note" hidden></p>
-                        <p id="coachOneLine" class="sched-with" hidden></p>
-                        <button type="button" id="usualCard" class="sb-usual" hidden></button>
-                        <div id="bookKinds" class="sb-seg" role="group" aria-label="Kind of session"></div>
-                        <div id="dayStrip" class="sb-strip" role="group" aria-label="Pick a day"></div>
-                        <div id="dayTimes" aria-live="polite"></div>
-                        <p id="availableSlotsEmptyMsg" class="clients-card-note" hidden>Your coach hasn't published any open times yet.</p>
-                    </section>
-                </div>
-
-                <section id="hwWrap" hidden>
-                    <div class="sb-sec-row"><h2 class="clients-section-title">Homework</h2><a class="sb-kick sb-link" href="homework.html" id="hwAll">See all</a></div>
-                    <div id="hwRows" class="sb-hw"></div>
                 </section>
 
                 <div id="pastWrap" hidden>
@@ -209,31 +194,25 @@
             </div>
 
             <div class="clients-editor-body">
-                <form id="bookForm">
-                    <label class="sched-radio-row">
-                        <input type="radio" name="bookMode" value="single" checked>
-                        <span>Just this one date</span>
-                    </label>
-                    <label class="sched-radio-row">
-                        <input type="radio" name="bookMode" value="recurring">
-                        <span>Recurring, weekly</span>
-                    </label>
-
-                    <div class="sched-book-fields">
-                        <label class="sched-field-label">Starting</label>
-                        <input type="date" id="bookStartDate" required>
+                <form id="bookForm" novalidate>
+                    <div id="bookFacts"></div>
+                    <fieldset class="bk-picks"><legend>Who is it for?</legend><div id="bookPlayers"></div></fieldset>
+                    <div class="bk-two" id="bookNewPlayer" hidden>
+                        <label class="bk-field"><span>Player's first name</span><input type="text" id="bookPlayerName" maxlength="40" autocomplete="off"></label>
+                        <label class="bk-field"><span>Age</span><input type="number" inputmode="numeric" id="bookPlayerAge" min="3" max="99"></label>
                     </div>
-                    <div class="sched-book-fields" id="bookWeeksField" hidden>
-                        <label class="sched-field-label">For how many weeks</label>
-                        <input type="number" id="bookWeeks" min="2" max="26" value="6">
-                    </div>
-
-                    <textarea id="bookNote" rows="2" placeholder="Anything your coach should know (optional)"></textarea>
-
-                    <div class="clients-editor-actions">
-                        <button type="submit" id="bookSubmitBtn" class="clients-btn-primary">Send Request</button>
-                        <span id="bookMsg" class="clients-msg" hidden></span>
-                    </div>
+                    <fieldset class="bk-picks" id="bookOften"><legend>How often?</legend>
+                        <label class="bk-pick"><input type="radio" name="bookMode" value="single" checked><span>Just this one</span></label>
+                        <label class="bk-pick"><input type="radio" name="bookMode" value="recurring"><span id="bookEvery"></span></label>
+                    </fieldset>
+                    <label class="bk-field" id="bookWeeksField" hidden><span>For how many weeks</span>
+                        <select id="bookWeeks"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>12</option></select>
+                        <small id="bookWeeksNote"></small></label>
+                    <details class="bk-more" id="bookNoteWrap"><summary>Add a note</summary>
+                        <textarea id="bookNote" rows="2" maxlength="1000" aria-label="Note for your coach" placeholder="Anything your coach should know"></textarea></details>
+                    <p id="bookMsg" class="bk-error" role="alert" hidden></p>
+                    <button type="submit" id="bookSubmitBtn" class="bk-btn">Ask for this time</button>
+                    <p id="noticeNote" class="bk-small"></p>
                 </form>
             </div>
 

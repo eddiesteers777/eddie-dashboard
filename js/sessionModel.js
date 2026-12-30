@@ -74,7 +74,7 @@ export function sessionList(requests = [], today = "") {
             out.push({
                 bookingId: r.id, slotId: r.slotId || "", date, startTime: r.startTime || "", endTime: r.endTime || "",
                 sessionType: r.sessionType || "", label: r.label || "", clientUid: r.clientUid,
-                clientName: r.clientName || "", coachNote: r.coachNote || "", log, state
+                clientName: r.clientName || "", playerName: r.playerName || "", place: r.place || "", bring: r.bring || "", coachNote: r.coachNote || "", log, state
             });
         }
     }
@@ -178,6 +178,8 @@ export function clientSessions(requests = [], today = "", { pastLimit = 8, decli
         past: all.filter(s => s.date < today).reverse().slice(0, pastLimit),
         waiting: (requests || []).filter(r => r.status === "requested"),
         declined: (requests || []).filter(r => r.status === "denied" && [...(r.allDates || r.dates || [])].sort().pop() >= since),
-        attendance: attendance(all)
+        attendance: attendance(all),
+        // The next one that is still on (upcoming keeps cancelled ones, marked).
+        next: all.find(s => s.date >= today && !CANCELLED.includes(s.state)) || null
     };
 }

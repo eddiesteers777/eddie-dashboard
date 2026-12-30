@@ -20,7 +20,7 @@
 import { listMyClients, readSharedPlanDoc, readWearableShare } from "./coachAccess.js";
 import { getProfile } from "./userProfile.js";
 import { listCheckinsForMyClients } from "./checkins.js";
-import { listRequestsForMyClients } from "./scheduling.js";
+import { listRequestsForMyClients, syncSlotBookings } from "./scheduling.js";
 import { getClientRecord } from "./clientRecords.js";
 import { listPrivateNotes, listUpdatesForClient } from "./clientNotes.js";
 import { listPlansForClient, listDraftsForClient, getVersion, getMaster, listVersions } from "./coachingPlans.js";
@@ -98,7 +98,8 @@ export async function loadClientDirectory() {
     const [links, checkins, requests, changes, packages, messages] = await Promise.all([
         listMyClients(),
         quiet(listCheckinsForMyClients()),
-        quiet(listRequestsForMyClients()),
+        // Only a real answer updates what's taken (a cancelled session frees its spot).
+        quiet(listRequestsForMyClients().then(list => { syncSlotBookings(list).catch(e => console.warn("Southbound: couldn't update booked dates.", e)); return list; })),
         changesFor(),
         // [] until the packages rules are published (or offline).
         listPackagesForCoach().catch(() => []),
