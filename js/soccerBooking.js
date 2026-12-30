@@ -30,9 +30,11 @@ export function partOfDay(startTime) {
 
 // Every dated time in the next `days` days, soonest first. `nowHHMM` hides
 // today's times that have already started. `bookedCounts` (optional, from
-// the availability doc) gives a group's spots left.
-export function datedTimes({ slots = [], fullDates = {}, mine = [], waiting = [], bookedCounts = {}, today, nowHHMM = "00:00", days = WINDOW_DAYS } = {}) {
+// the availability doc) gives a group's spots left. A coach's day off
+// (`blackoutDates`) offers nothing new; a time already booked still shows.
+export function datedTimes({ slots = [], fullDates = {}, mine = [], waiting = [], bookedCounts = {}, blackoutDates = [], today, nowHHMM = "00:00", days = WINDOW_DAYS } = {}) {
     const active = slots.filter(s => s && s.active !== false);
+    const off = new Set(blackoutDates || []);
     const mineKeys = new Set();
     for (const r of mine) {
         if (r.status !== "requested" && r.status !== "approved") continue;
@@ -50,6 +52,7 @@ export function datedTimes({ slots = [], fullDates = {}, mine = [], waiting = []
             const isFull = (fullDates?.[slot.id] || []).includes(date) || taken >= cap;
             const k = `${slot.id}|${date}`;
             const state = mineKeys.has(k) ? "mine" : isFull ? (waitKeys.has(k) ? "waiting" : "full") : "open";
+            if (off.has(date) && state !== "mine") continue;
             out.push({ key: `${slot.id}|${date}`, slot, date, state, left: cap > 1 ? Math.max(0, cap - taken) : null });
         }
     }

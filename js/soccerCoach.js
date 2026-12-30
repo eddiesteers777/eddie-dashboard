@@ -10,7 +10,7 @@
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
-import { listRequestsForMyClients } from "./scheduling.js";
+import { listRequestsForMyClients, syncSlotBookings } from "./scheduling.js";
 import { listHomeworkIAssigned, assignHomework } from "./homework.js";
 import { listMyClients, assignClient } from "./coachAccess.js";
 import { shareWithParent } from "./parentShare.js";
@@ -160,6 +160,8 @@ listenForAuth(async user => {
     try {
         const [requests, homework, links, plans] = await Promise.all([listRequestsForMyClients(), listHomeworkIAssigned(), listMyClients().catch(() => []), listMyPlans("coach").catch(() => [])]);
         pl.user = user; pl.requests = requests;
+        // A client who cancelled since freed a spot: open it for others.
+        syncSlotBookings(requests).catch(e => console.warn("Southbound: couldn't update booked dates.", e));
         planned = new Set(plans.map(p => `${p.key}|${p.date}`));
         const names = new Map(links.map(l => [l.clientUid, l.clientName]));
         for (const r of requests) if (r.clientUid && r.clientName && !names.has(r.clientUid)) names.set(r.clientUid, r.clientName);

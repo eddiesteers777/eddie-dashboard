@@ -19,7 +19,7 @@ import {
     respondToRequest, cancelBookingRequest, syncSlotBookings,
     joinWaitlist, leaveWaitlist, listMyWaitlist, listWaitlistForCoach
 } from "./scheduling.js";
-import { bookedCounts, takenDates, nextOpenDate } from "./slotBookings.js";
+import { bookedCounts, takenDates, startDateProblem } from "./slotBookings.js";
 import { datedTimes, daySummaries, groupByPart, firstDayWithOpen, matchesKind, usualSlot, isGroup, isLateCancel, KINDS } from "./soccerBooking.js";
 import { listMyHomework } from "./homework.js";
 import { sortForClient, progress as hwProgress } from "./homeworkModel.js";
@@ -30,7 +30,7 @@ import { weekDays, weekStartOf, addDays, weekCounts, monthDays, addMonths } from
 import { clientWeek, clientWeekLine } from "./soccerWeek.js";
 import { listMyPlans, savePlan } from "./sessionPlans.js";
 import { planKey, planMatches, clientsOf, parseLine, totalMinutes } from "./sessionPlanModel.js";
-import { sendBookingRequestEmail, sendBookingResponseEmail } from "./emailNotify.js";
+import { sendBookingRequestEmail, sendBookingResponseEmail, sendBookingCancelledEmail } from "./emailNotify.js";
 import { soccerProgress } from "./soccerProgress.js";
 
 let currentUser = null;
@@ -496,6 +496,8 @@ async function respond(req, status) {
     } catch (error) {
         if (error?.code === "slot-full") {
             await sbAlert(`Someone is already booked on ${error.dates.map(formatDateShort).join(", ")}. Decline this request so ${req.clientName} can pick another time.`, { title: "That time is taken" });
+        } else if (error?.code === "day-off") {
+            await sbAlert(`${error.dates.map(formatDateShort).join(", ")} is on your days off list. Take it off the list to approve this, or decline so ${req.clientName} can pick another time.`, { title: "You marked that day off" });
         } else if (error?.code === "not-waiting") {
             toast("That request was already answered.");
         } else {
@@ -514,6 +516,7 @@ async function respond(req, status) {
         dayLabel: DAY_NAMES[req.dayOfWeek],
         startTime: formatTime(req.startTime),
         endTime: formatTime(req.endTime),
+        dates: req.dates,
         coachNote: note,
         link: window.location.origin + window.location.pathname
     }).catch(() => {});
@@ -584,7 +587,7 @@ async function refreshAvailableSlots() {
 function bookTimes() {
     const now = new Date();
     return datedTimes({
-        slots: bookUi.avail.slots, fullDates: bookUi.avail.fullDates, bookedCounts: bookUi.avail.bookedCounts,
+        slots: bookUi.avail.slots, fullDates: bookUi.avail.fullDates, bookedCounts: bookUi.avail.bookedCounts, blackoutDates: bookUi.avail.blackoutDates,
         mine: bookUi.mine, waiting: bookUi.wait, today: localToday(), nowHHMM: `${now.getHours()}:${now.getMinutes()}`
     });
 }
@@ -619,7 +622,7 @@ async function dropWaitlist(time) {
 }
 
 function openFor(time) {
-    const ctx = { fullDates: bookUi.avail.fullDates, mine: bookUi.mine, next: time.date };
+    const ctx = { fullDates: bookUi.avail.fullDates, blackoutDates: bookUi.avail.blackoutDates, mine: bookUi.mine, next: time.date };
     openBookOverlay(bookUi.coach, time.slot, ctx);
 }
 
@@ -637,7 +640,8 @@ function renderBook() {
     if (!bookUi.day || !days.some(d => d.date === bookUi.day)) bookUi.day = firstDayWithOpen(days);
     const openCount = times.filter(t => t.state === "open" && matchesKind(t, bookUi.kind)).length;
     dayEl("reschedNote").hidden = !rescheduling;
-    dayEl("reschedNote").textContent = rescheduling ? `Moving your ${rescheduling} session. Pick a new time.` : "";
+    dayEl("reschedNote").innerHTML = rescheduling ? `Moving your ${escapeHtml(rescheduling.label)} session. Pick a new time. You keep the old one until you send the request. <button type="button" class="clients-btn-secondary" id="reschedStop">Don't move it</button>` : "";
+    if (rescheduling) dayEl("reschedStop").onclick = () => { rescheduling = null; renderBook(); };
     dayEl("bookCount").textContent = `${openCount} open \u00b7 next 2 weeks`;
     const hrs = avail.cancelNoticeHours || 0;
     dayEl("noticeNote").hidden = !hrs;
@@ -700,7 +704,7 @@ let nextSession = null;
 let myPlans = [];
 let myRequestsAll = [];
 let myRequestsLoaded = false;
-let rescheduling = null; // "Thu, Oct 22 · 5:00 PM" while the client is picking a replacement
+let rescheduling = null; // { label: "Thu, Oct 22 · 5:00 PM", req, date } while the client is picking a replacement
 
 function hwOpenItems() {
     const t = localToday();
@@ -778,8 +782,9 @@ function renderNextCard() {
     dayEl("reschedBtn").onclick = () => rescheduleSession(s);
 }
 
-// Reschedule one session. A single booking is cancelled and the client
-// picks a new time (a new request, noted as a reschedule). A weekly series
+// Reschedule one session. The client picks a new time (a new request, noted
+// as a reschedule); the old booking is cancelled only once that request is
+// sent, so leaving halfway loses nothing. A weekly series
 // can't be moved one week from here (a client may only cancel a whole
 // request), so that one goes to the coach by message.
 async function rescheduleSession(s) {
@@ -792,15 +797,8 @@ async function rescheduleSession(s) {
     }
     const late = isLateCancel(s.date, s.startTime, bookUi.avail?.cancelNoticeHours);
     const lateNote = late ? ` This is inside your coach's ${bookUi.avail.cancelNoticeHours}-hour notice, so they may count it as a late cancel.` : "";
-    if (!(await sbConfirm(`${label} will be cancelled and your coach told.${lateNote} Next, pick the new time below.`, { title: "Reschedule this session?", confirmLabel: "Cancel it and pick a time", cancelLabel: "Keep it", danger: true }))) return;
-    try {
-        await cancelBookingRequest(req.id);
-    } catch (error) {
-        toast(friendlyError(error, "cancel that session"), "error");
-        return;
-    }
-    rescheduling = label;
-    await refreshMyRequests();
+    if (!(await sbConfirm(`Pick the new time below. When you send it, ${label} is cancelled and your coach is told.${lateNote}`, { title: "Reschedule this session?", confirmLabel: "Pick a new time", cancelLabel: "Keep it" }))) return;
+    rescheduling = { label, req, date: s.date };
     renderBook();
     dayEl("availableSlotsWrap").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -902,15 +900,16 @@ async function refreshMyRequests() {
     myRequestsAll = requests;
     myRequestsLoaded = true;
     const today = localToday();
-    const { upcoming, past, waiting, declined, attendance } = clientSessions(requests, today);
+    const { upcoming, past, waiting, declined, attendance, next } = clientSessions(requests, today);
 
     // The next session gets its own card (with its homework); the rest are rows.
-    nextSession = upcoming[0] || null;
+    nextSession = next;
+    const others = upcoming.filter(s => s !== next);
     renderNextCard();
-    comingUpList.innerHTML = upcoming.slice(1, 6).map(s => sessionRowHtml(s)).join("");
+    comingUpList.innerHTML = others.slice(0, 5).map(s => sessionRowHtml(s)).join("");
     comingUpEmptyMsg.hidden = upcoming.length > 0;
-    dayEl("comingUpWrap").hidden = upcoming.length === 1;
-    dayEl("comingUpTitle").textContent = upcoming.length > 1 ? "Also coming up" : "Coming up";
+    dayEl("comingUpWrap").hidden = upcoming.length > 0 && !others.length;
+    dayEl("comingUpTitle").textContent = next ? "Also coming up" : "Coming up";
 
     const asked = [...waiting, ...declined];
     myRequestsWrap.hidden = !asked.length;
@@ -941,6 +940,22 @@ async function refreshMyRequests() {
     await hydrateIcons();
 }
 
+// The new time is asked for, so the old booking goes. If that fails the
+// client still has both, and is told to cancel through their coach.
+async function cancelMoved({ req, label, date }) {
+    try {
+        await cancelBookingRequest(req.id);
+    } catch (error) {
+        console.warn("Southbound: couldn't cancel the old session.", error);
+        await sbAlert(`Your new request was sent, but ${label} is still booked. Message your coach to cancel it.`, { title: "The old session is still booked" });
+        return;
+    }
+    sendBookingCancelledEmail({
+        clientName: req.clientName, sessionType: typeLabel(req.sessionType), label: req.label, dayLabel: DAY_NAMES[req.dayOfWeek],
+        startTime: formatTime(req.startTime), endTime: formatTime(req.endTime), dates: [date]
+    }).catch(() => {});
+}
+
 // ---- Book overlay ----
 
 const bookOverlay = document.getElementById("bookOverlay");
@@ -964,6 +979,7 @@ function openBookOverlay(coach, slot, taken) {
 
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    bookStartDate.min = todayIso;
     bookStartDate.value = taken.next || generateWeeklyDates(todayIso, slot.dayOfWeek, 1)[0];
     bookForm.bookMode.value = "single";
     bookWeeksField.hidden = true;
@@ -985,10 +1001,21 @@ bookForm.addEventListener("submit", async event => {
     if (!bookState) return;
 
     const weeks = bookForm.bookMode.value === "recurring" ? Math.max(2, Number(bookWeeks.value) || 2) : 1;
+    const problem = startDateProblem(bookState.slot, bookStartDate.value, localToday());
+    if (problem) {
+        showMsg(bookMsg, problem === "past" ? "That date has passed. Pick a later one." : `This time is on ${DAY_NAMES[bookState.slot.dayOfWeek]}s. Pick a ${DAY_NAMES[bookState.slot.dayOfWeek]}.`, true);
+        return;
+    }
     const dates = generateWeeklyDates(bookStartDate.value, bookState.slot.dayOfWeek, weeks);
     const taken = takenDates(bookState.slot, dates, bookState.taken.fullDates, bookState.taken.mine);
     if (taken.length) {
         showMsg(bookMsg, `Already taken: ${taken.map(formatDateShort).join(", ")}. Pick another start date${weeks > 1 ? " or fewer weeks" : ""}.`, true);
+        return;
+    }
+
+    const off = dates.filter(d => (bookState.taken.blackoutDates || []).includes(d));
+    if (off.length) {
+        showMsg(bookMsg, `Your coach is off ${off.map(formatDateShort).join(", ")}. Pick another start date${weeks > 1 ? " or fewer weeks" : ""}.`, true);
         return;
     }
 
@@ -1001,7 +1028,7 @@ bookForm.addEventListener("submit", async event => {
             slot: bookState.slot,
             dates,
             weeks,
-            clientNote: rescheduling ? `Reschedule of ${rescheduling}. ${bookNote.value}`.trim() : bookNote.value
+            clientNote: rescheduling ? `Reschedule of ${rescheduling.label}. ${bookNote.value}`.trim() : bookNote.value
         });
         sendBookingRequestEmail({
             coachEmail: bookState.coach.coachEmail,
@@ -1013,10 +1040,13 @@ bookForm.addEventListener("submit", async event => {
             startTime: formatTime(created.startTime),
             endTime: formatTime(created.endTime),
             dates: created.dates,
+            clientNote: created.clientNote,
             link: window.location.origin + window.location.pathname
         }).catch(() => {});
-        toast("Request sent. You'll get an email when your coach answers.");
+        const moved = rescheduling;
         rescheduling = null;
+        if (moved) await cancelMoved(moved);
+        toast("Request sent. You'll get an email when your coach answers.");
         setTimeout(() => {
             bookOverlay.hidden = true;
             bookState = null;

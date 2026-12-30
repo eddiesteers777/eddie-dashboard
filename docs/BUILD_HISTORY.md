@@ -1091,3 +1091,13 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Fixed: the Season month and the Game plan period buttons claimed to be a grid and a tab list for screen readers without the parts those need (now labelled groups); the Playbook menu's "Done" button was named "Close"; the day number on 75 Day was nearly invisible in the Day look; past days on Sessions and empty days on Weekly Review were a little too faint.
 - Not faults: smoke's "covered buttons" on Today is the opening splash; the home page's dark first screen is the scroll opening (2026-10).
 - Left alone: axe `label-content-name-mismatch` on day buttons and player tiles. Their spoken names are fuller than the short text on them, and each starts with or holds the main word.
+
+## 2026-12-30: booking a session, audit fixes (branch `claude/project-thread-6ebwfg`, no rules change)
+
+- Days off: `datedTimes` takes `blackoutDates`, so a client is no longer offered a time on the coach's day off; the request form refuses one and `approveRequest` throws `day-off`.
+- `clientSessions().next` is the next session still on. A session the coach cancelled no longer shows as "Next session, Booked".
+- Reschedule keeps the old booking until the new request is sent ("Don't move it" backs out). The start date can't be in the past or on another weekday (`startDateProblem`).
+- Freed spots open again when the coach opens the dashboard or Soccer page, or cancels in the Client Hub (`syncSlotBookings`, never from an offline copy).
+- New emails on the two existing EmailJS templates: sign-up waiting (coach), booked session cancelled by a client (coach), account approved (client), session cancelled by the coach (client). Booking emails now carry the date.
+- Still open: the audit's other findings and the mock-ups are in `/mnt/project-files/booking/2026-12-30/`.
+- Checked in Chromium with made-up data at 390px (day off, cancelled next session, reschedule, date checks). Not run: a real iPhone, a real email, rules tests, full a11y.

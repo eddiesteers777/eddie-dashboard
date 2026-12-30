@@ -84,6 +84,14 @@ export function takenDates(slot, dates, fullDates = {}, myRequests = []) {
     return dates.filter(d => taken.has(d));
 }
 
+// Why this start date can't be asked for, or "" when it can: before today,
+// or not on the slot's weekday (the dates would silently roll forward).
+export function startDateProblem(slot, startDate, today) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || "")) return "missing";
+    if (startDate < today) return "past";
+    return new Date(`${startDate}T00:00:00`).getDay() === slot.dayOfWeek ? "" : "weekday";
+}
+
 // The first date on or after `fromDate` this slot can still be asked
 // for, looking a year ahead; null when every week is taken.
 export function nextOpenDate(slot, fromDate, fullDates = {}, myRequests = []) {

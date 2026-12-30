@@ -178,6 +178,8 @@ export function clientSessions(requests = [], today = "", { pastLimit = 8, decli
         past: all.filter(s => s.date < today).reverse().slice(0, pastLimit),
         waiting: (requests || []).filter(r => r.status === "requested"),
         declined: (requests || []).filter(r => r.status === "denied" && [...(r.allDates || r.dates || [])].sort().pop() >= since),
-        attendance: attendance(all)
+        attendance: attendance(all),
+        // The next one that is still on (upcoming keeps cancelled ones, marked).
+        next: all.find(s => s.date >= today && !CANCELLED.includes(s.state)) || null
     };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookedCounts, fullDatesBySlot, slotBookingFields, takenDates, nextOpenDate } from "../js/slotBookings.js";
+import { bookedCounts, fullDatesBySlot, slotBookingFields, takenDates, nextOpenDate, startDateProblem } from "../js/slotBookings.js";
 
 const TODAY = "2026-10-17"; // a Saturday
 const oneOnOne = { id: "s1", dayOfWeek: 2, capacity: 1, active: true };   // Tuesdays, 1:1
@@ -54,4 +54,11 @@ test("a slot booked for every week ahead has no open date", () => {
         return d.toLocaleDateString("en-CA");
     });
     assert.equal(nextOpenDate(oneOnOne, TODAY, { s1: dates }), null);
+});
+
+test("a start date in the past or on another weekday is refused, not moved", () => {
+    assert.equal(startDateProblem(oneOnOne, "2026-10-20", TODAY), "");
+    assert.equal(startDateProblem(oneOnOne, "2026-10-13", TODAY), "past");
+    assert.equal(startDateProblem(oneOnOne, "2026-10-21", TODAY), "weekday");
+    assert.equal(startDateProblem(oneOnOne, "", TODAY), "missing");
 });

@@ -84,3 +84,12 @@ test("cleanNotice keeps whole hours between 0 and a week", () => {
     assert.equal(cleanNotice(9999), 168);
     assert.equal(cleanNotice(1.6), 2);
 });
+
+test("a coach's day off offers no new times, but a booked one still shows", () => {
+    const t = datedTimes({
+        slots, today, nowHHMM: "00:00", blackoutDates: [today],
+        mine: [{ slotId: "s17", status: "approved", dates: [today] }]
+    });
+    assert.deepEqual(t.filter(x => x.date === today).map(x => [x.slot.id, x.state]), [["s17", "mine"]]);
+    assert.ok(t.some(x => x.date > today && x.state === "open"));
+});

@@ -606,6 +606,7 @@ async function refreshPending() {
                 console.info("Approved without auto-link:", error.message);
             }
             await settleApplication(app, profile.uid, linked);
+            import("./emailNotify.js").then(m => m.sendApprovedEmail({ clientEmail: profile.email, clientName: profile.displayName, canBook: linked && hasSoccerService(services) })).catch(() => {});
             if (linked) {
                 toast(`${profile.displayName || "They"} ${profile.displayName ? "is" : "are"} approved and in Clients now.`);
             } else {

@@ -200,7 +200,8 @@ const localToday = () => new Date().toLocaleDateString("en-CA");
 // when something changed.
 export async function syncSlotBookings(requests) {
     const user = await waitForUser();
-    if (!user) return null;
+    // Offline, the list may be an old copy: never write a summary from it.
+    if (!user || navigator.onLine === false) return null;
     const list = requests || await listRequestsForMyClients();
     const ref = availabilityDoc(user.uid);
     const snap = await getDoc(ref);
@@ -217,7 +218,8 @@ export async function syncSlotBookings(requests) {
 // Coach: approve a request, in one transaction with the slot's booked
 // counts, so a date that's already full (1:1 already taken, a group at
 // capacity) can't be approved twice, even from two devices at once.
-// Throws { code: "slot-full", dates } when a date has no spot left, and
+// Throws { code: "slot-full", dates } when a date has no spot left,
+// { code: "day-off", dates } when a date is one of the coach's days off, and
 // { code: "not-waiting" } when the request was already answered.
 export async function approveRequest(requestId, coachNote) {
     const user = await waitForUser();
@@ -238,6 +240,8 @@ export async function approveRequest(requestId, coachNote) {
         const counts = { ...(avail.bookedCounts || {}) };
         const slotCounts = { ...(counts[req.slotId] || {}) };
         const dates = [...new Set(req.dates || [])].filter(d => d >= today);
+        const off = dates.filter(d => (avail.blackoutDates || []).includes(d));
+        if (off.length) throw Object.assign(new Error("day-off"), { code: "day-off", dates: off });
         const full = dates.filter(d => (slotCounts[d] || 0) >= cap);
         if (full.length) throw Object.assign(new Error("slot-full"), { code: "slot-full", dates: full });
 
