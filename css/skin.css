@@ -740,7 +740,6 @@ html.al-on .ct-panel-title{font:400 22px/1 var(--font-display)!important;letter-
 html.al-on .ct-panel-title::before{content:"";flex:0 0 4px;height:18px;border-radius:2px;background:var(--gold)}
 @media (max-width:600px){
   html.al-on #msgThread.is-full{background:radial-gradient(120% 50% at 50% 0%,rgb(var(--sb-f-2a3e52)),var(--bg) 60%)!important}
-  html.al-light #msgThread.is-full{--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);color:var(--text)} /* its ground stays dark in light mode */
   html.al-on #msgThread.is-full .msg-head,html.al-on #msgThread.is-full .msg-compose{background:rgba(var(--sb-f-17212b),.82)!important;border-color:rgba(var(--sb-mist-rgb),.12)!important}
 }
 html.al-on .msg-press-menu,html.al-on .msg-press-react{background:rgba(var(--sb-f-1d2a36),.97)!important}
@@ -974,6 +973,7 @@ html.al-light .al-bg~*{}
 html.al-light .eos-today-eyebrow,html.al-light .coach-clients-all{color:var(--text-secondary)!important}
 html.al-light .coach-clients-all{color:var(--sb-ink-link)!important;font-weight:600}
 html.al-light .al-dk{--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);--border:rgba(var(--sb-mist-rgb),.14);color:var(--text);background-color:var(--sb-card-base)}
+html.al-light #msgThread .msg-empty{--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);color:var(--text)} /* the thread is dark in light mode, card or full screen */
 html.al-light :is(.an-nav,.habits-view-toggle,.habits-hero-stats,.habits-hero-stat,.running-pill-strip,.fx-log,.fx-plan-hint,.strength-workspace-nav,.sb-wstrip,.panel,.tr-panel,.st-id,.st-panel){--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);color:var(--text);background-color:var(--sb-card-base)}
 html.al-light .sb-eyebrow{color:var(--text-secondary)!important}
 html.al-light .coach-pb .coach-clients-all{color:var(--sb-ink-link)!important}
