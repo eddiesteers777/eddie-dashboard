@@ -7,7 +7,7 @@ const row = (o) => ({ document: { fields: Object.fromEntries(Object.entries({ ti
 const today = "2027-06-01";
 
 test("no date, a past date or a date that isn't real says it's coming soon", () => {
-    for (const date of ["", "2027-05-31", "2027-02-30", "soon"]) assert.equal(bannerState({ title: "x", date }, today).line, "Middle school ages, date coming soon", date);
+    for (const date of ["", "2027-05-31", "2027-02-30", "soon"]) assert.equal(bannerState({ title: "x", date }, today).line, "Date coming soon", date);
     assert.equal(bannerState(undefined, today).button, "Tell me first");
 });
 

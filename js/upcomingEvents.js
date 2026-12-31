@@ -3,7 +3,7 @@
 
    The date comes from the group sessions the coach posts in the app with "Show on the website" on
    (publicSessions, readable by anyone, no names in it). The next one with a spot left is shown.
-   Nothing posted, no signal, or the database rules not pasted yet: the banner says "Middle school ages, date coming soon"
+   Nothing posted, no signal, or the database rules not pasted yet: the banner says "Date coming soon"
    with a "Tell me first" button, which is also what home.html says before any script runs.
    GROUP_EVENT below is a hand-written date to fall back on; leave date as "" normally.
 ========================================== */
@@ -24,7 +24,7 @@ export function bannerState(event, today) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event?.date || "");
     const d = m && new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     const real = d && d.getMonth() === Number(m[2]) - 1 && event.date >= today;
-    if (!real) return { dated: false, label: "Next group session", tiles: "SOON", spots: "", lights: [], line: "Middle school ages, date coming soon", button: "Tell me first" };
+    if (!real) return { dated: false, label: "Next group session", tiles: "SOON", spots: "", lights: [], line: "Date coming soon", button: "Tell me first" };
     const left = Number(event.spotsLeft) || 0, all = Number(event.capacity) || 0;
     return {
         dated: true, label: !event.title || event.title === PLAIN ? "Next group session" : event.title,
