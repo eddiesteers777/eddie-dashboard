@@ -1153,3 +1153,7 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - **Dates:** iOS Safari sizes native date and time boxes itself. Every one in a `.sb-dialog` or the strength schedule panel now drops the native look (`css/style.css`, same fix as the Playbook).
 - **Panels:** `css/style.css` holds one list of panels that clip sideways. A new panel that isn't a `<dialog>` joins it; a strip meant to swipe keeps its own overflow.
 - Tested in a browser with made-up people: the row for every coach role, with and without Text, 320 to 1280, light and night; New camp and Edit camp at 320, 390 and 1280 with iOS date sizing imitated; a sideways swipe; other app panels opened at 390. Not tested: a real iPhone.
+
+## 2026-12-31: the soccer coach's Today (on the branch, waits for "push it", no rules change)
+- Coach audit step 3. Eddie picked layout A of three: one session card that changes with the clock (plan, who's here, wrap up), then later today, what needs you and the week. It replaces Dashboard + Soccer for soccer coaches; his Dashboard is unchanged. Details: `docs/APP_REFERENCE.md` "The soccer coach's Today".
+- Players is its own page. Attendance saves with one tap and fills in the wrap up. A wrap up can no longer go out before the session starts.

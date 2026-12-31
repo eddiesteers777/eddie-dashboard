@@ -87,7 +87,7 @@ test("failing open shows the client app, never the coach's, and sends no one awa
 });
 
 test("every data-requires and tab/search requirement names a real capability", () => {
-    const known = new Set([...CAPABILITIES, "client", "both"]);
+    const known = new Set([...CAPABILITIES, "client", "both", "soccerCoach"]);
     const root = new URL("../", import.meta.url);
     const files = [
         ...readdirSync(root).filter(f => f.endsWith(".html")),
@@ -160,9 +160,26 @@ test("the phone tab bar never has more than five tabs", () => {
     const shown = access => tabs.filter(t => meets(t.requires, access)).map(t => t.key);
     const coach = (coachScope, services) => accessFromProfile({ status: "active", isCoachApproved: true, coachScope, services }, {});
     assert.deepEqual(shown(coach("soccer", ["running"])), ["today", "plan", "coach", "train", "more"]);
+    assert.deepEqual(shown(coach("soccer", [])), ["coach", "habits", "more"]);
     assert.deepEqual(shown(coach("online", ["running"])), ["today", "plan", "coach", "train", "more"]);
     assert.deepEqual(shown(coach("online", [])), ["today", "coach", "train", "health", "more"]);
     assert.deepEqual(shown(people.coach), ["today", "coach", "train", "health", "more"]);
     assert.deepEqual(shown(people.running), ["today", "plan", "train", "health", "more"]);
     for (const a of [...Object.values(people), coach("soccer", []), coach("soccer", ["soccer_1on1"]), coach("online", ["soccer_1on1"])]) assert.ok(shown(a).length <= 5, shown(a).join());
+});
+
+test("a soccer coach has one coach home; the admin and online coaches keep the Dashboard", async () => {
+    const { homeInstead } = await import("../js/navAccess.js");
+    const coach = (coachScope, services = []) => accessFromProfile({ status: "active", isCoachApproved: true, coachScope, services });
+    const alone = coach("soccer"), runner = coach("soccer", ["running"]), online = coach("online"), admin = coach("admin");
+    assert.equal(homeInstead("coach.html", alone), "soccer-coach.html");
+    assert.equal(homeInstead("coach.html", runner), "soccer-coach.html");
+    assert.equal(homeInstead("index.html", alone), "soccer-coach.html");
+    // Their own training day stays theirs, and the home page itself never sends anyone on.
+    assert.equal(homeInstead("index.html", runner), "");
+    for (const a of [alone, runner]) assert.equal(homeInstead("soccer-coach.html", a), "");
+    for (const a of [online, admin, people.running, fallbackAccess(), null]) for (const p of ["index.html", "coach.html"]) assert.equal(homeInstead(p, a), "");
+    for (const a of [alone, runner, admin]) for (const p of ["soccer-coach.html", "soccer-players.html"]) assert.ok(pageAllowed(p, a), p);
+    assert.ok(!pageAllowed("soccer-players.html", online) && !pageAllowed("soccer-players.html", people.running));
+    assert.ok(!meets("soccerCoach", admin) && !meets("soccerCoach", people.running) && meets("coach+!soccerCoach", admin) && meets("coach+!soccerCoach", online));
 });

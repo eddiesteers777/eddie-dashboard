@@ -59,15 +59,17 @@ const GUEST_PAGES = ["fueling.html"];
 // profile didn't load (fallback) is never sent away, and the coach has
 // everything. UX only; Firestore rules are the real boundary.
 const LEFT_PAGE_KEY = "sb-left-page";
-function leaveIfNotEntitled(access, pageAllowed) {
+function leaveIfNotEntitled(access, { pageAllowed, homeInstead }) {
     const page = window.location.pathname.split("/").pop() || "index.html";
+    const home = homeInstead(page, access);
+    if (home) { window.location.replace(home); return true; }
     if (!access || pageAllowed(page, access)) return false;
     try { sessionStorage.setItem(LEFT_PAGE_KEY, page); } catch {}
     window.location.replace("index.html");
     return true;
 }
 import("./navAccess.js")
-    .then(m => leaveIfNotEntitled(m.cachedNavAccess(), m.pageAllowed))
+    .then(m => leaveIfNotEntitled(m.cachedNavAccess(), m))
     .catch(() => {});
 
 // The mobile app shell (bottom tab bar + the pill row that lets a
@@ -76,7 +78,9 @@ import("./navAccess.js")
 // page's own markup. Desktop keeps the existing dropdown navbar
 // untouched; both are simply hidden/shown by a CSS breakpoint.
 const BOTTOM_TABS = [
-    { key: "today", label: "Today", icon: "home", href: "index.html", color: "var(--primary)" },
+    { key: "today", label: "Today", icon: "home", href: "index.html", color: "var(--primary)", requires: "!soccerCoach,both" },
+    // A soccer coach's home is their coaching day; if they don't train with us themselves, it's their Today.
+    { key: "coach", label: "Today", icon: "home", href: "soccer-coach.html", color: "var(--primary)", requires: "soccerCoach+!both" },
     // A client's week and plan (js/myPlan.js). The coach's own tools stay as they were.
     { key: "plan", label: "Plan", icon: "calendar", href: "plan.html", color: "var(--primary)", requires: "client+plan" },
     // Someone who only books sessions (soccer, no plan) gets them as a tab
@@ -88,7 +92,8 @@ const BOTTOM_TABS = [
     // without Fuel (soccer); everyone else checks habits off on Today
     // and finds the page in More. A coach who is also a client gets Today ·
     // Plan · Coach · Train · More, with Fuel and Habits in More.
-    { key: "coach", label: "Coach", icon: "users", href: "coach.html", color: "var(--primary)", requires: "coach" },
+    { key: "coach", label: "Coach", icon: "users", href: "coach.html", color: "var(--primary)", requires: "coach+!soccerCoach" },
+    { key: "coach", label: "Coach", icon: "users", href: "soccer-coach.html", color: "var(--primary)", requires: "soccerCoach+both" },
     { key: "train", label: "Train", icon: "dumbbell", href: "train.html", color: "var(--primary)", requires: "running,strength,crossTraining" },
     { key: "health", label: "Fuel", icon: "fuel", href: "nutrition.html", color: "var(--primary)", requires: "!both+nutrition,!both+fueling" },
     { key: "habits", label: "Habits", icon: "checkCircle", href: "habits.html", color: "var(--primary)", requires: "!both+habits+!nutrition+!fueling" },
@@ -124,6 +129,7 @@ const PAGE_TAB = {
     "soccer-preview.html": "coach",
     "soccer-coach.html": "coach",
     "soccer-session.html": "coach",
+    "soccer-players.html": "coach",
     "soccer-homework.html": "coach",
     "admin-coaches.html": "coach",
     "profile.html": "more",
@@ -161,8 +167,17 @@ const SUBNAV_GROUPS = {
         { href: "checkin.html", label: "Check-ins", short: "Check-ins", icon: "clipboard" },
         { href: "coach-messages.html", label: "Inbox", short: "Inbox", icon: "messageSquare" },
         { href: "schedule.html", label: "Schedule", short: "Schedule", icon: "calendar" }
+    ],
+    // The same tab for a coach with the Soccer role.
+    soccerCoach: [
+        { href: "soccer-coach.html", label: "Today", short: "Today", icon: "home" },
+        { href: "soccer-players.html", label: "Players", short: "Players", icon: "users" },
+        { href: "soccer-homework.html", label: "Homework", short: "Homework", icon: "clipboard" },
+        { href: "schedule.html", label: "Schedule", short: "Schedule", icon: "calendar" }
     ]
 };
+// A page without a pill of its own lights the one it belongs to.
+const SUBNAV_PARENT = { "client.html": ["clients.html", "soccer-players.html"], "clients.html": ["soccer-players.html"], "soccer-preview.html": ["soccer-players.html"], "soccer-session.html": ["soccer-coach.html"] };
 
 // Destinations the mobile search overlay can jump to -- a quick-jump
 // list of real pages, not a search over logged content (runs, meals,
@@ -192,8 +207,9 @@ const SEARCH_DESTINATIONS = [
     { label: "Southbound Playbook", href: "playbook.html", icon: "clipboard", color: "var(--sage)", requires: "coach+sessions", also: ["tactical board", "drills", "practice plan", "roster", "lineup", "soccer"] },
     { label: "Messages", href: "messages.html", icon: "messageSquare", color: "var(--primary)", requires: "client+updates", also: ["message coach", "chat", "text coach", "ask coach"] },
     { label: "My Coaches", href: "admin-coaches.html", icon: "users", color: "var(--sky, var(--cyan))", requires: "admin", also: ["coaches", "soccer coach", "online coach", "emma", "emily"] },
-    { label: "Soccer (coach)", href: "soccer-coach.html", icon: "calendar", color: "var(--purple)", requires: "coach+sessions", also: ["soccer", "homework", "sessions", "requests"] },
-    { label: "Coach Dashboard", href: "coach.html", icon: "target", color: "var(--red)", requires: "coach" },
+    { label: "Coach today", href: "soccer-coach.html", icon: "calendar", color: "var(--purple)", requires: "coach+sessions", also: ["soccer", "sessions", "requests", "who's here", "attendance", "wrap up"] },
+    { label: "Soccer players", href: "soccer-players.html", icon: "users", color: "var(--purple)", requires: "coach+homework", also: ["soccer", "assign homework", "share with parent"] },
+    { label: "Coach Dashboard", href: "coach.html", icon: "target", color: "var(--red)", requires: "coach+!soccerCoach" },
     { label: "Clients", href: "clients.html", icon: "users", color: "var(--sky, var(--cyan))", requires: "coach" },
     { label: "Soccer", href: "schedule.html?tab=book", icon: "calendar", color: "var(--purple)", requires: "client+sessions", also: ["schedule", "sessions", "book a session"] },
     { label: "Homework", href: "homework.html", icon: "clipboard", color: "var(--primary)", requires: "client+homework", also: ["practice", "drills", "skills"] },
@@ -290,7 +306,7 @@ fetch("components/header.html")
                 const { showsPersonalPlan, alsoClient } = await import("./role.js");
                 const viewNow = () => showsPersonalPlan() ? "coach" : alsoClient() ? "both" : "client";
                 const shownView = viewNow();
-                const { getNavAccess, applyNavAccess, pageAllowed, meets } = await import("./navAccess.js");
+                const { getNavAccess, applyNavAccess, pageAllowed, homeInstead, meets } = await import("./navAccess.js");
                 const access = await getNavAccess();
                 applyNavAccess(document, access);
                 if (access.source !== "fallback") import("./account.js").then(m => m.paintRole(access.isCoach ? "coach" : "client")).catch(() => {});
@@ -313,7 +329,7 @@ fetch("components/header.html")
                 if (access.status === "pending") {
                     import("./coachAccess.js").then(m => m.ensureApplyCode()).catch(() => {});
                 }
-                if (leaveIfNotEntitled(access, pageAllowed)) return access;
+                if (leaveIfNotEntitled(access, { pageAllowed, homeInstead })) return access;
                 // This page rendered before the account's role was known on
                 // this device (first visit, the role changed, or the device's
                 // copy was cleared): reload so the coach's personal plan shows
@@ -412,10 +428,10 @@ fetch("components/header.html")
             // but not Cross-Training never sees a chip that sends them away).
             // The Coach pills follow what their coaching covers, not their own training.
             const needs = p => (PAGE_REQUIRES[p.href] || "").split(",").map(o => activeTab === "coach" ? `coach+${o}` : o).join(",");
-            const subnavPages = SUBNAV_GROUPS[activeTab]?.filter(p => meets(needs(p), access));
+            const subnavPages = SUBNAV_GROUPS[activeTab === "coach" && meets("soccerCoach", access) ? "soccerCoach" : activeTab]?.filter(p => meets(needs(p), access));
 
             if (subnavPages?.length > 1) {
-                const currentHref = subnavPages.find(p => p.href === page || (page === "client.html" && p.href === "clients.html"))?.href;
+                const currentHref = subnavPages.find(p => p.href === page || SUBNAV_PARENT[page]?.includes(p.href))?.href;
                 document.getElementById("header").insertAdjacentHTML("afterend", `
                     <nav class="eos-subnav" aria-label="Section pages" style="--subnav-count:${subnavPages.length}">
                         ${subnavPages.map(p => {

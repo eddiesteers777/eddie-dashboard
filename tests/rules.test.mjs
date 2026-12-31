@@ -2357,6 +2357,20 @@ test("session wraps: coach only, shape checked, and sending a log still needs th
     await assertSucceeds(deleteDoc(mine));
 });
 
+test("who's here: the first tap creates the wrap up, later taps change only the missed list", async () => {
+    await seedScopedCoaches();
+    // The same writes as saveAttendance in js/sessionPlans.js.
+    const ref = doc(as("soccerCoach"), "sessionWraps/soccerCoach_s1_2026-11-17");
+    const tap = { coachUid: "soccerCoach", key: "s1", date: "2026-11-17", updatedAt: serverTimestamp() };
+    await assertSucceeds(setDoc(ref, { ...tap, missed: ["kid"], parts: [], summary: "", lines: {}, carry: [] }, { merge: true }));
+    await assertSucceeds(setDoc(ref, { ...tap, missed: [], parts: [{ name: "Rondo", status: "done", how: "Sharp" }], summary: "Great energy.", lines: { kid: "Heads up." }, carry: ["kid"] }));
+    await assertSucceeds(setDoc(ref, { ...tap, missed: ["kid"] }, { merge: true }));
+    const after = (await getDoc(ref)).data();
+    assert.deepEqual([after.missed, after.summary, after.parts.length, after.lines.kid, after.carry], [["kid"], "Great energy.", 1, "Heads up.", ["kid"]]);
+    await assertFails(setDoc(doc(as("client"), "sessionWraps/soccerCoach_s1_2026-11-17"), { missed: [] }, { merge: true }));
+    await assertFails(setDoc(doc(as("onlineCoach"), "sessionWraps/soccerCoach_s1_2026-11-17"), { missed: [] }, { merge: true }));
+});
+
 test("session wraps carry list and session templates: coach only, lists by coachUid", async () => {
     await seedScopedCoaches();
     const wrap = doc(as("coach"), "sessionWraps/coach_s1_2026-11-17");

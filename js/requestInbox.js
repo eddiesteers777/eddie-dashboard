@@ -70,12 +70,14 @@ export function renderRequestInbox(root, requests, { coachName = "", onChange = 
         const card = btn.closest("[data-request]");
         const buttons = [...card.querySelectorAll("button")];
         buttons.forEach(b => { b.disabled = true; });
-        const act = { approve, offer, decline }[btn.dataset.do];
-        try { if (await act(r, all, coachName, onChange)) await onChange(); }
+        try { if (await answerRequest(btn.dataset.do, r, all, { coachName, onChange })) await onChange(); }
         finally { buttons.forEach(b => { b.disabled = false; }); }
     };
     return waiting.length;
 }
+
+// One answer ("approve", "offer" or "decline"). True when something changed: reload then.
+export const answerRequest = (what, r, all, { coachName = "", onChange = () => {} } = {}) => ({ approve, offer, decline })[what](r, all, coachName, onChange);
 
 const emailFor = (r, coachName, extra) => ({
     clientEmail: r.clientEmail, clientName: r.clientName, coachName: coachName || "Your coach", playerName: r.playerName,

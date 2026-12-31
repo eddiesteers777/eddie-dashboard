@@ -1,199 +1,253 @@
 /* ==========================================
-   Southbound — the coach's Soccer page (soccer-coach.html)
+   Southbound — the coach's Today for soccer (soccer-coach.html)
 
-   One screen for a soccer coach (or the admin): the next session and who
-   is booked, requests waiting, homework with practices not looked at yet,
-   what is coming up, and the Playbook. Read-only: answering requests and
-   reviewing homework stay on Schedule and the Client Hub, one tap away.
-   Reads only what a coach may already read. Pure logic:
-   js/soccerCoachModel.js.
+   A soccer coach's home, and the admin's Soccer page. One session card
+   that changes with the clock (plan, who's here, wrap up), the rest of the
+   day, what needs the coach, and the week. A coach nobody has booked yet
+   gets three steps instead. Players and sending homework: js/soccerSend.js.
+   What shows when is js/soccerToday.js (pure).
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
-import { listRequestsForMyClients, syncSlotBookings } from "./scheduling.js";
+import { listRequestsForMyClients, syncSlotBookings, getCoachAvailability } from "./scheduling.js";
 import { listHomeworkIAssigned } from "./homework.js";
-import { listMyClients, assignClient } from "./coachAccess.js";
-import { listCamps, listMyCamps } from "./camps.js";
-import { campGroups } from "./campModel.js";
-import { getNavAccess } from "./navAccess.js";
+import { listMyClients } from "./coachAccess.js";
+import { listCoachInbox } from "./messages.js";
+import { listMyPlans, listWraps, saveAttendance } from "./sessionPlans.js";
+import { sessionHref } from "./sessionBuild.js";
+import { answerRequest, requestCardHtml } from "./requestInbox.js";
+import { dayText, timeText, joined } from "./bookingWords.js";
+import { profileAccess } from "./navAccess.js";
 import { isAdminScope } from "./services.js";
-import { shareWithParent } from "./parentShare.js";
-import { loadSoccerRoster, listAllSoccerHomework } from "./soccerRoster.js";
-import { todayGroups, upcomingSessions, homeworkToReview, soccerCounts, playerRows, filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
-import { getProfile } from "./userProfile.js";
-import { standing } from "./homeworkModel.js";
-import { openSend } from "./homeworkSend.js";
-import { library } from "./homeworkOverview.js";
+import { QUEUED_NOTE } from "./offlineWrite.js";
 import { esc } from "./homeworkView.js";
-import { planKey } from "./sessionPlanModel.js";
-import { listMyPlans } from "./sessionPlans.js";
 import { friendlyError, toast } from "./ui.js";
-import { renderRequestInbox } from "./requestInbox.js";
+import {
+    coachSessions, focusNow, comingUp, untilText, headcount, sessionName, rowName, hereNow, hereCount, missedAfterTap,
+    needsYou, leadLine, weekStrip, firstSteps, wrapKey, isoDay, clock
+} from "./soccerToday.js";
 
 const $ = id => document.getElementById(id);
-const today = new Date().toLocaleDateString("en-CA");
-const dateShort = d => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-const time = t => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
-const empty = text => `<div class="sc-empty">${esc(text)}</div>`;
-const playerLine = players => players.length > 4 ? `${players.slice(0, 4).map(p => esc(p.name)).join(", ")} +${players.length - 4}` : players.map(p => esc(p.name)).join(", ");
+const NEEDS_SHOWN = 5, FACES_SHOWN = 12, STALE_MS = 2 * 60 * 1000;
+const st = { user: null, admin: false, requests: [], homework: [], links: [], messages: [], plans: new Set(), wraps: new Map(), names: new Map(), avail: null, sessions: [], focus: null, needs: [], open: "", all: false, drawn: "", loadedAt: 0, players: null };
 
-// Link to the session page: "Plan" until one is saved, then "Open plan".
-let planned = new Set();
-const planLink = s => { const key = planKey({ slotId: s.slotId, bookingId: s.bookingId }); return `<a class="sc-plan-link${planned.has(`${key}|${s.date}`) ? " has" : ""}" href="soccer-session.html?key=${encodeURIComponent(key)}&date=${encodeURIComponent(s.date)}">${planned.has(`${key}|${s.date}`) ? "Open plan" : "Plan"}</a>`; };
-
-function render({ requests, homework, names }) {
-    const c = soccerCounts({ requests, homework, today });
-    $("scCounts").innerHTML = [
-        [c.thisWeek, "Sessions, next 7 days"], [c.requests, "Requests waiting"], [c.toReview, "Homework to review"]
-    ].map(([n, label]) => `<div><b>${n}</b><span>${esc(label)}</span></div>`).join("");
-    $("scLead").textContent = c.requests || c.toReview ? [c.requests && `${c.requests} ${c.requests === 1 ? "request" : "requests"} waiting`, c.toReview && `${c.toReview} homework to review`].filter(Boolean).join(" · ") : "Nothing waiting on you.";
-
-    const sessions = upcomingSessions(requests, today);
-    const next = sessions[0];
-    $("scNext").innerHTML = next
-        ? `<div class="sb-next-top"><span class="sb-kick tan">Next session · ${esc(next.date === today ? "Today" : dateShort(next.date))}</span><span class="sb-chip">${next.players.length} booked</span></div>
-           <div class="sb-next-when"><b>${esc(time(next.startTime))}</b><span>${esc(next.label || "Soccer")}${next.endTime ? ` · until ${esc(time(next.endTime))}` : ""}</span></div>
-           <p class="sc-players">${playerLine(next.players)}</p><p>${planLink(next)}</p>`
-        : `<div class="sb-next-top"><span class="sb-kick tan">Next session</span></div><div class="sc-empty">No sessions booked. Open times are set on <a href="schedule.html">Schedule</a>.</div>`;
-
-    const onChange = async () => { const fresh = await listRequestsForMyClients(); pl.requests = fresh; render({ requests: fresh, homework, names }); };
-    if (!renderRequestInbox($("scRequests"), requests, { coachName: pl.user?.displayName || "", onChange })) $("scRequests").innerHTML = empty("No requests waiting.");
-
-    const review = homeworkToReview(homework);
-    $("scHomework").innerHTML = review.length ? review.slice(0, 8).map(({ hw, fresh }) => `<a class="sc-row" href="client.html?uid=${encodeURIComponent(hw.clientUid)}&tab=homework"><div><b>${esc(names.get(hw.clientUid) || "Player")}</b><small>${esc(hw.title)}</small></div><span class="sc-pill ice">${fresh} new</span></a>`).join("") : empty("No new practices to look at.");
-
-    $("scUpcoming").innerHTML = sessions.length ? sessions.map(s => `<div class="sc-row"><div><b>${esc(dateShort(s.date))} · ${esc(time(s.startTime))}</b><small>${esc(s.label || "Soccer")} · ${playerLine(s.players)}</small></div>${planLink(s)}</div>`).join("") : empty("Nothing coming up.");
-}
-
-// ---- Players: a coach's own and their camps' (every soccer client for the admin); tick several or tap Assign on one ----
-const pl = { user: null, admin: true, camps: [], requests: [], onlyMine: false, mine: new Set(), rows: [], filter: "all", search: "", picked: new Set(), homework: [] };
-const ago = ms => { if (!ms) return "no practice yet"; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? "practiced today" : d === 1 ? "practiced yesterday" : `practiced ${d} days ago`; };
 const initials = name => String(name || "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
-const STATUS = { new: ["New", "ice"], behind: ["Behind", "clay"], ok: ["On track", "sage"] };
+const first = name => String(name || "Player").split(/\s+/)[0];
+const face = name => `<span class="cd-av" aria-hidden="true">${esc(initials(name))}</span>`;
+const people = n => `${n} ${n === 1 ? "player" : "players"}`;
+const planOf = s => st.plans.has(wrapKey(s));
+const wrapHref = s => `${sessionHref(s)}&tab=wrap`;
+const big = t => { const [time, half] = clock(t).split(" "); return `${esc(time || "Any time")}${half ? `<small>${half}</small>` : ""}`; };
+const about = s => joined(s.label || "Soccer", s.endTime ? `until ${clock(s.endTime)}` : "", s.place);
 
-const baseRows = () => pl.onlyMine ? pl.rows.filter(r => pl.mine.has(r.uid)) : pl.rows;
-const campOf = filter => pl.camps.find(c => `camp:${c.id}` === filter);
-function shownRows() {
-    const camp = campOf(pl.filter);
-    return camp ? filterPlayers(baseRows().filter(r => camp.uids.includes(r.uid)), "all", pl.search) : filterPlayers(baseRows(), pl.filter, pl.search);
+// ---- The session card ----
+
+function facesHtml(s) {
+    const shown = s.players.length > FACES_SHOWN ? s.players.slice(0, FACES_SHOWN - 1) : s.players;
+    const more = s.players.length - shown.length;
+    return `<ul class="cd-faces">${shown.map(p => `<li>${face(p.name)}<span>${esc(p.names.map(first).join(" + "))}</span></li>`).join("")}${more ? `<li><span class="cd-av">+${more}</span><span>more</span></li>` : ""}</ul>`;
 }
 
-function renderPlayers() {
-    const base = baseRows();
-    const shown = shownRows();
-    $("scPlCount").textContent = `${base.length} ${base.length === 1 ? "player" : "players"}`;
-    const n = f => filterPlayers(base, f).length;
-    const mineCount = pl.rows.filter(r => pl.mine.has(r.uid)).length;
-    const scope = pl.rows.length > mineCount ? `<button type="button" class="sc-chip${pl.onlyMine ? " on" : ""}" data-mine aria-pressed="${pl.onlyMine}">${pl.onlyMine ? `My players ${mineCount}` : `All players ${pl.rows.length}`} · switch</button>` : "";
-    $("scPlChips").innerHTML = scope + PLAYER_FILTERS.map(([id, label]) => `<button type="button" class="sc-chip${pl.filter === id ? " on" : ""}" data-filter="${id}" aria-pressed="${pl.filter === id}">${esc(label)} ${n(id)}</button>`).join("")
-        + pl.camps.map(c => `<button type="button" class="sc-chip${pl.filter === `camp:${c.id}` ? " on" : ""}" data-filter="camp:${esc(c.id)}" aria-pressed="${pl.filter === `camp:${c.id}`}">${esc(c.label)} ${c.uids.length}</button>`).join("")
-        + (shown.length ? `<button type="button" class="sc-chip" data-all>${shown.every(r => pl.picked.has(r.uid)) ? "Clear shown" : "Select all shown"}</button>` : "");
-    $("scPlayers").innerHTML = shown.length ? shown.map(r => {
-        const [label, tone] = STATUS[r.status];
-        return `<div class="sc-prow${pl.picked.has(r.uid) ? " picked" : ""}">
-            <label class="sc-tick"><input type="checkbox" data-pick="${esc(r.uid)}" ${pl.picked.has(r.uid) ? "checked" : ""} aria-label="Pick ${esc(r.name)}"><span></span></label>
-            ${pl.mine.has(r.uid) ? `<a class="sc-pmain" href="client.html?uid=${encodeURIComponent(r.uid)}&tab=homework">` : `<div class="sc-pmain">`}<span class="ac-av">${esc(initials(r.name))}</span><div><b>${esc(r.name)}</b><small>${esc(r.kind)} · ${r.homework ? `${r.homework} homework` : "no homework yet"} · ${esc(ago(r.lastMs))}${pl.mine.has(r.uid) ? "" : " · not yet yours"}</small></div>${pl.mine.has(r.uid) ? "</a>" : "</div>"}
-            <span class="sc-pill ${tone}">${label}</span>
-            <button type="button" class="sb-btn ${r.status === "new" ? "sb-btn-primary" : "sb-btn-secondary"}" data-assign="${esc(r.uid)}">Assign</button>
-            ${pl.mine.has(r.uid) ? `<a class="sb-btn sb-btn-tertiary" href="soccer-preview.html?uid=${encodeURIComponent(r.uid)}">View as player</a><button type="button" class="sb-btn sb-btn-tertiary" data-parent="${esc(r.uid)}">Share with parent</button>` : ""}</div>`;
-    }).join("") : empty(pl.rows.length ? "Nobody matches." : pl.admin ? "No soccer clients yet. A client with a soccer service shows up here." : "No players yet. They show up here once they're assigned to you.");
-    const k = pl.picked.size;
-    $("scPickBar").hidden = !k;
-    $("scPickText").textContent = `${k} ${k === 1 ? "player" : "players"} picked`;
+const hereText = s => `${hereCount(s, st.wraps.get(wrapKey(s)))} of ${headcount(s.players)} here`;
+function tilesHtml(s) {
+    const here = hereNow(s, st.wraps.get(wrapKey(s)));
+    return `<div class="cd-here" role="group" aria-label="Who's here">${s.players.map(p => `<button type="button" data-here="${esc(p.clientUid)}" aria-pressed="${here.has(p.clientUid)}"><i aria-hidden="true"></i><span>${esc(p.names.map(first).join(" + "))}</span></button>`).join("")}</div>`;
 }
 
-async function assignTo(uids) {
-    const emails = new Map(pl.links.map(l => [l.clientUid, l.clientEmail]));
-    const players = pl.rows.map(r => ({ uid: r.uid, name: r.name, group: r.group, one: r.one, email: emails.get(r.uid) || "" }));
-    const result = await openSend({
-        players, to: uids, presets: [...todayGroups(pl.requests, today), ...pl.camps], sent: library(pl.ownHomework),
-        // A player who isn't this coach's yet is added to their players first (homework needs the link).
-        beforeSend: async chosen => {
-            const fresh = chosen.filter(u => !pl.mine.has(u));
-            if (!fresh.length) return [];
-            await Promise.allSettled(fresh.map(u => assignClient(u).then(() => pl.mine.add(u))));
-            const links = await listMyClients().catch(() => []);
-            for (const p of players) if (!p.email) p.email = links.find(l => l.clientUid === p.uid)?.clientEmail || "";
-            return fresh.filter(u => !pl.mine.has(u));
-        }
-    });
-    if (!result?.sent) return;
-    for (const { uid, hw } of result.sent) { pl.homework.push(hw); pl.ownHomework.push(hw); pl.picked.delete(uid); }
-    pl.rows = playerRows({ links: pl.links, profiles: pl.profiles, homework: pl.homework, standingOf: h => standing(h, today) });
-    renderPlayers();
-}
-
-function wirePlayers() {
-    $("scPlSearch").addEventListener("input", e => { pl.search = e.target.value; renderPlayers(); });
-    $("scPlayersWrap").addEventListener("click", e => {
-        if (e.target.closest("[data-mine]")) { pl.onlyMine = !pl.onlyMine; renderPlayers(); return; }
-        const f = e.target.closest("[data-filter]");
-        if (f) { pl.filter = f.dataset.filter; renderPlayers(); return; }
-        if (e.target.closest("[data-all]")) {
-            const shown = shownRows();
-            const all = shown.every(r => pl.picked.has(r.uid));
-            shown.forEach(r => all ? pl.picked.delete(r.uid) : pl.picked.add(r.uid));
-            renderPlayers(); return;
-        }
-        const par = e.target.closest("[data-parent]");
-        if (par) {
-            const row = pl.rows.find(r => r.uid === par.dataset.parent);
-            if (row && pl.user) shareWithParent({ coachUid: pl.user.uid, coachName: pl.user.displayName || "", uid: row.uid, name: row.name, requests: pl.requests, homework: pl.homework });
-            return;
-        }
-        const a = e.target.closest("[data-assign]");
-        if (a) { assignTo([a.dataset.assign]); return; }
-        if (e.target.closest("#scPickGo")) assignTo([...pl.picked]);
-    });
-    $("scPlayersWrap").addEventListener("change", e => {
-        const c = e.target.closest("[data-pick]");
-        if (!c) return;
-        c.checked ? pl.picked.add(c.dataset.pick) : pl.picked.delete(c.dataset.pick);
-        renderPlayers();
-    });
-}
-
-async function loadPlayers(ownLinks, ownHomework) {
-    let links = ownLinks, profiles = new Map(), homework = ownHomework;
-    pl.mine = new Set(ownLinks.map(l => l.clientUid));
-    pl.admin = isAdminScope((await getNavAccess().catch(() => null))?.coachScope);
-    const camps = await (pl.admin ? listCamps() : listMyCamps()).catch(() => []);
-    if (pl.admin) try {
-        // The admin sees every soccer player and every coach's homework; their own if that can't be read.
-        const roster = await loadSoccerRoster(ownLinks);
-        links = roster.links.map(l => ({ ...l, clientEmail: ownLinks.find(o => o.clientUid === l.clientUid)?.clientEmail || "" })); profiles = roster.profiles;
-        homework = await listAllSoccerHomework().catch(() => ownHomework);
-    } catch (error) {
-        console.warn("Southbound: all-players roster unavailable, showing your own.", error?.code || error);
+function focusHtml({ mode, session: s }, now) {
+    if (mode === "none") return `<div class="cd-card cd-first"><span class="cd-k gold">Next session</span><p class="cd-title">Nothing booked</p><p class="cd-s">Post a session and your families can book it from their app.</p><div class="cd-acts"><button type="button" class="sb-btn sb-btn-primary" data-post>Post a session</button></div></div>`;
+    const top = (kicker, chip, ok) => `<div class="cd-top"><span class="cd-k gold">${esc(kicker)}</span><span class="cd-chip${ok ? " ok" : ""}" id="cdChip">${esc(chip)}</span></div>`;
+    if (mode === "during") {
+        const early = s.startMs > now;
+        return `<div class="cd-card cd-first">${top(early ? `Starts ${untilText(s, now)}` : s.endTime ? `Now · until ${clock(s.endTime)}` : "Now", hereText(s), true)}
+            <p class="cd-title">Who’s here?</p><p class="cd-s">${esc(sessionName(s))}. Tap a name. <span id="cdSaved" role="status">It saves by itself.</span></p>
+            ${tilesHtml(s)}
+            <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${sessionHref(s)}">${planOf(s) ? "Open plan" : "Plan it"}</a>${early ? "" : `<a class="sb-btn sb-btn-secondary" href="${wrapHref(s)}">Wrap up</a>`}</div></div>`;
     }
-    // Everyone else: the players linked to them, their own and their camps'.
-    if (!profiles.size) await Promise.all(ownLinks.map(async l => { try { const p = await getProfile(l.clientUid); if (p) profiles.set(l.clientUid, p); } catch { /* left out */ } }));
-    Object.assign(pl, { links, profiles, homework: [...homework], ownHomework: [...ownHomework] });
-    pl.rows = playerRows({ links, profiles, homework, standingOf: h => standing(h, today) });
-    pl.camps = campGroups(camps, pl.rows);
-    wirePlayers();
-    renderPlayers();
+    if (mode === "after") {
+        const wrap = st.wraps.get(wrapKey(s)), n = headcount(s.players);
+        return `<div class="cd-card cd-first">${top("Just finished", wrap ? `${hereCount(s, wrap)} of ${n} came` : `${n} booked`, Boolean(wrap))}
+            <p class="cd-title">Wrap up</p><p class="cd-s">${esc(sessionName(s))}. ${wrap ? "Who came is filled in." : "Mark who came."} Say how it went and pick homework. Families get one note.</p>
+            <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${wrapHref(s)}">Wrap up · 1 min</a></div></div>`;
+    }
+    return `<div class="cd-card cd-first">${top(`Next · ${untilText(s, now)}`, `${headcount(s.players)} booked`)}
+        <p class="cd-time">${big(s.startTime)}</p><p class="cd-s">${esc(about(s))}</p>${facesHtml(s)}
+        <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${sessionHref(s)}">${planOf(s) ? "Open plan" : "Plan it"}</a><button type="button" class="sb-btn sb-btn-secondary" data-send>Send homework</button></div></div>`;
+}
+
+const step = (n, done, title, text, action) => `<li class="cd-row"><span class="cd-n" aria-hidden="true">${n}</span><div class="cd-x"><b>${title}</b><small>${text}</small></div>${done ? `<span class="cd-chip ok">Done</span>` : action}</li>`;
+const stepsHtml = s => `<div class="cd-card cd-first"><ol class="cd-list cd-steps">
+    ${step(1, s.times, "Set your open times", "When families can book you", `<a class="sb-btn sb-btn-primary" href="schedule.html?tab=availability">Set times</a>`)}
+    ${step(2, s.group, "Post a group session", "Day, time and how many spots", `<button type="button" class="sb-btn sb-btn-secondary" data-post>Post</button>`)}
+    ${step(3, s.players > 0, "Your players", st.admin ? "Approve or add them in Clients" : "Eddie adds them for you. They show up here.", st.admin ? `<a class="sb-btn sb-btn-secondary" href="clients.html">Clients</a>` : `<span class="cd-chip">0 yet</span>`)}
+</ol></div>`;
+
+// ---- Rows ----
+
+const sessionRow = (s, now, dated) => `<div class="cd-row"><div class="cd-x"><span class="cd-k">${esc(joined(dated ? dayText(s.date) : "", s.startMs <= now ? "Now" : clock(s.startTime)))}</span><b>${esc(rowName(s))}</b><small>${esc(joined(s.players.length === 1 ? s.label || "Soccer" : people(headcount(s.players)), planOf(s) ? "Plan is ready" : "No plan yet"))}</small></div><a class="sb-btn sb-btn-secondary" href="${sessionHref(s)}" aria-label="${planOf(s) ? "Open plan" : "Plan it"}, ${esc(dayText(s.date))} ${esc(clock(s.startTime))}">${planOf(s) ? "Open plan" : "Plan it"}</a></div>`;
+
+function needRow(n) {
+    const hub = tab => `client.html?uid=${encodeURIComponent(n.uid)}&tab=${tab}`;
+    const row = (sub, action) => `<div class="cd-row">${face(n.name)}<div class="cd-x"><b>${esc(n.name)}</b><small>${esc(sub)}</small></div>${action}</div>`;
+    const link = (href, text) => `<a class="sb-btn sb-btn-secondary" href="${href}" aria-label="${esc(`${text}, ${n.name}`)}">${text}</a>`;
+    if (n.type === "message") return row(n.text ? `“${n.text}”` : `${n.unread} new messages`, link(hub("messages"), "Reply"));
+    if (n.type === "homework") return row(joined(`${n.fresh} new practice ${n.fresh === 1 ? "log" : "logs"}`, n.title), link(hub("homework"), "Look"));
+    if (n.type === "wrap") return row(joined("Not wrapped up", dayText(n.session.date), clock(n.session.startTime)), link(wrapHref(n.session), "Wrap up"));
+    // A request: Approve is right here; the name opens the rest (their note, an overlap, Offer a time, Decline).
+    const r = n.request, open = st.open === r.id, date = [...(r.dates || [])].sort()[0];
+    return `<div class="cd-req" data-request="${esc(r.id)}"><div class="cd-row"><button type="button" class="cd-who" data-more aria-expanded="${open}">${face(n.name)}<span class="cd-x"><b>${esc(n.name)}</b><small>${esc(joined(Number(r.capacity) > 1 ? r.label || "Group" : "1-on-1", date ? dayText(date) : "", timeText(r.startTime)))}</small><small class="cd-link">${open ? "Close" : "See details"}</small></span></button>${open ? "" : `<button type="button" class="sb-btn sb-btn-primary" data-do="approve" aria-label="Approve ${esc(n.name)}">Approve</button>`}</div>${open ? `<div class="bk-inbox">${requestCardHtml(r, st.requests)}</div>` : ""}</div>`;
+}
+
+// ---- Drawing ----
+
+function draw(now = Date.now()) {
+    const steps = firstSteps({ requests: st.requests, slots: st.avail?.slots, events: st.avail?.events, players: st.links.length });
+    st.sessions = coachSessions(st.requests, now);
+    st.focus = focusNow(st.sessions, st.wraps, now);
+    st.needs = needsYou({ ...st, now, focus: st.focus.session });
+    const up = comingUp(st.sessions, now, st.focus.session);
+    const setup = steps && !(steps.times && steps.group && steps.players);
+
+    $("cdDay").textContent = new Date(now).toLocaleDateString("en-US", { weekday: "long" });
+    $("scLead").textContent = setup ? "Three steps and you’re ready to coach." : leadLine(st.sessions, st.needs.length, now);
+    $("cdFocus").innerHTML = setup ? stepsHtml(steps) : focusHtml(st.focus, now);
+    for (const [id, list, dated] of [["cdLater", up.today, false], ["cdAhead", up.ahead, true]]) {
+        $(id).hidden = !list.length;
+        $(id).querySelector(".cd-list").innerHTML = list.map(s => sessionRow(s, now, dated)).join("");
+    }
+    const shown = st.all ? st.needs : st.needs.slice(0, NEEDS_SHOWN);
+    $("cdNeedsWrap").hidden = setup && !st.needs.length;
+    $("cdNeeds").innerHTML = st.needs.length ? shown.map(needRow).join("") + (st.needs.length > shown.length ? `<button type="button" class="cd-all" data-all>Show all ${st.needs.length}</button>` : "")
+        : `<p class="cd-none">Nothing is waiting on you. Requests, messages and new practice logs show up here.</p>`;
+    $("cdWeek").innerHTML = weekStrip(st.sessions, now).map(d => `<div role="listitem"${d.today ? ` class="now" aria-current="date"` : ""}><small>${d.weekday}</small><b>${d.day}</b><span aria-hidden="true">${"<i></i>".repeat(Math.min(3, d.count))}</span><span class="sr-only">${d.count ? `${d.count} ${d.count === 1 ? "session" : "sessions"}` : "No sessions"}</span></div>`).join("");
+    st.drawn = stamp(now);
+}
+
+// What the clock can change. The page redraws only when this does, so a tap is never pulled out from under a finger.
+const stamp = now => {
+    const f = focusNow(st.sessions, st.wraps, now);
+    return [isoDay(now), f.mode, f.session && wrapKey(f.session), f.session && f.mode !== "after" ? untilText(f.session, now) : "", f.session?.startMs > now, comingUp(st.sessions, now, f.session).today.map(s => `${wrapKey(s)}${s.startMs <= now}`)].join("|");
+};
+function tick() {
+    if ($("scBody").hidden || document.hidden || document.querySelector("dialog[open]")) return;
+    if (stamp(Date.now()) !== st.drawn) draw();
+}
+
+// ---- Who's here ----
+
+let writes = 0;
+async function tapHere(uid) {
+    const s = st.focus.session, id = wrapKey(s), before = st.wraps.get(id);
+    const missed = missedAfterTap(s, before, uid);
+    st.wraps.set(id, { ...before, key: s.key, date: s.date, missed });
+    paintHere(s);
+    const mine = ++writes;
+    try {
+        const { queued } = await saveAttendance(s.key, s.date, missed, { exists: Boolean(before) });
+        if (mine === writes && $("cdSaved")) $("cdSaved").textContent = queued ? QUEUED_NOTE : "Saved.";
+    } catch (error) {
+        console.warn("Southbound: attendance not saved.", error);
+        toast(friendlyError(error, "save who's here"), { type: "error" });
+        await load().catch(() => {});
+    }
+}
+function paintHere(s) {
+    const here = hereNow(s, st.wraps.get(wrapKey(s)));
+    document.querySelectorAll("#cdFocus [data-here]").forEach(b => b.setAttribute("aria-pressed", String(here.has(b.dataset.here))));
+    if ($("cdChip")) $("cdChip").textContent = hereText(s);
+}
+
+// ---- Actions ----
+
+async function send(button) {
+    const s = st.focus.session;
+    button.disabled = true;
+    try {
+        const { loadCoachPlayers, sendHomework } = await import("./soccerSend.js");
+        st.players ||= await loadCoachPlayers({ user: st.user, requests: st.requests, links: st.links, homework: st.homework });
+        await sendHomework(st.players, s.players.map(p => p.clientUid), s.players.map(p => ({ uid: p.clientUid, name: p.name })));
+    } catch (error) { toast(friendlyError(error, "open the homework sheet"), { type: "error" }); }
+    finally { button.disabled = false; }
+}
+
+async function post() {
+    try {
+        const avail = await getCoachAvailability(st.user.uid);
+        const { openPostSession } = await import("./postSession.js");
+        const places = [...new Set([...avail.events, ...avail.slots].map(s => s.place).filter(Boolean).reverse())];
+        const result = await openPostSession({ blackoutDates: avail.blackoutDates, canPublish: st.admin, places });
+        if (!result) return;
+        toast("Posted. Your families can book it now.");
+        await load();
+    } catch (error) { toast(friendlyError(error, "post that session"), { type: "error" }); }
+}
+
+async function answer(button) {
+    const r = st.requests.find(x => x.id === button.closest("[data-request]").dataset.request);
+    if (!r) return;
+    const buttons = [...button.closest(".cd-req").querySelectorAll("button")];
+    buttons.forEach(b => { b.disabled = true; });
+    try { if (await answerRequest(button.dataset.do, r, st.requests, { coachName: st.user.displayName || "", onChange: load })) { st.open = ""; await load(); } }
+    finally { buttons.forEach(b => { b.disabled = false; }); }
+}
+
+function wire() {
+    $("scBody").addEventListener("click", e => {
+        const hit = sel => e.target.closest(sel);
+        let b;
+        if ((b = hit("[data-here]"))) tapHere(b.dataset.here);
+        else if ((b = hit("[data-send]"))) send(b);
+        else if (hit("[data-post]")) post();
+        else if ((b = hit("[data-do]"))) answer(b);
+        else if ((b = hit("[data-more]"))) {
+            const id = b.closest("[data-request]").dataset.request;
+            st.open = st.open === id ? "" : id;
+            draw();
+            document.querySelector(`#cdNeeds [data-request="${CSS.escape(id)}"] [data-more]`)?.focus({ preventScroll: true });
+        } else if (hit("[data-all]")) { st.all = true; draw(); $("cdNeeds").children[NEEDS_SHOWN]?.querySelector("a,button")?.focus({ preventScroll: true }); }
+    });
+    setInterval(tick, 15000);
+    // Coming back to the page (from a wrap up, or the phone's lock screen): the clock, then anything new.
+    const back = force => { if (document.hidden) return; tick(); if (force || Date.now() - st.loadedAt > STALE_MS) load().catch(() => {}); };
+    document.addEventListener("visibilitychange", () => back(false));
+    window.addEventListener("pageshow", e => { if (e.persisted) back(true); });
+}
+
+// ---- Loading ----
+
+// The card needs the bookings; everything else can be missing without losing the page.
+async function load() {
+    const soft = (promise, what, keep) => promise.catch(error => { console.warn(`Southbound: ${what} unavailable.`, error?.code || error); return keep; });
+    const [requests, homework, links, plans, wraps, messages] = await Promise.all([
+        listRequestsForMyClients(), soft(listHomeworkIAssigned(), "homework", st.homework), soft(listMyClients(), "players", st.links),
+        soft(listMyPlans("coach"), "plans", null), soft(listWraps(), "wrap ups", null), soft(listCoachInbox(), "messages", st.messages)
+    ]);
+    Object.assign(st, { requests, homework, links, messages, players: null, loadedAt: Date.now() });
+    if (plans) st.plans = new Set(plans.map(p => `${p.key}|${p.date}`));
+    if (wraps) st.wraps = new Map(wraps.map(w => [`${w.key}|${w.date}`, w]));
+    st.names = new Map(links.map(l => [l.clientUid, l.clientName]));
+    for (const r of requests) if (r.clientUid && r.clientName && !st.names.get(r.clientUid)) st.names.set(r.clientUid, r.clientName);
+    if (!requests.length) st.avail = await soft(getCoachAvailability(st.user.uid), "open times", st.avail);
+    draw();
+    return requests;
 }
 
 listenForAuth(async user => {
     if (!user) return;
     // Who may open this page is decided by PAGE_REQUIRES in js/navAccess.js (coach + sessions).
+    st.user = user;
     try {
-        const [requests, homework, links, plans] = await Promise.all([listRequestsForMyClients(), listHomeworkIAssigned(), listMyClients().catch(() => []), listMyPlans("coach").catch(() => [])]);
-        pl.user = user; pl.requests = requests;
+        st.admin = isAdminScope((await profileAccess()).coachScope);
+        const requests = await load();
         // A client who cancelled since freed a spot: open it for others.
         syncSlotBookings(requests).catch(e => console.warn("Southbound: couldn't update booked dates.", e));
-        planned = new Set(plans.map(p => `${p.key}|${p.date}`));
-        const names = new Map(links.map(l => [l.clientUid, l.clientName]));
-        for (const r of requests) if (r.clientUid && r.clientName && !names.has(r.clientUid)) names.set(r.clientUid, r.clientName);
-        render({ requests, homework, names });
-        loadPlayers(links, homework).catch(e => console.warn("Southbound: players unavailable.", e));
+        wire();
         $("scLoading").hidden = true;
         $("scBody").hidden = false;
     } catch (error) {
-        console.warn("Southbound: couldn't load the Soccer page.", error);
+        console.warn("Southbound: couldn't load the coach's Today.", error);
         $("scLoading").hidden = true;
         $("scError").hidden = false;
-        $("scError").innerHTML = `<p>${esc(friendlyError(error, "open the Soccer page"))}</p><button type="button" class="clients-btn-primary" onclick="location.reload()">Try again</button>`;
+        $("scError").innerHTML = `<p>${esc(friendlyError(error, "open your day"))}</p><button type="button" class="clients-btn-primary" onclick="location.reload()">Try again</button>`;
     }
 });

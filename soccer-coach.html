@@ -4,13 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Soccer | Southbound Coaching</title>
+    <title>Coach today | Southbound Coaching</title>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/clients.css">
     <link rel="stylesheet" href="css/schedule.css">
     <link rel="stylesheet" href="css/booking.css">
     <link rel="stylesheet" href="css/homework.css">
     <link rel="stylesheet" href="css/homeworkSend.css">
+    <link rel="stylesheet" href="css/soccerToday.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -24,13 +25,13 @@
 
     <div id="header"></div>
 
-    <main class="clients-page schedule-page sc-page">
+    <main class="clients-page schedule-page sc-page cd-page">
 
-        <section class="eos-today-hero">
+        <section class="eos-today-hero cd-hero">
             <div>
-                <div class="eos-today-eyebrow">Coach</div>
-                <h1>Soccer</h1>
-                <p class="eos-today-phase" id="scLead">Sessions, requests and homework in one place.</p>
+                <div class="eos-today-eyebrow">Coach · Soccer</div>
+                <h1 id="cdDay">Today</h1>
+                <p class="eos-today-phase" id="scLead"><span class="sb-wait"></span></p>
             </div>
         </section>
 
@@ -38,38 +39,24 @@
         <div id="scError" class="clients-empty" hidden></div>
 
         <div id="scBody" hidden>
-            <div class="sc-counts" id="scCounts"></div>
-            <section id="scNext" class="sb-next"></section>
-            <div class="sc-cols">
-                <section class="sc-block" aria-labelledby="scReqTitle">
-                    <div class="sb-sec-row"><h2 class="clients-section-title" id="scReqTitle">Requests</h2><a class="sc-more" href="schedule.html">Post a session</a></div>
-                    <div id="scRequests" class="bk-inbox"></div>
-                </section>
-                <section class="sc-block" aria-labelledby="scHwTitle">
-                    <div class="sb-sec-row"><h2 class="clients-section-title" id="scHwTitle">Homework to review</h2><a class="sc-more" href="soccer-homework.html">All homework</a></div>
-                    <div id="scHomework" class="sc-list"></div>
-                </section>
-            </div>
-            <section class="sc-block" aria-labelledby="scUpTitle">
-                <div class="sb-sec-row"><h2 class="clients-section-title" id="scUpTitle">Coming up</h2><a class="sc-more" href="schedule.html">Week and month view</a></div>
-                <div id="scUpcoming" class="sc-list"></div>
-            </section>
-            <section class="sc-block" aria-labelledby="scPlTitle" id="scPlayersWrap">
-                <div class="sb-sec-row"><h2 class="clients-section-title" id="scPlTitle">Players</h2><span class="sc-more" id="scPlCount"></span></div>
-                <input type="search" id="scPlSearch" class="sc-search" placeholder="Search players" aria-label="Search players" autocomplete="off">
-                <div class="sc-chips" id="scPlChips" role="group" aria-label="Filter players"></div>
-                <div id="scPlayers" class="sc-list"></div>
-                <div class="sc-pickbar" id="scPickBar" hidden><span id="scPickText"></span><button type="button" class="sb-btn sb-btn-primary" id="scPickGo">Assign homework</button></div>
-            </section>
-            <section class="sc-block">
-                <div class="sb-sec-row"><h2 class="clients-section-title">Tools</h2></div>
-                <div class="sc-tools">
-                    <a class="sc-tool" href="playbook.html"><b>Playbook</b><small>Board, drills, practice plans, roster, game day</small></a>
-                    <a class="sc-tool" href="soccer-homework.html"><b>Homework</b><small>Overview, each player, and your saved homework</small></a>
-                    <a class="sc-tool" href="schedule.html"><b>Schedule</b><small>Open times, days off, week and month</small></a>
-                    <a class="sc-tool" href="clients.html"><b>Players</b><small>Each player's homework and sessions</small></a>
+            <div class="cd-cols">
+                <div>
+                    <section id="cdFocus" aria-label="Next session"></section>
+                    <section id="cdLater" hidden><div class="cd-sec"><h2>Later today</h2></div><div class="cd-card cd-list"></div></section>
                 </div>
-            </section>
+                <div>
+                    <section id="cdNeedsWrap" aria-labelledby="cdNeedsTitle"><div class="cd-sec"><h2 id="cdNeedsTitle">Needs you</h2></div><div class="cd-card cd-list" id="cdNeeds"></div></section>
+                    <section aria-labelledby="cdWeekTitle"><div class="cd-sec"><h2 id="cdWeekTitle">This week</h2><a href="schedule.html">Schedule</a></div><div class="cd-card cd-week" id="cdWeek" role="list"></div></section>
+                    <section id="cdAhead" hidden><div class="cd-sec"><h2>Coming up</h2></div><div class="cd-card cd-list"></div></section>
+                    <section aria-labelledby="cdToolsTitle"><div class="cd-sec"><h2 id="cdToolsTitle">Tools</h2></div>
+                        <div class="cd-card cd-list cd-tools">
+                            <a href="playbook.html"><b>Playbook</b><small>Board, drills and practice plans</small></a>
+                            <a href="coach-messages.html"><b>Inbox</b><small>Every conversation with your players</small></a>
+                            <a href="soccer-players.html" data-requires="!soccerCoach"><b>Players</b><small>Homework, sessions and parent links</small></a>
+                            <a href="soccer-homework.html" data-requires="!soccerCoach"><b>Homework</b><small>Overview, each player and your saved homework</small></a>
+                        </div></section>
+                </div>
+            </div>
         </div>
 
     </main>

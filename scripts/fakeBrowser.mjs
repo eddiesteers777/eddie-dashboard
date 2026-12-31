@@ -14,11 +14,11 @@ export const CLIENT = ["index.html", "train.html", "running.html", "strength.htm
     "updates.html", "profile.html", "programs.html", "pace-calculator.html", "routes.html", "settings.html", "more.html"];
 export const COACH = ["coach.html", "clients.html", "client.html?uid=c1", "checkin.html?tab=review", "coach-messages.html",
     "schedule.html?tab=availability", "75day.html", "analytics.html",
-    "weekly-review.html", "planning.html", "index.html", "settings.html"];
+    "weekly-review.html", "planning.html", "soccer-coach.html", "soccer-players.html", "index.html", "settings.html"];
 
 // A soccer coach Eddie also coaches as a runner: both sides of the app.
 export const BOTH = ["index.html", "plan.html", "messages.html", "updates.html", "checkin.html", "progress.html", "more.html",
-    "settings.html", "clients.html?tab=share", "coach.html", "soccer-coach.html", "schedule.html"];
+    "settings.html", "clients.html?tab=share", "coach.html", "soccer-coach.html", "soccer-players.html", "soccer-homework.html", "schedule.html"];
 
 const ALL_SERVICES = ["online_coaching", "running", "strength", "soccer_1on1", "soccer_group"];
 const PROFILES = {

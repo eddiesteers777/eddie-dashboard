@@ -39,6 +39,9 @@ test("words, email, when you can wrap up", () => {
     assert.equal(wordsFor(wrap, "j"), "Good.");
     assert.equal(emailText(wrap, "a", "First touch"), "Focus: First touch\n\nGood.\n\nFor you: Nice.");
     assert.ok(canWrap("2026-11-15", "2026-11-15")); assert.ok(!canWrap("2026-11-16", "2026-11-15"));
+    // Not before it starts, even on the day.
+    assert.ok(!canWrap("2026-11-15", "2026-11-15", "17:00", "09:00")); assert.ok(canWrap("2026-11-15", "2026-11-15", "17:00", "17:00"));
+    assert.ok(canWrap("2026-11-15", "2026-11-15", "9:00", "10:00")); assert.ok(canWrap("2026-11-14", "2026-11-15", "17:00", "09:00"));
     assert.ok(!hasWords({ summary: "", lines: {}, parts: [{ how: "" }] })); assert.ok(hasWords({ summary: "x", lines: {}, parts: [] }));
 });
 

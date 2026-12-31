@@ -11,6 +11,7 @@ import { waitForUser } from "./auth.js";
 import {
     doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { settleWrite } from "./offlineWrite.js";
 import { cleanPlan, validPlan, planId } from "./sessionPlanModel.js";
 
 // Coach: every plan they attached. Client: every plan for a session they are booked on.
@@ -53,6 +54,15 @@ export async function saveWrap(key, date, wrap, { sent = false } = {}) {
     if (sent) data.sentAt = serverTimestamp();
     else if (wrap.sentAt) data.sentAt = wrap.sentAt;
     await setDoc(doc(db, "sessionWraps", planId(user.uid, key, date)), data);
+}
+
+// Who's here, ticked during the session (js/soccerToday.js): only the missed list is written over a wrap up that
+// already exists, so nothing the coach wrote there is lost. `exists` = this session already has one.
+export async function saveAttendance(key, date, missed, { exists = false } = {}) {
+    const user = await waitForUser();
+    const ref = doc(db, "sessionWraps", planId(user.uid, key, date));
+    const start = exists ? {} : { parts: [], summary: "", lines: {}, carry: [] };
+    return settleWrite(setDoc(ref, { coachUid: user.uid, key, date, missed, ...start, updatedAt: serverTimestamp() }, { merge: true }), "Who's here", ref);
 }
 
 // ---- The coach's private notes per part (sessionPlanNotes, coach only) ----

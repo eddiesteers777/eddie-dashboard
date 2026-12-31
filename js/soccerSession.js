@@ -263,6 +263,7 @@ function wire() {
 // ---- Wrap up ----
 
 const today = new Date().toLocaleDateString("en-CA");
+const canWrapNow = () => canWrap(DATE, new Date().toLocaleDateString("en-CA"), st.group.startTime, new Date().toTimeString().slice(0, 5));
 const first = name => String(name || "Player").split(/\s+/)[0];
 
 function renderCame() {
@@ -331,8 +332,8 @@ function markDone() {
 function renderWrap() {
     renderCame(); renderDid(); renderLines(); renderHw();
     $("ssSummary").value = st.wrap.summary;
-    $("ssSend").disabled = !canWrap(DATE, today);
-    $("ssWrapNote").textContent = canWrap(DATE, today) ? "It takes about a minute, and it starts from your plan." : "You can wrap this up on the day of the session.";
+    $("ssSend").disabled = !canWrapNow();
+    $("ssWrapNote").textContent = canWrapNow() ? "It takes about a minute, and it starts from your plan." : `You can send this once the session starts${st.group.startTime ? ` at ${time(st.group.startTime)}` : ""}.`;
     $("ssSentNote").hidden = !st.sentAt;
     if (st.sentAt) $("ssSentNote").textContent = "Sent. Sending again updates what players see in the app.";
 }
@@ -399,7 +400,7 @@ async function sendWrap() {
     } catch (error) {
         console.error(error);
         toast(friendlyError(error, "send the summary"), { type: "error" });
-    } finally { button.disabled = !canWrap(DATE, today); }
+    } finally { button.disabled = !canWrapNow(); }
 }
 
 async function saveDraft() {
@@ -485,7 +486,7 @@ listenForAuth(async user => {
     try {
         const [requests, plans] = await Promise.all([listRequestsForMyClients(), listMyPlans("coach").catch(() => [])]);
         st.group = findGroup(sessionGroups(sessionList(requests, new Date().toLocaleDateString("en-CA"))), KEY, DATE);
-        if (!st.group) { fail(`<p>That session isn't on your schedule any more.</p><a class="clients-btn-primary" href="soccer-coach.html">Back to Soccer</a>`); return; }
+        if (!st.group) { fail(`<p>That session isn't on your schedule any more.</p><a class="clients-btn-primary" href="soccer-coach.html">Back to today</a>`); return; }
         st.plans = plans;
         st.existing = plans.find(p => p.key === KEY && p.date === DATE) || null;
         const notes = st.existing ? await getPlanNotes(KEY, DATE).catch(() => []) : [];

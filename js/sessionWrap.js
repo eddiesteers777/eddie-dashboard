@@ -63,7 +63,11 @@ export function logsFor({ group, wrap, focus = "" }) {
     });
 }
 
-export function canWrap(date, today) { return Boolean(date) && date <= today; }
+// From the session's start on (its whole day when it has no start time).
+export function canWrap(date, today, startTime = "", nowTime = "") {
+    if (!date || date > today) return false;
+    return date < today || !startTime || !nowTime || startTime.padStart(5, "0") <= nowTime;
+}
 export const hasWords = wrap => Boolean(wrap.summary || Object.keys(wrap.lines || {}).length || (wrap.parts || []).some(p => p.how));
 
 // The email body for one player: no private notes, only what they would read in the app.

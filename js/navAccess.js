@@ -15,7 +15,8 @@
    has both sides: `caps` is everything, `own` what their own services give
    them as a client, `coachCaps` what their coaching covers. "client+plan"
    reads `own` and "coach+sessions" reads `coachCaps`, so neither side's
-   menu shows the other's pages. "both" = such an account.
+   menu shows the other's pages. "both" = such an account. "soccerCoach" = a
+   coach with the Soccer role: their coach home is soccer-coach.html.
 
    data-requires="a,b" shows an element when ANY listed requirement is
    met; "a+b" needs ALL of its parts. Requirements are capability names
@@ -142,12 +143,13 @@ export function meets(requires, access) {
     if (!requires || !String(requires).trim()) return true;
     const isCoach = Boolean(access?.isCoach);
     const both = isCoach && Boolean(access.own?.length);
+    const soccerCoach = isCoach && access.coachScope === "soccer";
     return String(requires).split(",").map(s => s.trim()).filter(Boolean).some(option => {
         const parts = option.split("+").map(s => s.trim());
         // Which side of a coach's account this option asks about (see the top of the file).
         const side = isCoach && parts.includes("client") ? access.own : isCoach && parts.includes("coach") ? access.coachCaps : null;
         const caps = new Set(side || access?.caps || []);
-        const has = part => part === "client" ? !isCoach || both : part === "both" ? both : caps.has(part);
+        const has = part => part === "client" ? !isCoach || both : part === "both" ? both : part === "soccerCoach" ? soccerCoach : caps.has(part);
         return parts.every(part => part.startsWith("!") ? !has(part.slice(1)) : has(part));
     });
 }
@@ -192,6 +194,7 @@ export const PAGE_REQUIRES = Object.freeze({
     "soccer-preview.html": "coach",
     "soccer-coach.html": "coach+sessions",
     "soccer-session.html": "coach+sessions",
+    "soccer-players.html": "coach+homework",
     "soccer-homework.html": "coach+homework",
     "admin-coaches.html": "admin",
     "marathon.html": "admin",
@@ -200,6 +203,13 @@ export const PAGE_REQUIRES = Object.freeze({
     "weekly-review.html": "admin",
     "planning.html": "admin"
 });
+
+// A soccer coach has one coach home (soccer-coach.html): it replaces the Dashboard, and Today too when they
+// train with nobody themselves. "" = stay on this page.
+export function homeInstead(page, access) {
+    if (!access || access.source === "fallback" || !meets("soccerCoach", access)) return "";
+    return page === "coach.html" || (page === "index.html" && !meets("both", access)) ? "soccer-coach.html" : "";
+}
 
 export function pageAllowed(page, access) {
     if (!access || access.source === "fallback") return true;

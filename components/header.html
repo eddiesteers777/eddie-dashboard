@@ -21,7 +21,7 @@
 
         <div class="nav-links eos-nav-links">
 
-            <a href="index.html" class="eos-nav-item">
+            <a href="index.html" class="eos-nav-item" data-requires="!soccerCoach,both">
                 <span class="sb-side-ic" data-icon="home" aria-hidden="true"></span><span class="sb-side-txt"><span>Today</span><small class="sb-side-hint">Your session and habits</small></span>
             </a>
             <details class="nav-dropdown eos-dropdown" data-requires="coach">
@@ -29,11 +29,13 @@
                     <span class="sb-side-ic" data-icon="users" aria-hidden="true"></span><span class="sb-side-txt"><span>Coach</span><small class="sb-side-hint">Clients, check-ins and inbox</small></span><span class="eos-chevron" data-icon="chevronDown"></span>
                 </summary>
                 <div class="nav-dropdown-menu eos-dropdown-menu">
-                    <a href="coach.html" class="eos-dropdown-link">Dashboard</a>
+                    <a href="coach.html" class="eos-dropdown-link" data-requires="coach+!soccerCoach">Dashboard</a>
+                    <a href="soccer-coach.html" class="eos-dropdown-link" data-requires="soccerCoach">Today</a>
+                    <a href="soccer-players.html" class="eos-dropdown-link" data-requires="soccerCoach">Players</a>
                     <a href="admin-coaches.html" class="eos-dropdown-link" data-requires="admin">My Coaches</a>
-                    <a href="soccer-coach.html" class="eos-dropdown-link" data-requires="coach+sessions">Soccer</a>
+                    <a href="soccer-coach.html" class="eos-dropdown-link" data-requires="coach+sessions+!soccerCoach">Soccer</a>
                     <a href="soccer-homework.html" class="eos-dropdown-link" data-requires="coach+homework">Homework</a>
-                    <a href="clients.html" class="eos-dropdown-link">Clients</a>
+                    <a href="clients.html" class="eos-dropdown-link" data-requires="coach+!soccerCoach">Clients</a>
                     <a href="checkin.html" class="eos-dropdown-link" data-requires="coach+checkins">Check-ins</a>
                     <a href="coach-messages.html" class="eos-dropdown-link">Inbox</a>
                     <a href="schedule.html" class="eos-dropdown-link" data-requires="coach+sessions">Schedule</a>
