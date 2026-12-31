@@ -165,14 +165,16 @@ function selectTab(name) {
     }
     if (name === "messages" && !messagesMounted && record) {
         messagesMounted = true;
-        Promise.all([import("./messageView.js"), import("./emailNotify.js"), import("./auth.js")]).then(([{ mountThread }, { sendCoachMessageEmail }, { getCurrentUser }]) => {
+        Promise.all([import("./messageView.js"), import("./emailNotify.js"), import("./auth.js"), import("./parentCopy.js")]).then(([{ mountThread }, { sendCoachMessageEmail }, { getCurrentUser }, { parentCopy }]) => {
+            const copy = parentCopy(record.record);
             const coachName = getCurrentUser()?.displayName || "Your coach";
             mountThread($("hubMessages"), {
                 role: "coach",
                 otherUid: clientUid,
                 otherName: firstName(),
                 myName: coachName,
-                intro: `Only you and ${firstName()} see this thread. Private notes stay in the Notes tab.`,
+                intro: copy?.state === "on" ? "Private notes stay in the Notes tab." : `Only you and ${firstName()} see this thread. Private notes stay in the Notes tab.`,
+                parent: record.record === undefined ? import("./clientRecords.js").then(m => m.getClientRecord(clientUid)).then(r => parentCopy(r)) : copy,
                 email: text => sendCoachMessageEmail({ clientEmail: record.profile?.email || record.link?.clientEmail, clientName: firstName(), coachName, text }),
                 // Reading here clears "Waiting on your reply"; their new ones add to it.
                 onChange: messages => { record.messages = messages; summarize(); renderAttention(); renderMessageBadge(); }
@@ -456,7 +458,7 @@ function renderAbout() {
         ["Trains", join(val("trainWhere"), val("equipment"))],
         ["Coaching style", join(val("feedbackStyle"), rec.obstacle ? `gets in the way: ${val("obstacle").toLowerCase()}` : "")],
         ["Emergency contact", contact(rec.emergencyName, rec.emergencyRelation, rec.emergencyPhone)],
-        ["Parent / guardian", rec.whoTrains === "child" ? "" : contact(rec.guardianName, "", rec.guardianPhone)],
+        ["Parent / guardian", rec.whoTrains === "child" ? "" : join(contact(rec.guardianName, "", rec.guardianPhone), rec.guardianEmail)],
         ["Health check", Number(rec.healthCheckedAt) > 0 ? (healthYeses(rec).length ? "" : "No to all") : "Not answered yet"],
         ["Other goals", rec.secondaryGoals],
         ["Wants from a coach", rec.coachingWants],

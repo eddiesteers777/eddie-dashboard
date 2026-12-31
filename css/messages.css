@@ -410,3 +410,7 @@ html.msg-full, html.msg-full body{ overflow:hidden; overscroll-behavior:none; }
     #msgThread.is-full .msg-compose{ flex:0 0 auto; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:rgba(15,32,25,.85); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); border-top:1px solid rgba(236,230,212,.08); }
     #msgThread.is-full .msg-error{ padding:0 14px 8px; }
 }
+
+/* "Dana gets an email copy…" (js/parentCopy.js). The full-screen thread is dark in both modes. */
+.msg-parent{ margin:0; padding:8px 12px; }
+.is-full .msg-parent{ color:var(--sb-on-card-2); }

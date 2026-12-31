@@ -447,6 +447,18 @@ export function sendClientMessageEmail({ coachUid, coachName, clientName, client
     });
 }
 
+// A parent's copy of a message to a player under 18 (js/parentCopy.js).
+export function sendParentCopyEmail({ parentEmail, parentName, coachName, playerName, text }) {
+    return clientUpdate({
+        toEmail: parentEmail,
+        toName: String(parentName || "").split(" ")[0] || "there",
+        subject: `Copy: ${coachName || "Coach"}'s message to ${playerName || "your player"}`,
+        headline: `${coachName || "Their coach"} sent ${playerName || "your player"} this message.`,
+        details: `"${text}"\n\nYou get this copy because your email is on their profile as a parent or guardian.`,
+        page: "contact.html"
+    });
+}
+
 export function sendCoachMessageEmail({ clientEmail, clientName, coachName, text }) {
     return clientUpdate({
         toEmail: clientEmail,

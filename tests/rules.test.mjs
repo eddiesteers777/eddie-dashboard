@@ -1166,6 +1166,8 @@ test("client profiles: the tap answers, contacts and health check take only thei
     await assertFails(bad({ healthCheckedAt: "today" }));
     await assertFails(bad({ healthCheckedAt: Date.now() + 400 * 86400000 }));
     await assertFails(bad({ emergencyPhone: "5".repeat(31) }));
+    await assertSucceeds(bad({ guardianEmail: "jo@example.com" }));
+    await assertFails(bad({ guardianEmail: `${"j".repeat(120)}@example.com` }));
     await assertSucceeds(bad({ healthFlags: [], healthCheckedAt: Date.now() })); // "none of these"
     await assertSucceeds(bad({ runsPerWeek: null, longestRun: null }));
     // Everything answered at once, with every confirmation and ask: still
@@ -1173,7 +1175,7 @@ test("client profiles: the tap answers, contacts and health check take only thei
     const now = Date.now();
     const all = { primaryGoal: now, targetEvent: now, availabilityDays: now, weeklyMileage: now, strengthExperience: now, injuries: now };
     await assertSucceeds(setDoc(doc(as("coach"), "clientRecords/client"), profile("client", "coach", {
-        ...taps, guardianName: "Jo Parent", guardianPhone: "555-0199", soccerPosition: "gk", soccerLevel: "academy",
+        ...taps, guardianName: "Jo Parent", guardianPhone: "555-0199", guardianEmail: "jo@example.com", soccerPosition: "gk", soccerLevel: "academy",
         strongFoot: "both", yearsPlaying: "10+", availabilityDays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
         timeOfDay: ["early", "morning", "midday", "afternoon", "evening"], trainWhere: ["gym", "home", "outside", "trails", "track", "field"],
         equipment: ["bodyweight", "bands", "dumbbells", "kettlebells", "barbell", "machines", "treadmill"],
@@ -2442,4 +2444,19 @@ test("where a coach's alerts go: only the coach sets it, only their own clients 
     await assertSucceeds(getDoc(at("client")));
     await assertFails(getDoc(at("stranger")));
     await assertFails(setDoc(at("client"), { alertEmail: "me@example.com" }, { merge: true }));
+});
+
+test("session logs: the admin reads another coach's for the pay count, and changes nothing", async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+        const db = ctx.firestore();
+        await setDoc(doc(db, "userProfiles/coach2"), { uid: "coach2", role: "coach", isCoachApproved: true, coachScope: "soccer", status: "active", services: [] });
+        await setDoc(doc(db, "userProfiles/coach3"), { uid: "coach3", role: "coach", isCoachApproved: true, coachScope: "soccer", status: "active", services: [] });
+        await setDoc(doc(db, "sessionLogs/b9_2026-12-01"), { coachUid: "coach2", clientUid: "client", bookingId: "b9", date: "2026-12-01", status: "completed" });
+    });
+    const theirs = who => getDocs(query(collection(as(who), "sessionLogs"), where("coachUid", "==", "coach2")));
+    await assertSucceeds(theirs("coach"));
+    await assertSucceeds(theirs("coach2"));
+    await assertFails(theirs("coach3"));
+    await assertFails(theirs("stranger"));
+    await assertFails(deleteDoc(doc(as("coach"), "sessionLogs/b9_2026-12-01")));
 });

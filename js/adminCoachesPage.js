@@ -148,9 +148,11 @@ function renderDetail(coach, d) {
     $("acLead").textContent = k.requests || k.toReview ? [k.requests && `${k.requests} waiting`, k.toReview && `${k.toReview} to review`].filter(Boolean).join(" · ") : "Nothing waiting.";
     $("acCounts").innerHTML = counts4(k, d.links.length);
     $("acActions").innerHTML = `<button type="button" class="clients-btn-primary" data-role>${coach.noRole ? "Set their role" : "Change role"}</button>
+        <button type="button" class="clients-btn-secondary" data-count>Session count</button>
         ${isMine ? `<a class="clients-btn-secondary" href="client.html?uid=${encodeURIComponent(coach.uid)}&tab=plan">Edit their running plan</a>
         <a class="clients-btn-secondary" href="client.html?uid=${encodeURIComponent(coach.uid)}">Open in Client Hub</a>` : `<button type="button" class="clients-btn-secondary" data-addclient>Add as my client (to edit their plan)</button>`}`;
     $("acActions").querySelector("[data-role]").onclick = () => setRole(coach);
+    $("acActions").querySelector("[data-count]").onclick = () => import("./sessionCountSheet.js").then(m => m.openSessionCount({ name: coach.name, requests: d.requests, logs: d.logs }));
     const add = $("acActions").querySelector("[data-addclient]");
     if (add) add.onclick = () => addAsClient(coach);
 

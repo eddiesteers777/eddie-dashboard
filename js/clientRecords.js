@@ -56,8 +56,18 @@ export async function saveClientRecord(clientUid, values, existing = null, { con
     // When they answered the health check (a device time, like confirmedAt).
     if (Number.isInteger(values.healthCheckedAt) && values.healthCheckedAt > 0) payload.healthCheckedAt = values.healthCheckedAt;
 
-    await setDoc(recordDoc(clientUid), payload, { merge: true });
-    return { ...(existing || {}), ...payload, askedAt: withoutAsks(existing?.askedAt, settled), updatedAt: Date.now(), intakeCompletedAt: existing?.intakeCompletedAt || (complete ? Date.now() : undefined) };
+    // The parent's email is newer than the rest: an empty one isn't sent, and until the rules that know it are
+    // published a filled one is left out rather than losing the whole save (emailNotSaved says so).
+    if (!payload.guardianEmail && !existing?.guardianEmail) delete payload.guardianEmail;
+    let emailNotSaved = false;
+    try { await setDoc(recordDoc(clientUid), payload, { merge: true }); }
+    catch (error) {
+        if (error?.code !== "permission-denied" || !("guardianEmail" in payload)) throw error;
+        delete payload.guardianEmail;
+        await setDoc(recordDoc(clientUid), payload, { merge: true });
+        emailNotSaved = true;
+    }
+    return { ...(existing || {}), ...payload, ...(emailNotSaved ? { emailNotSaved } : {}), askedAt: withoutAsks(existing?.askedAt, settled), updatedAt: Date.now(), intakeCompletedAt: existing?.intakeCompletedAt || (complete ? Date.now() : undefined) };
 }
 
 // "Yes, still right": stamps these answers as confirmed now, changing nothing else.

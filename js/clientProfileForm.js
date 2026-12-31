@@ -10,7 +10,7 @@
    mountProfileForm(container, { clientUid, record, mode, prefill, onSaved })
 ========================================== */
 
-import { SECTIONS, DAYS } from "./clientRecordSchema.js";
+import { SECTIONS, DAYS, emailOk } from "./clientRecordSchema.js";
 import { saveClientRecord } from "./clientRecords.js";
 import { toast } from "./ui.js";
 import { TRACKED } from "./profileChecks.js";
@@ -71,6 +71,9 @@ function fieldHtml(field, value, mode, whoTrains) {
             break;
         case "date":
             control = `<input id="${id}" name="${field.key}" class="cp-input cp-short" type="date" value="${esc(value || "")}">`;
+            break;
+        case "email":
+            control = `<input id="${id}" name="${field.key}" class="cp-input" type="email" autocomplete="off" maxlength="${field.max}" value="${esc(value || "")}">`;
             break;
         case "tel":
             control = `<input id="${id}" name="${field.key}" class="cp-input" type="tel" autocomplete="tel" maxlength="${field.max}" value="${esc(value || "")}">`;
@@ -146,6 +149,14 @@ export function mountProfileForm(container, { clientUid, record = null, mode = "
             form.querySelector('[name="primaryGoal"]').focus();
             return;
         }
+        const mail = form.querySelector('[name="guardianEmail"]');
+        if (values.whoTrains !== "child" && mail?.value.trim() && !emailOk(mail.value.trim())) {
+            msg.textContent = "The parent's email doesn't look right. Fix it or leave it empty.";
+            msg.className = "clients-msg clients-msg-error";
+            msg.hidden = false;
+            mail.focus();
+            return;
+        }
         const btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
         try {
@@ -155,6 +166,7 @@ export function mountProfileForm(container, { clientUid, record = null, mode = "
             if (mode === "client") values.healthCheckedAt = Date.now();
             current = await saveClientRecord(clientUid, values, current, { confirm: mode === "client" ? TRACKED : [] });
             toast(mode === "client" ? "Profile saved. Your coach can see it now." : "Profile saved.");
+            if (current.emailNotSaved) toast("The parent's email isn't switched on yet, so it wasn't saved. Everything else was.", { type: "error" });
             onSaved?.(current);
         } catch (error) {
             console.error("Saving profile failed:", error);

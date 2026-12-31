@@ -447,7 +447,6 @@ async function refreshRequests() {
 // Client: book a session
 // ==========================================
 
-const coachSelect = document.getElementById("coachSelect");
 const coachPickWrap = document.getElementById("coachPickWrap");
 const coachOneLine = document.getElementById("coachOneLine");
 const noCoachesMsg = document.getElementById("noCoachesMsg");
@@ -465,16 +464,42 @@ async function refreshCoachSelect() {
     // The usual case is one coach: no picker, just who the times are with.
     coachPickWrap.hidden = myCoaches.length < 2;
 
-    coachSelect.innerHTML = myCoaches.map(c => `<option value="${escapeHtml(c.coachUid)}">${escapeHtml(c.coachName || "Coach")}</option>`).join("");
     if (myCoaches.length) {
-        selectedCoachUid = coachSelect.value || myCoaches[0].coachUid;
-        coachSelect.value = selectedCoachUid;
+        if (!myCoaches.some(c => c.coachUid === selectedCoachUid)) selectedCoachUid = myCoaches[0].coachUid;
+        drawCoachPick();
         refreshAvailableSlots();
+        if (myCoaches.length > 1) loadSoonest();
     }
 }
 
-coachSelect.addEventListener("change", () => {
-    selectedCoachUid = coachSelect.value;
+// More than one coach: a button each with their next open 1-on-1 time, so the soonest is easy to see.
+const soonest = new Map();   // coachUid -> { date, text } | null (nothing open)
+function drawCoachPick() {
+    coachPickWrap.innerHTML = myCoaches.map(c => {
+        const next = soonest.get(c.coachUid);
+        return `<button type="button" data-coach-pick="${escapeHtml(c.coachUid)}" aria-pressed="${c.coachUid === selectedCoachUid}"><b>${escapeHtml(c.coachName || "Coach")}</b><small>${escapeHtml(next === undefined ? "" : next ? `1-on-1: ${next}` : "No open 1-on-1 times")}</small></button>`;
+    }).join("");
+}
+async function loadSoonest() {
+    const mine = await listMyBookingRequests().catch(() => []);
+    const now = new Date();
+    await Promise.all(myCoaches.map(async c => {
+        try {
+            const a = await getCoachAvailability(c.coachUid);
+            const days = soloDays({ slots: [...a.slots, ...a.events], fullDates: a.fullDates, bookedCounts: a.bookedCounts, blackoutDates: a.blackoutDates, mine: mine.filter(r => r.coachUid === c.coachUid), waiting: [], today: localToday(), nowHHMM: `${now.getHours()}:${now.getMinutes()}` });
+            const open = days.flatMap(d => d.times).find(t => t.state === "open");
+            soonest.set(c.coachUid, open ? `${formatDateShort(open.date)}, ${formatTime(open.slot.startTime)}` : null);
+        } catch { /* left blank: tapping the coach shows the error */ }
+    }));
+    drawCoachPick();
+}
+
+coachPickWrap.addEventListener("click", event => {
+    const uid = event.target.closest("[data-coach-pick]")?.dataset.coachPick;
+    if (!uid || uid === selectedCoachUid) return;
+    selectedCoachUid = uid;
+    drawCoachPick();
+    coachPickWrap.querySelector(`[data-coach-pick="${CSS.escape(uid)}"]`)?.focus({ preventScroll: true });
     refreshAvailableSlots();
 });
 

@@ -7,6 +7,7 @@
    coach's own threads live in each client's hub (Messages tab).
 ========================================== */
 
+import { parentCopy } from "./parentCopy.js";
 import { listenForAuth } from "./auth.js";
 import { listMyCoaches } from "./coachAccess.js";
 import { hasClientSide } from "./role.js";
@@ -39,6 +40,7 @@ function open(coach, user) {
         otherName: name,
         myName: user.displayName || "",
         header: { name, sub: "Your coach", back: document.referrer && new URL(document.referrer).origin === location.origin ? "" : "index.html" },
+        parent: import("./clientRecords.js").then(m => m.getMyClientRecord()).then(r => parentCopy(r)).catch(() => null),
         email: text => sendClientMessageEmail({ coachUid: coach.coachUid, coachName: coach.coachName, clientName: user.displayName || "A client", clientUid: user.uid, text })
     });
     leaveFull?.();

@@ -17,6 +17,8 @@ import { mountThread, enterFullScreen } from "./messageView.js";
 import { markRead } from "./messages.js";
 import { togglePinned, unreadFor } from "./messageThread.js";
 import { sendCoachMessageEmail } from "./emailNotify.js";
+import { getClientRecord } from "./clientRecords.js";
+import { parentCopy } from "./parentCopy.js";
 import { friendlyError, loadingHtml } from "./ui.js";
 
 const $ = id => document.getElementById(id);
@@ -124,6 +126,7 @@ function openClient(uid, { push = true } = {}) {
     mounted = mountThread($("cmThread"), {
         role: "coach", otherUid: uid, otherName: name, myName: coachName,
         email: text => sendCoachMessageEmail({ clientEmail: c.summary.email, clientName: name, coachName, text }),
+        parent: getClientRecord(uid).then(r => parentCopy(r)),
         onChange: messages => { c.messages = messages; renderList(); }
     });
     if (push) history.replaceState(null, "", `?uid=${encodeURIComponent(uid)}`);

@@ -56,7 +56,7 @@ const underEighteen = (r, year = new Date().getFullYear()) => !r?.birthYear || y
 export const MORE = [
     { id: "birthYear", key: "birthYear" },
     { id: "phone", key: "phone" },
-    { id: "contacts", keys: ["emergencyName", "emergencyPhone", "emergencyRelation", "guardianName", "guardianPhone"],
+    { id: "contacts", keys: ["emergencyName", "emergencyPhone", "emergencyRelation", "guardianName", "guardianPhone", "guardianEmail"],
         title: "Who should your coach call in an emergency?", titleChild: "Who should your coach call in an emergency, besides you?" },
     { id: "running", keys: ["runsPerWeek", "longestRun", "yearsRunning", "runStart"], title: "About your running", titleChild: "About their running",
         show: r => asksMiles(r?.primarySport) },

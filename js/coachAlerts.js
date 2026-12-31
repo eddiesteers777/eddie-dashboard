@@ -13,10 +13,10 @@ import { db } from "./firebase.js";
 import { deleteField, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { waitForUser } from "./auth.js";
 import { withTimeout } from "./syncTimeout.js";
+import { looksLikeEmail } from "./parentCopy.js";
 
 const KEY = "sb-coach-alerts";   // what this device last saved, so it writes once
 const refOf = uid => doc(db, "coachAvailability", uid);
-export const looksLikeEmail = v => typeof v === "string" && v.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 // A coach opened the app: keep their address current. An admin has none here.
 export async function keepAlertEmail(access) {

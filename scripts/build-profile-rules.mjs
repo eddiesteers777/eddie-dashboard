@@ -50,7 +50,7 @@ function numberCheck(field) {
     return null;
 }
 
-const TEXT_TYPES = ["text", "textarea", "tel"];
+const TEXT_TYPES = ["text", "textarea", "tel", "email"];
 
 export function profileRule() {
     const keys = [...FIELDS.map(f => f.key), ...META_KEYS];

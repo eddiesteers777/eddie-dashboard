@@ -21,8 +21,7 @@ import {
     goalIdeas, MILES_CHOICES, milesChoice, COACHING_WANTS, togglePhrase, hasPhrase, DAY_PRESETS, asksMiles, isNoneAnswer,
     eventTypesFor, LONGEST_CHOICES, longestChoice, RELATIONS, injurySummary, screenKeys, moreFor, essentialsWord
 } from "./intakeFlow.js";
-import {
-    FIELDS, SECTIONS, DAYS, SPORTS, STRENGTH_LEVELS, EVENT_TYPES, BODY_AREAS, INJURY_STATUS, HEALTH_QUESTIONS, displayValue
+import { emailOk, FIELDS, SECTIONS, DAYS, SPORTS, STRENGTH_LEVELS, EVENT_TYPES, BODY_AREAS, INJURY_STATUS, HEALTH_QUESTIONS, displayValue
 } from "./clientRecordSchema.js";
 import { saveClientRecord } from "./clientRecords.js";
 import { settleWrite } from "./offlineWrite.js";
@@ -79,7 +78,7 @@ export function mountIntakeGuide(container, { clientUid, record = null, prefill 
         setStatus("Saving…");
         lastWrite = settleWrite(write, "Your profile");
         lastWrite.then(
-            ({ queued }) => setStatus(queued ? "Saved on this phone. It'll sync when you're back online." : "Saved"),
+            async ({ queued }) => setStatus(!queued && (await write).emailNotSaved ? "Saved, except the parent's email. That part isn't switched on yet." : queued ? "Saved on this phone. It'll sync when you're back online." : "Saved"),
             error => {
                 console.error("Saving the profile failed:", error);
                 setStatus(error?.code === "permission-denied"
@@ -409,6 +408,8 @@ export function mountIntakeGuide(container, { clientUid, record = null, prefill 
                 return q + `<div class="ig-chips">${Array.from({ length: field.max + 1 }, (_, n) => chip(String(n), { on: value === n, attrs: `data-pk="${field.key}" data-value="${n}" data-num="1"` })).join("")}</div>`;
             case "miles":
                 return q + `<div class="ig-chips">${LONGEST_CHOICES.map(c => chip(c.label, { on: longestChoice(value) === c.value, attrs: `data-pk="${field.key}" data-value="${c.value}" data-num="1"` })).join("")}</div>`;
+            case "email":
+                return `<label class="ig-q" for="ig-${field.key}">${esc(ask)}</label><input id="ig-${field.key}" data-key="${field.key}" class="ig-input" type="email" autocomplete="off" maxlength="${field.max}" value="${esc(value ?? "")}">`;
             case "tel":
                 return `<label class="ig-q" for="ig-${field.key}">${esc(ask)}</label><input id="ig-${field.key}" data-key="${field.key}" class="ig-input" type="tel" autocomplete="off" maxlength="${field.max}" value="${esc(value ?? "")}">`;
             default: {
@@ -575,6 +576,11 @@ export function mountIntakeGuide(container, { clientUid, record = null, prefill 
             return advance();
         }
         if (d.act === "next") {
+            const mail = q("#ig-guardianEmail");
+            if (mail?.value.trim() && !emailOk(mail.value.trim())) {
+                setStatus("That email doesn't look right. Fix it or leave it empty.", true);
+                return mail.focus();
+            }
             if (step !== "more") commitCurrent();
             return advance();
         }

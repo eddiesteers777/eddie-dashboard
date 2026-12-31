@@ -62,7 +62,7 @@ function focusHtml({ mode, session: s }, now) {
         return `<div class="cd-card cd-first">${top(early ? `Starts ${untilText(s, now)}` : s.endTime ? `Now · until ${clock(s.endTime)}` : "Now", hereText(s), true)}
             <p class="cd-title">Who’s here?</p><p class="cd-s">${esc(sessionName(s))}. Tap a name. <span id="cdSaved" role="status">It saves by itself.</span></p>
             ${tilesHtml(s)}
-            <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${sessionHref(s)}">${planOf(s) ? "Open plan" : "Plan it"}</a>${early ? "" : `<a class="sb-btn sb-btn-secondary" href="${wrapHref(s)}">Wrap up</a>`}</div></div>`;
+            <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${sessionHref(s)}">${planOf(s) ? "Open plan" : "Plan it"}</a>${early ? "" : `<a class="sb-btn sb-btn-secondary" href="${wrapHref(s)}">Wrap up</a>`}</div>${emergencyLink}</div>`;
     }
     if (mode === "after") {
         const wrap = st.wraps.get(wrapKey(s)), n = headcount(s.players);
@@ -72,8 +72,9 @@ function focusHtml({ mode, session: s }, now) {
     }
     return `<div class="cd-card cd-first">${top(`Next · ${untilText(s, now)}`, `${headcount(s.players)} booked`)}
         <p class="cd-time">${big(s.startTime)}</p><p class="cd-s">${esc(about(s))}</p>${facesHtml(s)}
-        <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${sessionHref(s)}">${planOf(s) ? "Open plan" : "Plan it"}</a><button type="button" class="sb-btn sb-btn-secondary" data-send>Send homework</button></div></div>`;
+        <div class="cd-acts"><a class="sb-btn sb-btn-primary" href="${sessionHref(s)}">${planOf(s) ? "Open plan" : "Plan it"}</a><button type="button" class="sb-btn sb-btn-secondary" data-send>Send homework</button></div>${emergencyLink}</div>`;
 }
+const emergencyLink = `<button type="button" class="cd-all cd-em" data-emergency>Emergency info</button>`;
 
 const step = (n, done, title, text, action) => `<li class="cd-row"><span class="cd-n" aria-hidden="true">${n}</span><div class="cd-x"><b>${title}</b><small>${text}</small></div>${done ? `<span class="cd-chip ok">Done</span>` : action}</li>`;
 const stepsHtml = s => `<div class="cd-card cd-first"><ol class="cd-list cd-steps">
@@ -121,6 +122,9 @@ function draw(now = Date.now()) {
         : `<p class="cd-none">Nothing is waiting on you. Requests, messages and new practice logs show up here.</p>`;
     $("cdWeek").innerHTML = weekStrip(st.sessions, now).map(d => `<div role="listitem"${d.today ? ` class="now" aria-current="date"` : ""}><small>${d.weekday}</small><b>${d.day}</b><span aria-hidden="true">${"<i></i>".repeat(Math.min(3, d.count))}</span><span class="sr-only">${d.count ? `${d.count} ${d.count === 1 ? "session" : "sessions"}` : "No sessions"}</span></div>`).join("");
     st.drawn = stamp(now);
+    // Today's players' emergency info is read ahead, so it opens at a field with no signal.
+    const f = st.focus.session;
+    if (f && f.date === isoDay(now)) import("./emergencySheet.js").then(m => m.primeEmergency(f.players.map(p => p.clientUid))).catch(() => {});
 }
 
 // What the clock can change. The page redraws only when this does, so a tap is never pulled out from under a finger.
@@ -182,6 +186,15 @@ async function post() {
     } catch (error) { toast(friendlyError(error, "post that session"), { type: "error" }); }
 }
 
+// The same numbers Eddie sees. The requests already carry their logs; asked for again so "couldn't read them" shows.
+async function openCount() {
+    try {
+        const [{ openSessionCount }, { listSessionLogs }] = await Promise.all([import("./sessionCountSheet.js"), import("./sessionLogs.js")]);
+        const logs = await listSessionLogs("coach").catch(() => null);
+        openSessionCount({ name: st.user.displayName || "You", requests: st.requests, logs });
+    } catch (error) { toast(friendlyError(error, "count your sessions"), { type: "error" }); }
+}
+
 async function answer(button) {
     const r = st.requests.find(x => x.id === button.closest("[data-request]").dataset.request);
     if (!r) return;
@@ -198,6 +211,8 @@ function wire() {
         if ((b = hit("[data-here]"))) tapHere(b.dataset.here);
         else if ((b = hit("[data-send]"))) send(b);
         else if (hit("[data-post]")) post();
+        else if (hit("[data-emergency]")) import("./emergencySheet.js").then(m => m.openEmergency(st.focus.session.players.map(p => ({ uid: p.clientUid, name: p.name }))));
+        else if (hit("[data-count]")) openCount();
         else if (hit("[data-invite]")) import("./inviteSheet.js").then(m => m.openInvite({ coach: { uid: st.user.uid, name: st.user.displayName } }));
         else if ((b = hit("[data-do]"))) answer(b);
         else if ((b = hit("[data-more]"))) {

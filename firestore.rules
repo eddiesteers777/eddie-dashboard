@@ -1136,9 +1136,11 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
     match /sessionLogs/{logId} {
+      // The admin counts each coach's sessions for pay (My Coaches).
       allow read: if signedIn()
         && (resource.data.coachUid == request.auth.uid
-            || resource.data.clientUid == request.auth.uid);
+            || resource.data.clientUid == request.auth.uid
+            || isAdminCoach());
       allow create: if signedIn()
         && validSessionLog(request.resource.data, logId)
         && validNewSessionPackage(request.resource.data)
@@ -1199,7 +1201,7 @@ service cloud.firestore {
     // list and date joined into one string and checked by one pattern;
     // numbers typed and in range; text within its length; honest who/when.
     function validClientRecord(d, clientUid) {
-      return d.keys().join(",").matches('^((whoTrains|preferredName|athleteName|birthYear|phone|emergencyName|emergencyPhone|emergencyRelation|guardianName|guardianPhone|primarySport|teamOrLevel|currentTraining|weeklyMileage|runsPerWeek|longestRun|yearsRunning|runStart|strengthExperience|availabilityDays|availabilityNotes|timeOfDay|sessionLength|trainWhere|equipment|soccerPosition|soccerLevel|strongFoot|yearsPlaying|primaryGoal|secondaryGoals|eventType|targetEvent|targetDate|coachingWants|workedBefore|notWorked|feedbackStyle|obstacle|injuries|injuryAreas|injuryStatus|healthFlags|healthNote|clientUid|intakeComplete|intakeCompletedAt|updatedAt|updatedBy|confirmedAt|askedAt|healthCheckedAt)(,|$))*$')
+      return d.keys().join(",").matches('^((whoTrains|preferredName|athleteName|birthYear|phone|emergencyName|emergencyPhone|emergencyRelation|guardianName|guardianPhone|guardianEmail|primarySport|teamOrLevel|currentTraining|weeklyMileage|runsPerWeek|longestRun|yearsRunning|runStart|strengthExperience|availabilityDays|availabilityNotes|timeOfDay|sessionLength|trainWhere|equipment|soccerPosition|soccerLevel|strongFoot|yearsPlaying|primaryGoal|secondaryGoals|eventType|targetEvent|targetDate|coachingWants|workedBefore|notWorked|feedbackStyle|obstacle|injuries|injuryAreas|injuryStatus|healthFlags|healthNote|clientUid|intakeComplete|intakeCompletedAt|updatedAt|updatedBy|confirmedAt|askedAt|healthCheckedAt)(,|$))*$')
         && d.clientUid == clientUid
         && d.updatedBy == request.auth.uid
         && d.updatedAt == request.time
@@ -1233,12 +1235,12 @@ service cloud.firestore {
         && (d.get("phone", "") + "").size() <= 30 && (d.get("emergencyName", "") + "").size() <= 80
         && (d.get("emergencyPhone", "") + "").size() <= 30 && (d.get("emergencyRelation", "") + "").size() <= 40
         && (d.get("guardianName", "") + "").size() <= 80 && (d.get("guardianPhone", "") + "").size() <= 30
-        && (d.get("teamOrLevel", "") + "").size() <= 120 && (d.get("currentTraining", "") + "").size() <= 1000
-        && (d.get("availabilityNotes", "") + "").size() <= 300 && (d.get("primaryGoal", "") + "").size() <= 500
-        && (d.get("secondaryGoals", "") + "").size() <= 500 && (d.get("targetEvent", "") + "").size() <= 120
-        && (d.get("coachingWants", "") + "").size() <= 1000 && (d.get("workedBefore", "") + "").size() <= 1000
-        && (d.get("notWorked", "") + "").size() <= 1000 && (d.get("injuries", "") + "").size() <= 1000
-        && (d.get("healthNote", "") + "").size() <= 500
+        && (d.get("guardianEmail", "") + "").size() <= 120 && (d.get("teamOrLevel", "") + "").size() <= 120
+        && (d.get("currentTraining", "") + "").size() <= 1000 && (d.get("availabilityNotes", "") + "").size() <= 300
+        && (d.get("primaryGoal", "") + "").size() <= 500 && (d.get("secondaryGoals", "") + "").size() <= 500
+        && (d.get("targetEvent", "") + "").size() <= 120 && (d.get("coachingWants", "") + "").size() <= 1000
+        && (d.get("workedBefore", "") + "").size() <= 1000 && (d.get("notWorked", "") + "").size() <= 1000
+        && (d.get("injuries", "") + "").size() <= 1000 && (d.get("healthNote", "") + "").size() <= 500
         && (!("intakeComplete" in d) || d.intakeComplete is bool)
         && (!("confirmedAt" in d) || confirmedAtOk(d.confirmedAt))
         && (!("askedAt" in d) || askedAtOk(d.askedAt))

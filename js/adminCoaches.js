@@ -31,12 +31,15 @@ const rows = async (name, coachUid) => {
 };
 
 export async function loadCoachData(coachUid) {
-    const [links, requests, homework] = await Promise.all([
-        rows("coachLinks", coachUid), rows("bookingRequests", coachUid), rows("homework", coachUid)
+    const [links, requests, homework, logs] = await Promise.all([
+        rows("coachLinks", coachUid), rows("bookingRequests", coachUid), rows("homework", coachUid),
+        // Who came and what was cancelled, for the session count. null = the rules aren't published yet.
+        rows("sessionLogs", coachUid).catch(() => null)
     ]);
     const millis = t => (t && typeof t.toMillis === "function" ? t.toMillis() : Number(t) || 0);
     return {
         links,
+        logs,
         requests,
         homework: homework.map(h => ({ ...h, logs: h.logs || [], reviewedMs: millis(h.reviewedAt) }))
     };

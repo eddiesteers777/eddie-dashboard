@@ -1158,6 +1158,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Coach audit step 3. Eddie picked layout A of three: one session card that changes with the clock (plan, who's here, wrap up), then later today, what needs you and the week. It replaces Dashboard + Soccer for soccer coaches; his Dashboard is unchanged. Details: `docs/APP_REFERENCE.md` "The soccer coach's Today".
 - Players is its own page. Attendance saves with one tap and fills in the wrap up. A wrap up can no longer go out before the session starts.
 
-## 2026-12-31: getting coaches set up (on the branch, waits for "push it", no rules change)
+## 2026-12-31: getting coaches set up (LIVE 9d2d9211 on his "Push it", no rules change)
 
 Step 4 of the coach audit. Requests, cancels, messages, check-ins, change requests and pain flags email the player's own coach instead of Eddie. Soccer and online coaches make invite links with their own name; Eddie sees "Invited by X" on Pending and one tick puts the player on that coach's list. The homework "Sent" screen tells the truth about each email. Checked in a browser with a stand-in email service: every alert's recipient for another coach's client and for Eddie's, approve with the tick, the invite sheet (phone, computer, Night, axe), the start page for both kinds of link. Not checked: a real email, a real iPhone, a real sign-up, the live database.
+
+## 2026-12-31: extras for coaches (on the branch, waits for "push it", RULES CHANGE: needs a paste)
+
+Step 5 of the coach audit: emergency info, session count for pay, a parent's email copy of coach messages, a coach picker for families with several coaches. Rules: `guardianEmail` on client profiles, the admin reads `sessionLogs`. Checked in a browser with fake data and a stand-in email service (phone, one computer view, axe). Not checked: a real email, a real iPhone, the live database.

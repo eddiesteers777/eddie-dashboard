@@ -24,6 +24,8 @@
    Styles: css/messages.css (loaded here, so any page can mount it).
 ========================================== */
 
+import { copyLine } from "./parentCopy.js";
+import { withTimeout } from "./syncTimeout.js";
 import { watchThread, sendMessage, markRead, unsendMessage, watchTyping, pingTyping, reactToMessage } from "./messages.js";
 import { threadDays, unreadFor, seenLine, isTyping, preview, MAX_MESSAGE } from "./messageThread.js";
 import { renderEmojiText, onlyEmoji, emojiImg, emojiById, QUICK_REACTIONS } from "./emoji.js";
@@ -95,13 +97,14 @@ export function enterFullScreen(el) {
     };
 }
 
-export function mountThread(el, { role, otherUid, otherName = "", myName = "", email = null, intro = "", onChange = null, header = null } = {}) {
+export function mountThread(el, { role, otherUid, otherName = "", myName = "", email = null, intro = "", onChange = null, header = null, parent = null } = {}) {
     ensureStyles();
     const first = String(otherName || "").split(" ")[0] || (role === "coach" ? "them" : "your coach");
     el.innerHTML = `
         <div class="msg-thread">
             ${header ? `<div class="msg-head">${header.back ? `<a class="msg-head-back" href="${esc(header.back)}" aria-label="Back">${BACK_ICON}</a>` : ""}<span class="msg-head-av" aria-hidden="true">${esc(String(header.name || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase())}</span><strong>${esc(header.name || "")}</strong>${header.sub ? `<span>${esc(header.sub)}</span>` : ""}</div>` : ""}
             ${intro ? `<p class="msg-intro">${esc(intro)}</p>` : ""}
+            <p class="msg-intro msg-parent" hidden></p>
             <div class="msg-list" role="log" aria-live="polite" aria-label="Messages with ${esc(otherName || first)}">
                 <div class="sb-loading" role="status"><span class="sr-only">Loading…</span><span class="sb-skeleton" style="width:60%"></span><span class="sb-skeleton" style="width:44%;margin-left:auto"></span><span class="sb-skeleton" style="width:52%"></span></div>
             </div>
@@ -116,6 +119,22 @@ export function mountThread(el, { role, otherUid, otherName = "", myName = "", e
             <p class="msg-error" role="alert" hidden></p>
         </div>`;
     const list = el.querySelector(".msg-list");
+    // parent: a promise of js/parentCopy.js's answer. Sending waits for it, so a copy is never skipped by a quick thumb.
+    let copy = null;
+    const parentReady = withTimeout(Promise.resolve(parent), 6000, "parent-check").then(found => {
+        copy = found || null;
+        const line = copyLine(copy, role, first), box = el.querySelector(".msg-parent");
+        if (box && line) { box.textContent = line; box.hidden = false; }
+    }).catch(error => {
+        console.warn("Southbound: couldn't check for a parent's copy.", error?.code || error);
+        const box = el.querySelector(".msg-parent");
+        if (box && role === "coach") { box.textContent = "Couldn't check whether a parent gets a copy. Close this and open it again before you write."; box.hidden = false; }
+    });
+    const copyToParent = async ({ text: t }) => {
+        const { sendParentCopyEmail } = await import("./emailNotify.js");
+        const sent = await sendParentCopyEmail({ parentEmail: copy.email, parentName: copy.name, coachName: myName, playerName: first, text: t });
+        if (!sent && navigator.onLine !== false) toast("Your message went, but the parent's email copy didn't.", { type: "error" });
+    };
     const form = el.querySelector(".msg-compose");
     const input = el.querySelector(".msg-input");
     const sendBtn = el.querySelector(".msg-send");
@@ -215,7 +234,9 @@ export function mountThread(el, { role, otherUid, otherName = "", myName = "", e
         sendBtn.disabled = true;
         errorEl.hidden = true;
         try {
+            await parentReady;
             const { queued } = await sendMessage({
+                copy: role === "coach" && copy?.state === "on" ? copyToParent : null,
                 role, otherUid, text, senderName: myName, thread, replyTo,
                 email: email ? ({ text: t, senderName }) => email(t, senderName) : null
             });

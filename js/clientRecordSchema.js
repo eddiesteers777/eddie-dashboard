@@ -167,7 +167,8 @@ export const SECTIONS = [
             { key: "emergencyPhone", type: "tel", max: 30, label: "Emergency phone", ask: "Their phone number" },
             { key: "emergencyRelation", type: "text", max: 40, label: "Relationship", ask: "How are they related to you?", askChild: "How are they related to the athlete?" },
             { key: "guardianName", type: "text", max: 80, when: "self", label: "Parent / guardian", ask: "Parent or guardian's name (if you're under 18)" },
-            { key: "guardianPhone", type: "tel", max: 30, when: "self", label: "Parent / guardian phone", ask: "Parent or guardian's phone (if you're under 18)" }
+            { key: "guardianPhone", type: "tel", max: 30, when: "self", label: "Parent / guardian phone", ask: "Parent or guardian's phone (if you're under 18)" },
+            { key: "guardianEmail", type: "email", max: 120, when: "self", label: "Parent / guardian email", ask: "Parent or guardian's email (if you're under 18). They get a copy of your coach's messages." }
         ]
     },
     {
@@ -243,6 +244,7 @@ export const FIELD_KEYS = FIELDS.map(f => f.key);
 export const META_KEYS = ["clientUid", "intakeComplete", "intakeCompletedAt", "updatedAt", "updatedBy", "confirmedAt", "askedAt", "healthCheckedAt"];
 
 const YEAR_MIN = 1920;
+export const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 // Form values -> the stored field values: trims text, caps lengths,
 // drops unknown keys and values outside the allowed choices, and blanks
@@ -291,6 +293,9 @@ export function sanitizeClientRecord(input = {}, { currentYear = new Date().getF
             }
             case "date":
                 value = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "";
+                break;
+            case "email":
+                value = typeof raw === "string" && raw.length <= field.max && emailOk(raw.trim()) ? raw.trim() : "";
                 break;
             default:
                 value = typeof raw === "string" ? raw.trim().slice(0, field.max || 1000) : "";

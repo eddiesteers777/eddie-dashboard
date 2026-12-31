@@ -80,7 +80,7 @@ export async function listMyMessages() {
  * rule); `email` is called with { first } when the other side should
  * hear about it. Returns { message, queued }.
  */
-export async function sendMessage({ role, otherUid, text, senderName, thread = [], email = null, replyTo = null }) {
+export async function sendMessage({ role, otherUid, text, senderName, thread = [], email = null, copy = null, replyTo = null }) {
     const user = await me();
     const clean = String(text || "").trim().slice(0, MAX_MESSAGE);
     if (!clean) throw new Error("empty-message");
@@ -99,6 +99,10 @@ export async function sendMessage({ role, otherUid, text, senderName, thread = [
     const { queued } = await settleWrite(setDoc(ref, message), "Your message", ref);
     if (first && typeof email === "function") {
         try { email({ text: clean, senderName: message.senderName }); } catch { /* email is a bonus */ }
+    }
+    // A parent's copy goes for every message, not only the first unread one.
+    if (typeof copy === "function") {
+        try { copy({ text: clean, queued }); } catch { /* the message itself is sent */ }
     }
     return { message: { id: ref.id, ...message, createdAt: Date.now() }, queued };
 }

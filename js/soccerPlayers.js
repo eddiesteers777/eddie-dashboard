@@ -50,7 +50,7 @@ function renderPlayers() {
             ${pl.mine.has(r.uid) ? `<a class="sc-pmain" href="client.html?uid=${encodeURIComponent(r.uid)}&tab=homework">` : `<div class="sc-pmain">`}<span class="ac-av">${esc(initials(r.name))}</span><div><b>${esc(r.name)}</b><small>${esc(r.kind)} · ${r.homework ? `${r.homework} homework` : "no homework yet"} · ${esc(ago(r.lastMs))}${pl.mine.has(r.uid) ? "" : " · not yet yours"}</small></div>${pl.mine.has(r.uid) ? "</a>" : "</div>"}
             <span class="sc-pill ${tone}">${label}</span>
             <div class="sc-pacts"><button type="button" class="sb-btn ${r.status === "new" ? "sb-btn-primary" : "sb-btn-secondary"}" data-assign="${esc(r.uid)}">Assign</button>
-            ${pl.mine.has(r.uid) ? `<a class="sb-btn sb-btn-tertiary" href="soccer-preview.html?uid=${encodeURIComponent(r.uid)}">View as player</a><button type="button" class="sb-btn sb-btn-tertiary" data-parent="${esc(r.uid)}">Share with parent</button>` : ""}</div></div>`;
+            ${pl.mine.has(r.uid) ? `<a class="sb-btn sb-btn-tertiary" href="soccer-preview.html?uid=${encodeURIComponent(r.uid)}">View as player</a><button type="button" class="sb-btn sb-btn-tertiary" data-parent="${esc(r.uid)}">Share with parent</button><button type="button" class="sb-btn sb-btn-tertiary" data-emergency="${esc(r.uid)}">Emergency</button>` : ""}</div></div>`;
     }).join("") : empty(pl.rows.length ? "Nobody matches." : pl.admin ? "No soccer clients yet. A client with a soccer service shows up here." : "No players yet. Invite one, or ask Eddie to add someone who already has an account.");
     const k = pl.picked.size;
     $("scPickBar").hidden = !k;
@@ -82,6 +82,8 @@ function wirePlayers() {
             if (row && pl.user) shareWithParent({ coachUid: pl.user.uid, coachName: pl.user.displayName || "", uid: row.uid, name: row.name, requests: pl.requests, homework: pl.homework });
             return;
         }
+        const em = e.target.closest("[data-emergency]");
+        if (em) { const row = pl.rows.find(r => r.uid === em.dataset.emergency); if (row) import("./emergencySheet.js").then(m => m.openEmergency([{ uid: row.uid, name: row.name }])); return; }
         const a = e.target.closest("[data-assign]");
         if (a) { assignTo([a.dataset.assign]); return; }
         if (e.target.closest("#scPickGo")) assignTo([...pl.picked]);
