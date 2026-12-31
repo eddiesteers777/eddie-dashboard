@@ -1136,3 +1136,8 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - **Phone:** five new recordings (change a time, session report, homework, a finished practice week, the family page), in a second part called "After the session". "Work to take home" became a card for the free Playbook, since the phone now shows the homework.
 - **Easier to read:** the pitch lines, dots and ball dim behind the coach text.
 - Tested in a browser at 390 and 1280. Not tested: a real iPhone.
+
+## 2026-12-31: safety fixes for other coaches, assigning players, camps (merged 2026-12-30 on his "Push it", RULES CHANGE: needs a paste)
+- From the coach audit. Found: a soccer coach could archive, rename or change the services of any client; "Make Coach" on Pending made a full admin; approving failed silently; a few links bounced to Today.
+- Eddie's rule: a soccer coach sees only their own players, plus all players in a camp they are assigned to.
+- Built: tighter rules, Assign players and Camps on My Coaches, role choice on Make Coach, error messages, dead links removed. Details: `docs/APP_REFERENCE.md` "Who sees which players".

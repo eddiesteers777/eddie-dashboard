@@ -150,7 +150,7 @@ export async function listPendingProfiles() {
 // The main approval action: activates the account as a client with
 // whichever services the coach granted. Never touches
 // isCoachApproved -- promoting someone to coach is a separate,
-// deliberate action (see promoteToCoach) so it can't happen by
+// deliberate action (see makePendingCoach) so it can't happen by
 // accident while approving an ordinary client.
 export async function approveClient(uid, services, identity = {}) {
     const cleanServices = Array.isArray(services) ? [...services] : [];
@@ -197,6 +197,9 @@ export async function denyProfile(uid) {
 // their account, their services and their own coach link.
 export async function setCoachScope(uid, scope) {
     if (scope === "none") {
+        // Their players first: a link alone still opens a player's record.
+        const { removeCoachAccess } = await import("./camps.js");
+        await removeCoachAccess(uid);
         await updateDoc(profileDoc(uid), { role: "client", isCoachApproved: false, coachScope: deleteField() });
         return;
     }
@@ -205,12 +208,10 @@ export async function setCoachScope(uid, scope) {
     await updateDoc(profileDoc(uid), { role: "coach", isCoachApproved: true, coachScope: scope, status: "active" });
 }
 
-export async function promoteToCoach(uid) {
-    await updateDoc(profileDoc(uid), {
-        role: "coach",
-        isCoachApproved: true,
-        status: "active"
-    });
+// A pending account becomes a coach with the role the admin picked. Their
+// waiting entry goes, so they leave the Pending list.
+export async function makePendingCoach(uid, scope) {
+    await setCoachScope(uid, scope);
     await deleteDoc(clientDirectoryDoc(uid));
 }
 

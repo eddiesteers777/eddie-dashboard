@@ -11,7 +11,7 @@ import { listenForAuth, getCurrentUser } from "./auth.js";
 import { renderRequestInbox } from "./requestInbox.js";
 import { cachedRole } from "./role.js";
 import { getNavAccess } from "./navAccess.js";
-import { scopeLabel } from "./services.js";
+import { scopeLabel, isAdminScope } from "./services.js";
 import { withTimeout } from "./syncTimeout.js";
 import { isApprovedCoach, listPendingProfiles } from "./userProfile.js";
 import { getEmailSetupStatus } from "./emailNotify.js";
@@ -681,6 +681,13 @@ function startDashboard(user) {
     today.name = user.displayName || "";
     renderSetupChecklist();
     loadQueue();
+    loadInbox();
+}
+// New accounts, applications and website questions are the admin's to answer
+// (firestore.rules); another coach's dashboard doesn't ask for them.
+async function loadInbox() {
+    const access = await getNavAccess().catch(() => null);
+    if (access?.isCoach && !isAdminScope(access.coachScope)) return;
     refreshDashboard().catch(() => {});
     loadApplications();
     loadInquiries();
@@ -742,9 +749,7 @@ listenForAuth(async user => {
 function refreshIfShowing() {
     if (document.visibilityState !== "visible" || dashboardEl.hidden) return;
     loadQueue();
-    refreshDashboard();
-    loadApplications();
-    loadInquiries();
+    loadInbox();
 }
 document.addEventListener("visibilitychange", refreshIfShowing);
 window.addEventListener("pageshow", event => { if (event.persisted) refreshIfShowing(); });

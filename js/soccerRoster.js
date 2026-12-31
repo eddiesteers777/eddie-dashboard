@@ -1,12 +1,11 @@
 /* ==========================================
-   Southbound — every soccer player, for every soccer coach (2026-11-15)
+   Southbound — every soccer player, for the admin coach
 
-   The Players list on the Soccer page shows all active clients with a soccer
-   service, not only the coach's own links. The roster comes from
-   clientDirectory (every approved coach may already read it); homework from
-   every coach comes from `homework` (a soccer coach and the admin may read
-   it, never change it: firestore.rules isSoccerCoach). A player who is not
-   yet this coach's is added to their players (assignClient) the first time
+   The admin's Players list on the Soccer page shows all active clients with a
+   soccer service, not only his own links. Another coach sees only the players
+   linked to them, their own and their camps' (Eddie, 2026-12-30; js/camps.js),
+   and firestore.rules refuses these two reads for them. A player who isn't
+   the admin's yet is added to his players (assignClient) the first time
    they assign homework. Pure parts: tests/soccerRoster.test.mjs.
 ========================================== */
 
@@ -34,7 +33,7 @@ export async function loadSoccerRoster(myLinks) {
     return soccerRoster(snap.docs.map(d => ({ uid: d.id, ...d.data() })), myLinks);
 }
 
-// Every coach's soccer homework (read-only). Throws when the rules don't allow it.
+// Every coach's soccer homework (read-only). Admin only.
 export async function listAllSoccerHomework() {
     const { db, collection, getDocs } = await fs();
     const snap = await getDocs(collection(db, "homework"));

@@ -4,7 +4,9 @@
    List: one card per coach with the numbers. Tap one (?coach=uid) for
    their next session, requests, homework to review, coming up and players.
    Their own running plan opens in the Client Hub, because they are also
-   your clients. Read-only. Pure logic: js/soccerCoachModel.js.
+   your clients. The admin also assigns players to a coach here and sets up
+   camps (js/camps.js, js/peoplePicker.js). Pure logic: js/soccerCoachModel.js,
+   js/campModel.js.
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
@@ -14,6 +16,10 @@ import { scopeLabel } from "./services.js";
 import { esc } from "./homeworkView.js";
 import { friendlyError, toast, sbChoose, sbConfirm } from "./ui.js";
 import { listMyClients, linkCoachAsClient } from "./coachAccess.js";
+import { listCamps, listActiveClients, saveCamp, endCamp, setCoachPlayers, campUnfinished } from "./camps.js";
+import { campDates, campError, isOwnLink, offeredFor } from "./campModel.js";
+import { pickPlayers, campForm } from "./peoplePicker.js";
+import { hasSoccerService } from "./services.js";
 
 const $ = id => document.getElementById(id);
 const today = new Date().toLocaleDateString("en-CA");
@@ -38,6 +44,72 @@ function renderList(coaches, datas) {
 }
 
 let myLinks = [];
+let camps = [], campsFailed = false;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const byUid = people => new Map(people.map(p => [p.uid, p]));
+// Some links didn't save: say so plainly, and that saving again finishes them.
+const saved = (failed, text) => failed
+    ? toast(`Saved, but ${plural(failed, "player", "players")} didn't go through. Open it and save again.`, { type: "error", duration: 6000 })
+    : toast(text);
+
+// ---- Assigning a coach's own players ----
+async function assignPlayers(coach, links) {
+    try {
+        const clients = (await listActiveClients()).filter(c => c.uid !== coach.uid);
+        const own = links.filter(isOwnLink).map(l => l.clientUid);
+        // Someone the directory doesn't list (another coach they train) stays theirs, unticked by nobody.
+        const known = new Set(clients.map(c => c.uid));
+        const unlisted = own.filter(u => !known.has(u));
+        const failed = await pickPlayers({
+            title: `${coach.name}'s players`, message: "Tick the players they coach. They see these players and nobody else, plus any camp they work.",
+            people: offeredFor(coach.scope, clients, own), picked: own.filter(u => known.has(u)),
+            save: uids => setCoachPlayers(coach, [...uids, ...unlisted], camps, byUid(clients))
+        });
+        if (failed === null) return;
+        saved(failed, "Players saved.");
+        renderDetail(coach, await loadCoachData(coach.uid));
+    } catch (error) { toast(friendlyError(error, "open their players"), { type: "error" }); }
+}
+
+// ---- Camps ----
+function renderCamps(coaches, me) {
+    const names = new Map([[me.uid, "You"], ...coaches.map(c => [c.uid, c.name])]);
+    $("acCampsWrap").hidden = false;
+    $("acCamps").innerHTML = campsFailed ? empty("Couldn't load camps. If this keeps happening, make sure the latest Firestore rules are published.")
+        : camps.length ? camps.map(c => `<button type="button" class="sc-row ac-camp" data-camp="${esc(c.id)}"><div><b>${esc(c.name)}</b><small>${esc(campDates(c))} · ${plural(c.playerUids.length, "player", "players")} · ${c.coachUids.length ? c.coachUids.map(u => esc(names.get(u) || "Former coach")).join(", ") : "no coaches yet"}</small><small class="ac-unfinished" data-unfinished="${esc(c.id)}" hidden></small></div><span class="sc-pill">Edit</span></button>`).join("")
+        : empty("No camps yet. A camp lets its coaches see every player in it, even ones who aren't theirs.");
+    $("acNewCamp").onclick = () => editCamp(null, coaches, me);
+    $("acCamps").onclick = e => { const b = e.target.closest("[data-camp]"); if (b) editCamp(camps.find(c => c.id === b.dataset.camp), coaches, me); };
+    for (const c of camps) campUnfinished(c).then(n => {
+        const el = document.querySelector(`[data-unfinished="${CSS.escape(c.id)}"]`);
+        if (n && el) { el.textContent = `${plural(n, "link", "links")} not finished. Open and save again.`; el.hidden = false; }
+    }).catch(() => {});
+}
+
+async function editCamp(camp, coaches, me) {
+    try {
+        const clients = await listActiveClients();
+        const everyCoach = [{ uid: me.uid, name: "You", email: me.email || "", note: "Admin" }, ...coaches.map(c => ({ uid: c.uid, name: c.name, email: c.email, note: c.noRole ? "No role set yet" : scopeLabel(c.scope) }))];
+        const keep = new Set(camp?.playerUids || []);
+        const result = await campForm({
+            camp, coaches: everyCoach, players: clients.filter(c => keep.has(c.uid) || hasSoccerService(c.services)), check: campError,
+            save: values => {
+                // The link shows the family the coach's real name, never "You".
+                const people = byUid(everyCoach.map(c => c.uid === me.uid ? { ...c, name: me.displayName || "Coach" } : c));
+                // Accounts that no longer exist drop off when the camp is saved.
+                const live = byUid(clients);
+                return saveCamp(camp?.id || null, { ...values, coachUids: values.coachUids.filter(u => people.has(u)), playerUids: values.playerUids.filter(u => live.has(u)) }, people, live);
+            },
+            end: async run => {
+                if (await sbConfirm("Its coaches stop seeing players who aren't their own. Homework they already sent stays with the players.", { title: `End ${camp.name}?`, confirmLabel: "End camp", danger: true })) run(async () => { await endCamp(camp); return { ended: true }; });
+            }
+        });
+        if (!result) return;
+        if (result.ended) toast("Camp ended."); else saved(result.failed, "Camp saved.");
+        camps = await listCamps();
+        renderCamps(coaches, me);
+    } catch (error) { toast(friendlyError(error, "open the camp"), { type: "error" }); }
+}
 
 async function setRole(coach) {
     const choice = await sbChoose(`${coach.name} keeps their account. Soccer coaches see soccer clients, the Soccer page and the Playbook. Online coaches see running, strength and online clients. Admins see everything.`, {
@@ -50,6 +122,7 @@ async function setRole(coach) {
         ]
     });
     if (!choice) return;
+    if (choice === "none" && !(await sbConfirm("They stop seeing their players and come off any camp. Their own account and training stay.", { title: "Remove coach access?", confirmLabel: "Remove", danger: true }))) return;
     if (choice === "admin" && !(await sbConfirm("An admin can see everything, change roles and read your website inbox. Make them an admin?", { title: "Make an admin?", confirmLabel: "Make admin", danger: true }))) return;
     try {
         const { setCoachScope } = await import("./userProfile.js");
@@ -98,7 +171,14 @@ function renderDetail(coach, d) {
 
     $("acUpcoming").innerHTML = sessions.length ? sessions.map(s => `<div class="sc-row"><div><b>${esc(dateShort(s.date))} · ${esc(time(s.startTime))}</b><small>${esc(s.label || "Soccer")} · ${playerLine(s.players)}</small></div><span class="sc-pill">${s.players.length}</span></div>`).join("") : empty("Nothing coming up.");
 
-    $("acPlayers").innerHTML = d.links.length ? d.links.map(l => `<a class="sc-row" href="client.html?uid=${encodeURIComponent(l.clientUid)}"><div><b>${esc(l.clientName || "Player")}</b><small>Open in Client Hub</small></div></a>`).join("") : empty("No players linked yet.");
+    $("acPlayers").innerHTML = d.links.length ? d.links.map(l => {
+        const from = isOwnLink(l) ? "Their player" : `From ${l.campIds.map(id => camps.find(c => c.id === id)?.name || "a camp").join(", ")}`;
+        // The Client Hub opens only for your own clients.
+        return myLinks.some(m => m.clientUid === l.clientUid)
+            ? `<a class="sc-row" href="client.html?uid=${encodeURIComponent(l.clientUid)}"><div><b>${esc(l.clientName || "Player")}</b><small>${esc(from)}</small></div><span class="sc-pill">Open</span></a>`
+            : `<div class="sc-row"><div><b>${esc(l.clientName || "Player")}</b><small>${esc(from)}</small></div></div>`;
+    }).join("") : empty("No players yet. Tap Assign players to pick them.");
+    $("acAssign").onclick = () => assignPlayers(coach, d.links);
 }
 
 listenForAuth(async user => {
@@ -107,6 +187,7 @@ listenForAuth(async user => {
     try {
         const coaches = await listMyCoachAccounts();
         myLinks = await listMyClients().catch(() => []);
+        camps = await listCamps().catch(error => { console.warn("Southbound: camps unavailable.", error?.code || error); campsFailed = true; return []; });
         const pick = new URLSearchParams(location.search).get("coach");
         const chosen = coaches.find(c => c.uid === pick);
         if (chosen) {
@@ -116,6 +197,7 @@ listenForAuth(async user => {
             const datas = await Promise.all(coaches.map(c => loadCoachData(c.uid)));
             renderList(coaches, datas);
             $("acList").hidden = false;
+            renderCamps(coaches, user);
         }
         $("acLoading").hidden = true;
     } catch (error) {

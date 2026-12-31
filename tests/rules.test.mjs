@@ -255,8 +255,8 @@ test("direct assignment refuses pending clients, coach accounts, self-links, fak
     // Extra fields cannot be smuggled into the relationship document.
     await assertFails(direct(as("coach"), "coach", "client", { extra: "not-allowed" }));
 
-    // The signed-in coach must own the relationship document.
-    await assertFails(direct(as("coach"), "coach2", "client"));
+    // The admin assigns to a real, approved coach only.
+    await assertFails(direct(as("coach"), "ghost", "client"));
 
     // Unapproved accounts cannot use direct assignment.
     await assertFails(direct(as("stranger"), "stranger", "client"));
@@ -2131,12 +2131,96 @@ test("roles: a scoped coach cannot promote anyone or change a role", async () =>
     }
 });
 
-test("roles: a scoped coach approves clients only inside their own side", async () => {
+test("roles: only the admin approves; a scoped coach changes only their own player's services, inside their side", async () => {
     await seedScopedCoaches();
-    await assertSucceeds(updateDoc(doc(as("soccerCoach"), "userProfiles/kid"), { status: "active", services: ["soccer_group"] }));
-    await assertFails(updateDoc(doc(as("soccerCoach"), "userProfiles/kid"), { services: ["running"] }));
-    await assertFails(updateDoc(doc(as("onlineCoach"), "userProfiles/kid"), { services: ["soccer_1on1"] }));
-    await assertSucceeds(updateDoc(doc(as("onlineCoach"), "userProfiles/kid"), { services: ["running"] }));
+    const kid = who => doc(as(who), "userProfiles/kid");
+    await assertFails(updateDoc(kid("soccerCoach"), { status: "active", services: ["soccer_group"] }));
+    await assertSucceeds(updateDoc(kid("coach"), { status: "active", services: ["running", "soccer_1on1"] }));
+    // Adding or dropping a soccer service leaves Running alone.
+    await assertSucceeds(updateDoc(kid("soccerCoach"), { services: ["running", "soccer_1on1", "soccer_group"] }));
+    await assertSucceeds(updateDoc(kid("soccerCoach"), { services: ["soccer_group", "running"] }));
+    await assertFails(updateDoc(kid("soccerCoach"), { services: ["soccer_group"] }));
+    await assertFails(updateDoc(kid("soccerCoach"), { services: ["running", "strength", "soccer_group"] }));
+    await assertFails(updateDoc(kid("soccerCoach"), { services: ["running", "soccer_group", "made_up"] }));
+    await assertFails(updateDoc(kid("soccerCoach"), { status: "archived" }));
+    await assertFails(updateDoc(kid("soccerCoach"), { displayName: "Renamed" }));
+    await assertSucceeds(updateDoc(kid("onlineCoach"), { services: ["soccer_group", "running", "strength"] }));
+    await assertFails(updateDoc(kid("onlineCoach"), { services: ["running"] }));
+});
+
+test("roles: a scoped coach cannot touch or look up anyone who isn't their player", async () => {
+    await seedScopedCoaches();
+    const db = as("soccerCoach");
+    // "client" is Eddie's active client; "stranger" is still pending. Neither is linked to this coach.
+    for (const change of [{ status: "archived" }, { services: [] }, { services: ["online_coaching", "soccer_group"] }, { displayName: "Renamed" }]) {
+        await assertFails(updateDoc(doc(db, "userProfiles/client"), change));
+    }
+    await assertFails(updateDoc(doc(db, "userProfiles/coach"), { status: "archived" }));
+    await assertFails(getDoc(doc(db, "userProfiles/stranger")));
+    await assertFails(getDoc(doc(db, "clientDirectory/client")));
+    await assertFails(getDocs(query(collection(db, "clientDirectory"), where("status", "==", "active"))));
+    await assertFails(getDocs(query(collection(db, "clientDirectory"), where("status", "==", "pending"))));
+    await assertFails(getDocs(collection(db, "applications")));
+    await assertFails(deleteDoc(doc(db, "clientDirectory/client")));
+    await assertSucceeds(getDocs(query(collection(as("coach"), "clientDirectory"), where("status", "==", "pending"))));
+});
+
+const linkData = (coachUid, extra = {}) => ({ coachUid, coachName: "Coach", coachEmail: "x@example.com", clientUid: "client", clientName: "Cam Client", clientEmail: "client@example.com", inviteCode: "", linkedAt: serverTimestamp(), ...extra });
+
+test("assigning: the admin gives a player to a coach and takes them back; a coach can't add their own", async () => {
+    await seedScopedCoaches();
+    const at = (who, coach) => doc(as(who), `coachLinks/${coach}_client`);
+    await assertFails(setDoc(at("soccerCoach", "soccerCoach"), linkData("soccerCoach")));
+    await assertFails(setDoc(at("soccerCoach", "onlineCoach"), linkData("onlineCoach")));
+    await assertFails(setDoc(at("coach", "stranger"), linkData("stranger")));
+    await assertFails(setDoc(at("coach", "soccerCoach"), linkData("soccerCoach", { clientName: "Wrong" })));
+    await assertFails(getDoc(doc(as("soccerCoach"), "clientRecords/client")));
+    await assertSucceeds(setDoc(at("coach", "soccerCoach"), linkData("soccerCoach")));
+    await assertSucceeds(getDoc(doc(as("soccerCoach"), "clientRecords/client")));
+    await assertSucceeds(getDoc(doc(as("soccerCoach"), "userProfiles/client")));
+    await assertFails(deleteDoc(at("onlineCoach", "soccerCoach")));
+    await assertSucceeds(deleteDoc(at("coach", "soccerCoach")));
+    await assertFails(getDoc(doc(as("soccerCoach"), "clientRecords/client")));
+    // The family's own code still works, and can't be dressed up as a camp.
+    await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), "userProfiles/soccerCoach"), { displayName: "Coach One" }); });
+    await assertSucceeds(redeem(as("soccerCoach"), "soccerCoach", "client", "GOOD01"));
+});
+
+test("camps: only the admin writes one, its own coaches read it, and the shape is checked", async () => {
+    await seedScopedCoaches();
+    const camp = (extra = {}) => ({ name: "Summer camp", startDate: "2027-07-27", endDate: "2027-07-29", coachUids: ["soccerCoach"], playerUids: ["client", "kid"], updatedAt: serverTimestamp(), ...extra });
+    const at = who => doc(as(who), "camps/c1");
+    await assertFails(setDoc(at("soccerCoach"), camp()));
+    await assertSucceeds(setDoc(at("coach"), camp()));
+    await assertSucceeds(setDoc(at("coach"), camp({ playerUids: Array.from({ length: 100 }, (_, i) => `p${i}`) })));
+    await assertFails(setDoc(at("coach"), camp({ playerUids: Array.from({ length: 101 }, (_, i) => `p${i}`) })));
+    await assertFails(setDoc(at("coach"), camp({ name: "" })));
+    await assertFails(setDoc(at("coach"), camp({ startDate: "July" })));
+    await assertFails(setDoc(at("coach"), camp({ extra: 1 })));
+    await assertSucceeds(getDocs(query(collection(as("soccerCoach"), "camps"), where("coachUids", "array-contains", "soccerCoach"))));
+    await assertFails(getDocs(collection(as("soccerCoach"), "camps")));
+    await assertFails(getDoc(at("onlineCoach")));
+    await assertFails(getDoc(at("client")));
+    await assertFails(updateDoc(at("soccerCoach"), { coachUids: ["soccerCoach", "onlineCoach"], updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(at("soccerCoach")));
+    await assertSucceeds(deleteDoc(at("coach")));
+});
+
+test("camps: a camp player is seen by the camp's coach, but their services and the link stay the admin's", async () => {
+    await seedScopedCoaches();
+    const at = who => doc(as(who), "coachLinks/soccerCoach_client");
+    await assertFails(setDoc(at("coach"), linkData("soccerCoach", { campIds: [] })));
+    await assertFails(setDoc(at("coach"), linkData("soccerCoach", { campIds: "c1" })));
+    await assertSucceeds(setDoc(at("coach"), linkData("soccerCoach", { campIds: ["c1"] })));
+    await assertSucceeds(getDoc(doc(as("soccerCoach"), "userProfiles/client")));
+    await assertFails(updateDoc(doc(as("soccerCoach"), "userProfiles/client"), { services: ["online_coaching", "soccer_group"] }));
+    await assertFails(updateDoc(at("soccerCoach"), { campIds: ["c1", "c2"] }));
+    await assertFails(updateDoc(at("coach"), { clientUid: "kid" }));
+    await assertSucceeds(updateDoc(at("coach"), { campIds: ["c1", "c2"] }));
+    // Dropping campIds makes them the coach's own player.
+    await assertSucceeds(updateDoc(at("coach"), { campIds: deleteField() }));
+    await assertSucceeds(updateDoc(doc(as("soccerCoach"), "userProfiles/client"), { services: ["online_coaching", "soccer_group"] }));
+    await assertSucceeds(getDocs(query(collection(as("coach"), "coachLinks"), where("campIds", "array-contains", "c1"))));
 });
 
 test("roles: only the admin reads the website inbox, and nobody can self-grant a scope", async () => {
@@ -2206,7 +2290,7 @@ test("roles: only the admin can link another coach as their client", async () =>
     await assertSucceeds(getDoc(doc(as("coach"), "userProfiles/soccerCoach")));
 });
 
-test("roles: every soccer coach reads all soccer homework, but cannot change another coach's, and other roles cannot read it", async () => {
+test("roles: a soccer coach does not read another coach's homework", async () => {
     await seedScopedCoaches();
     await env.withSecurityRulesDisabled(async ctx => {
         const db = ctx.firestore();
@@ -2215,8 +2299,9 @@ test("roles: every soccer coach reads all soccer homework, but cannot change ano
         await setDoc(doc(db, "bookingRequests/sb1"), { coachUid: "soccerCoach", clientUid: "kid", status: "requested", dates: ["2026-11-20"], startTime: "09:00" });
     });
     const second = as("soccerCoach2");
-    await assertSucceeds(getDocs(collection(second, "homework")));
-    await assertSucceeds(getDoc(doc(second, "homework/hw1")));
+    await assertFails(getDocs(collection(second, "homework")));
+    await assertFails(getDoc(doc(second, "homework/hw1")));
+    await assertSucceeds(getDocs(query(collection(second, "homework"), where("coachUid", "==", "soccerCoach2"))));
     await assertFails(updateDoc(doc(second, "homework/hw1"), { title: "Mine now" }));
     await assertFails(deleteDoc(doc(second, "homework/hw1")));
     await assertFails(getDoc(doc(second, "bookingRequests/sb1")));

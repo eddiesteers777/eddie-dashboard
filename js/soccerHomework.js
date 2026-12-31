@@ -9,6 +9,8 @@
 
 import { listenForAuth } from "./auth.js";
 import { listMyClients } from "./coachAccess.js";
+import { listMyCamps } from "./camps.js";
+import { campGroups } from "./campModel.js";
 import { getProfile } from "./userProfile.js";
 import { listHomeworkIAssigned, markReviewed, replyToHomework } from "./homework.js";
 import { standing, progress, streak, isoOf } from "./homeworkModel.js";
@@ -27,7 +29,7 @@ const initials = n => String(n || "?").split(/\s+/).map(w => w[0]).slice(0, 2).j
 const empty = t => `<div class="sc-empty">${esc(t)}</div>`;
 const ago = ms => { if (!ms) return "no practice yet"; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? "practiced today" : d === 1 ? "practiced yesterday" : `practiced ${d} days ago`; };
 
-const st = { tab: "overview", requests: [], homework: [], rows: [], links: [], profiles: new Map(), skill: "all", search: "" };
+const st = { tab: "overview", requests: [], camps: [], homework: [], rows: [], links: [], profiles: new Map(), skill: "all", search: "" };
 const standingOf = h => standing(h, today);
 const progressOf = h => progress(h, today);
 const rebuildRows = () => { st.rows = playerRows({ links: st.links, profiles: st.profiles, homework: st.homework, standingOf }); };
@@ -58,7 +60,7 @@ function renderOverview() {
             <div class="sc-list">${o.behind.length || o.noHomework.length ? [
                 ...o.behind.slice(0, 8).map(({ hw, name, p }) => `<a class="sc-row" href="client.html?uid=${encodeURIComponent(hw.clientUid)}&tab=homework"><div><b>${esc(name)}</b><small>${esc(hw.title)} · ${esc(p.label || "")}${hw.dueDate ? ` · due ${esc(dueText(hw.dueDate))}` : ""}</small></div><span class="sc-pill clay">Behind</span></a>`),
                 ...o.noHomework.slice(0, 8).map(r => `<div class="sc-row"><div><b>${esc(r.name)}</b><small>No homework assigned</small></div><button type="button" class="sb-btn sb-btn-primary" data-assign="${esc(r.uid)}">Assign</button></div>`)
-            ].join("") : empty("Everyone is on track.")}</div></section>
+            ].join("") : empty(st.rows.length ? "Everyone is on track." : "No players yet. They show up here once they're assigned to you.")}</div></section>
         <section class="sc-block"><div class="sb-sec-row"><h2 class="clients-section-title">This week by group</h2></div>
             <div class="hwp-card">${[["Group", g.group], ["1-on-1", g.one]].map(([label, x]) => `<div class="hwp-grp"><div class="hwp-grp-top"><b>${label}</b><span>${x.target ? `${x.done} of ${x.target}` : "nothing assigned"}</span></div>${bar(x.target ? Math.round(100 * x.done / x.target) : 0)}</div>`).join("")}</div></section>
         ${streaks.length ? `<section class="sc-block"><div class="sb-sec-row"><h2 class="clients-section-title">Streaks</h2></div><div class="sc-list">${streaks.map(p => `<div class="sc-row"><div><b>${esc(p.name)}</b></div><span class="sc-pill sage">${p.streak} days</span></div>`).join("")}</div></section>` : ""}`;
@@ -72,7 +74,7 @@ function renderPlayers() {
         return `<div class="hwp-card"><div class="hwp-top"><a class="hwp-who" href="client.html?uid=${encodeURIComponent(p.uid)}&tab=homework"><span class="ac-av">${esc(initials(p.name))}</span>
             <div class="hwp-main"><b>${esc(p.name)}</b><small>${esc(p.kind)} · ${p.list.length} active${p.streak ? ` · ${p.streak} day streak` : ""} · ${esc(ago(p.lastMs))}</small></div></a><span class="sc-pill ${t}">${label}</span></div>
             ${p.target ? bar(p.pct) : ""}<div class="hwp-acts"><button type="button" class="sb-btn ${p.list.length ? "sb-btn-secondary" : "sb-btn-primary"}" data-assign="${esc(p.uid)}">Assign</button></div></div>`;
-    }).join("")}</div>` : empty("No soccer clients yet. A client with a soccer service shows up here.");
+    }).join("")}</div>` : empty("No players yet. They show up here once they're assigned to you.");
 }
 
 function renderLibrary() {
@@ -103,7 +105,7 @@ async function send(options = {}) {
     const presets = todayGroups(st.requests, today);
     const result = await openSend({
         players: st.rows.map(r => ({ uid: r.uid, name: r.name, group: r.group, one: r.one, email: emails.get(r.uid) || "" })),
-        presets, to: presets.length === 1 && !options.item ? presets[0].uids.filter(u => st.rows.some(r => r.uid === u)) : [],
+        presets: [...presets, ...campGroups(st.camps, st.rows)], to: presets.length === 1 && !options.item ? presets[0].uids.filter(u => st.rows.some(r => r.uid === u)) : [],
         sent: library(st.homework), ...options
     });
     if (result?.sent) { st.homework.push(...result.sent.map(x => x.hw)); refresh(); }
@@ -138,9 +140,9 @@ function wire() {
 listenForAuth(async user => {
     if (!user) return;
     try {
-        const [homework, links, requests] = await Promise.all([listHomeworkIAssigned(), listMyClients().catch(() => []), listRequestsForMyClients().catch(() => [])]);
+        const [homework, links, requests, camps] = await Promise.all([listHomeworkIAssigned(), listMyClients().catch(() => []), listRequestsForMyClients().catch(() => []), listMyCamps().catch(() => [])]);
         await Promise.all(links.map(async l => { try { const p = await getProfile(l.clientUid); if (p) st.profiles.set(l.clientUid, p); } catch { /* left out: type unknown */ } }));
-        Object.assign(st, { homework, links, requests });
+        Object.assign(st, { homework, links, requests, camps });
         rebuildRows();
         wire();
         const tab = new URLSearchParams(location.search).get("tab");

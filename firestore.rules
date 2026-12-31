@@ -10,18 +10,21 @@ rules_version = '2';
 // Collections:
 //   users/{uid}/sync/{docId}   Each user's private data blob. Owner only.
 //   userProfiles/{uid}         Role / status / services. Readable only by
-//                              the owner, pending-account coaches, or a
-//                              coach already linked to that client. Full
+//                              the owner, the admin while it is pending, or
+//                              a coach already linked to that client. Full
 //                              profiles are never used as a directory.
 //   inviteCodes/{code}         One-time codes a client hands a coach.
 //                              Never listable; expire after 7 days.
 //   clientDirectory/{uid}     Minimal coach-facing discovery projection.
 //                              It contains only identity/service fields
 //                              needed to find a client; the full profile
-//                              remains private.
+//                              remains private. Only the admin lists it.
 //   coachLinks/{coach}_{client} Relationship between one coach and one
-//                              client. Direct assignment or the legacy
-//                              one-time invite path can create it.
+//                              client. The admin's assignment or the
+//                              client's one-time invite code creates it.
+//                              campIds = only there because of a camp.
+//   camps/{id}                 A camp's coaches and players. Admin writes;
+//                              its coaches read.
 //   sharedPlans/{clientUid}    Client's plan mirror; a linked coach can
 //                              read and edit it.
 //   wearableShares/{coach}_{client}  Client-controlled wearable sharing
@@ -105,32 +108,29 @@ service cloud.firestore {
 
     // Coach roles (2026-11-14). An approved coach with no coachScope is the
     // admin (Eddie's own account); "online" and "soccer" coaches are scoped.
-    // Only an admin can change role, isCoachApproved or coachScope, and
-    // read the website inbox.
+    // Only an admin can approve accounts, assign players, change role,
+    // isCoachApproved or coachScope, and read applications and the website
+    // inbox. A scoped coach reaches only the players linked to them.
     function isAdminCoach() {
       return isApprovedCoach()
         && get(profilePath(request.auth.uid)).data.get("coachScope", "admin") == "admin";
     }
 
-    // A soccer coach (2026-11-15) also reads every soccer homework, so the
-    // Players list shows all soccer players, not only their own links.
-    function isSoccerCoach() {
-      return isApprovedCoach()
-        && get(profilePath(request.auth.uid)).data.get("coachScope", "admin") == "soccer";
-    }
-
-    // What a scoped coach may change on someone's profile: never the role
-    // fields, and services only within their own side.
-    function scopedCoachMayEdit() {
+    // What a scoped coach may change on someone's profile (2026-12-31): only
+    // the services of their OWN player (not one they see through a camp), and
+    // only within their own side. Services outside it stay exactly as they
+    // were. Approving, archiving and renaming are the admin's.
+    function scopedCoachMayEdit(uid) {
       let mine = get(profilePath(request.auth.uid)).data.get("coachScope", "admin");
-      let after = request.resource.data;
-      let before = resource.data;
-      return after.get("role", "") == before.get("role", "")
-        && after.get("isCoachApproved", false) == before.get("isCoachApproved", false)
-        && after.get("coachScope", "") == before.get("coachScope", "")
-        && (after.get("services", []) == before.get("services", [])
-            || (mine == "soccer" && after.get("services", []).hasOnly(["soccer_1on1", "soccer_group"]))
-            || (mine == "online" && after.get("services", []).hasOnly(["online_coaching", "running", "strength"])));
+      let side = mine == "soccer" ? ["soccer_1on1", "soccer_group"]
+        : mine == "online" ? ["online_coaching", "running", "strength"] : [];
+      let before = resource.data.get("services", []);
+      let after = request.resource.data.get("services", []);
+      return linked(request.auth.uid, uid)
+        && !("campIds" in get(/databases/$(database)/documents/coachLinks/$(request.auth.uid + '_' + uid)).data)
+        && onlyChanges(["services"])
+        && after is list
+        && before.removeAll(side).toSet() == after.removeAll(side).toSet();
     }
 
     function linked(coachUid, clientUid) {
@@ -173,8 +173,9 @@ service cloud.firestore {
     match /userProfiles/{uid} {
       // Active client discovery uses clientDirectory; full profiles are not a search directory.
       // The admin coach also reads the other coaches' profiles (My Coaches).
-      allow get: if isUser(uid) || (isApprovedCoach() && (resource.data.status == "pending" || linked(request.auth.uid, uid)))
-        || (isAdminCoach() && resource.data.isCoachApproved == true);
+      allow get: if isUser(uid)
+        || (isApprovedCoach() && linked(request.auth.uid, uid))
+        || (isAdminCoach() && (resource.data.status == "pending" || resource.data.isCoachApproved == true));
       allow list: if isAdminCoach() && resource.data.isCoachApproved == true;
 
       // Self-signup always starts as an unapproved, pending client with
@@ -199,7 +200,7 @@ service cloud.firestore {
         // ids (js/services.js; tests/services.test.mjs keeps this list in
         // step). Profiles whose services aren't touched pass as they are.
         || (isApprovedCoach()
-            && (isAdminCoach() || scopedCoachMayEdit())
+            && (isAdminCoach() || scopedCoachMayEdit(uid))
             && request.resource.data.get("coachScope", "admin") in ["admin", "online", "soccer"]
             && (request.resource.data.get("services", []) == resource.data.get("services", [])
                 || request.resource.data.get("services", []).hasOnly(["online_coaching", "running", "strength", "soccer_1on1", "soccer_group"])));
@@ -207,7 +208,10 @@ service cloud.firestore {
 
     match /clientDirectory/{uid} {
       // Minimal coach-facing projection. Full userProfiles stay private.
-      allow get, list: if isApprovedCoach();
+      // Only the admin searches the whole list; another coach reads the
+      // entries of their own players (2026-12-31).
+      allow get: if isAdminCoach() || (isApprovedCoach() && linked(request.auth.uid, uid));
+      allow list: if isAdminCoach();
 
       allow create: if (
           isUser(uid)
@@ -225,7 +229,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
         )
         || (
-          isApprovedCoach()
+          isAdminCoach()
           && request.resource.data.keys().hasOnly(["uid", "displayName", "email", "services", "status", "updatedAt"])
           && request.resource.data.uid == uid
           && request.resource.data.status == "active"
@@ -250,7 +254,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
         )
         || (
-          isApprovedCoach()
+          (isAdminCoach() || (isApprovedCoach() && linked(request.auth.uid, uid)))
           && request.resource.data.keys().hasOnly(["uid", "displayName", "email", "services", "status", "updatedAt"])
           && request.resource.data.uid == uid
           && request.resource.data.status in ["active", "archived"]
@@ -263,7 +267,7 @@ service cloud.firestore {
           && request.resource.data.services == get(profilePath(uid)).data.services
         );
 
-      allow delete: if isApprovedCoach()
+      allow delete: if isAdminCoach()
         && (
           (get(profilePath(uid)).data.role == "coach" && get(profilePath(uid)).data.isCoachApproved == true)
           || (get(profilePath(uid)).data.role == "client" && get(profilePath(uid)).data.status == "archived")
@@ -303,7 +307,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly([
           "coachUid", "coachName", "coachEmail",
           "clientUid", "clientName", "clientEmail",
-          "inviteCode", "linkedAt"
+          "inviteCode", "linkedAt", "campIds"
         ])
         && request.resource.data.keys().hasAll([
           "coachUid", "coachName", "coachEmail",
@@ -324,7 +328,21 @@ service cloud.firestore {
         && request.resource.data.clientEmail.size() <= 320
         && request.resource.data.inviteCode is string
         && request.resource.data.linkedAt == request.time
-        && request.resource.data.coachUid == request.auth.uid;
+        && (!("campIds" in request.resource.data) || validCampIds(request.resource.data.campIds));
+    }
+
+    // A link made by a camp names the camps it comes from; one without
+    // campIds is the coach's own player.
+    function validCampIds(ids) {
+      return ids is list && ids.size() > 0 && ids.size() <= 20;
+    }
+
+    // Who the admin may assign players to: themselves or an approved coach.
+    function assignableCoach(coachUid) {
+      return coachUid == request.auth.uid
+        || (exists(profilePath(coachUid))
+            && get(profilePath(coachUid)).data.isCoachApproved == true
+            && get(profilePath(coachUid)).data.status == "active");
     }
 
     // The admin may also link another coach as their client (2026-11-15): coaches
@@ -340,8 +358,12 @@ service cloud.firestore {
         && get(ref).data.status == "active";
     }
 
+    // Only the admin assigns players (2026-12-31), to themselves or to
+    // another coach. A coach can't add someone without the family's code.
     function directCoachLink() {
-      return validCoachLinkData()
+      return isAdminCoach()
+        && validCoachLinkData()
+        && assignableCoach(request.resource.data.coachUid)
         && request.resource.data.inviteCode == ""
         && (activeClientAccount(request.resource.data.clientUid)
             || adminLinksCoach(request.resource.data.clientUid));
@@ -349,6 +371,8 @@ service cloud.firestore {
 
     function invitedCoachLink() {
       return validCoachLinkData()
+        && request.resource.data.coachUid == request.auth.uid
+        && !("campIds" in request.resource.data)
         && request.resource.data.inviteCode is string
         && request.resource.data.inviteCode.size() > 0
         && exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode))
@@ -366,15 +390,13 @@ service cloud.firestore {
             || request.auth.uid == resource.data.clientUid
             || isAdminCoach());
 
-      // There are now two supported creation paths:
-      // 1) direct assignment by an approved coach to an already-active client;
-      // 2) the original one-time client invite code for backwards compatibility.
-      // Both still require the exact coach/client document ID and an
-      // approved coach. Neither grants wearable access.
+      // Two ways to create one:
+      // 1) the admin assigns an active client to a coach (or to a camp);
+      // 2) a client's own one-time invite code, given to their coach.
+      // Neither grants wearable access.
       allow create: if isApprovedCoach()
-        && request.resource.data.coachUid == request.auth.uid
-        && request.resource.data.clientUid != request.auth.uid
-        && linkId == request.auth.uid + '_' + request.resource.data.clientUid
+        && request.resource.data.clientUid != request.resource.data.coachUid
+        && linkId == request.resource.data.coachUid + '_' + request.resource.data.clientUid
         && (
           (directCoachLink()
             && request.resource.data.clientName == get(profilePath(request.resource.data.clientUid)).data.displayName
@@ -382,11 +404,37 @@ service cloud.firestore {
           || invitedCoachLink()
         );
 
-      allow update: if false;
+      // Only which camps it comes from, only by the admin. Without campIds
+      // the player is the coach's own.
+      allow update: if isAdminCoach()
+        && onlyChanges(["campIds"])
+        && (!("campIds" in request.resource.data) || validCampIds(request.resource.data.campIds));
 
       allow delete: if signedIn()
         && (request.auth.uid == resource.data.coachUid
-            || request.auth.uid == resource.data.clientUid);
+            || request.auth.uid == resource.data.clientUid
+            || isAdminCoach());
+    }
+
+    // ---- Camps (2026-12-31, js/camps.js) ----
+    // Which coaches work a camp and which players are in it. The admin
+    // writes them; a camp's coaches read it. The access itself is the
+    // coachLinks the admin's app makes from it.
+    function validCamp(d) {
+      return d.keys().hasOnly(["name", "startDate", "endDate", "coachUids", "playerUids", "updatedAt"])
+        && d.keys().hasAll(["name", "startDate", "endDate", "coachUids", "playerUids", "updatedAt"])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.startDate is string && d.startDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && d.endDate is string && d.endDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && d.coachUids is list && d.coachUids.size() <= 12
+        && d.playerUids is list && d.playerUids.size() <= 100
+        && d.updatedAt == request.time;
+    }
+    match /camps/{campId} {
+      allow read: if isAdminCoach()
+        || (isApprovedCoach() && request.auth.uid in resource.data.coachUids);
+      allow create, update: if isAdminCoach() && validCamp(request.resource.data);
+      allow delete: if isAdminCoach();
     }
 
     match /sharedPlans/{clientUid} {
@@ -1290,8 +1338,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource.data.coachUid == request.auth.uid
             || resource.data.clientUid == request.auth.uid
-            || isAdminCoach()
-            || isSoccerCoach());
+            || isAdminCoach());
       allow create: if signedIn()
         && request.resource.data.coachUid == request.auth.uid
         && request.resource.data.clientUid is string
@@ -1848,23 +1895,23 @@ service cloud.firestore {
 
     match /applications/{applicationId} {
       allow create: if validApplication(request.resource.data);
-      allow read: if isApprovedCoach();
+      allow read: if isAdminCoach();
       // The coach marks it handled and ties it to the account it belongs to.
-      allow update: if isApprovedCoach()
+      allow update: if isAdminCoach()
         && request.resource.data.status in ["new", "handled"]
         && onlyChanges(["status", "handledAt", "matchedUid", "matchedAt"])
         && (!("matchedUid" in request.resource.data) || request.resource.data.matchedUid == null
             || request.resource.data.matchedUid is string);
-      allow delete: if isApprovedCoach();
+      allow delete: if isAdminCoach();
     }
 
     match /inquiries/{inquiryId} {
       allow create: if validInquiry(request.resource.data);
       allow read: if isAdminCoach();
-      allow update: if isApprovedCoach()
+      allow update: if isAdminCoach()
         && request.resource.data.status in ["new", "handled"]
         && onlyChanges(["status", "handledAt"]);
-      allow delete: if isApprovedCoach();
+      allow delete: if isAdminCoach();
     }
 
     // 1-5, or not answered.
