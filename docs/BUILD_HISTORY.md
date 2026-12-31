@@ -1141,3 +1141,8 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - From the coach audit. Found: a soccer coach could archive, rename or change the services of any client; "Make Coach" on Pending made a full admin; approving failed silently; a few links bounced to Today.
 - Eddie's rule: a soccer coach sees only their own players, plus all players in a camp they are assigned to.
 - Built: tighter rules, Assign players and Camps on My Coaches, role choice on Make Coach, error messages, dead links removed. Details: `docs/APP_REFERENCE.md` "Who sees which players".
+
+## 2026-12-31: coaches who are also clients (on a branch, no rules change)
+- Coach audit step 2. A soccer coach Eddie also trains lost My Plan, Messages, From Your Coach, the check-in, the bell and Mark done, because those pages asked "is this a coach?". They now have both sides. Details: `docs/APP_REFERENCE.md` "A coach who is also a client".
+- Bugs fixed on the way: From Your Coach drew nothing for any client who had an update (`linkify` didn't exist in `js/updates.js`); "No messages yet" was dark on dark on phones in light mode; other coaches got Eddie's own nutrition goals; a coach with no clients was told to approve people they can't approve.
+- `npm run smoke` has a third account (`WHO=both`) and a filled From Your Coach page.

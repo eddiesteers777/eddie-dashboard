@@ -740,6 +740,7 @@ html.al-on .ct-panel-title{font:400 22px/1 var(--font-display)!important;letter-
 html.al-on .ct-panel-title::before{content:"";flex:0 0 4px;height:18px;border-radius:2px;background:var(--gold)}
 @media (max-width:600px){
   html.al-on #msgThread.is-full{background:radial-gradient(120% 50% at 50% 0%,rgb(var(--sb-f-2a3e52)),var(--bg) 60%)!important}
+  html.al-light #msgThread.is-full{--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);color:var(--text)} /* its ground stays dark in light mode */
   html.al-on #msgThread.is-full .msg-head,html.al-on #msgThread.is-full .msg-compose{background:rgba(var(--sb-f-17212b),.82)!important;border-color:rgba(var(--sb-mist-rgb),.12)!important}
 }
 html.al-on .msg-press-menu,html.al-on .msg-press-react{background:rgba(var(--sb-f-1d2a36),.97)!important}

@@ -9,7 +9,7 @@
 
 import { listenForAuth } from "./auth.js";
 import { listMyCoaches } from "./coachAccess.js";
-import { cachedRole } from "./role.js";
+import { hasClientSide } from "./role.js";
 import { mountThread, enterFullScreen } from "./messageView.js";
 import { sendClientMessageEmail } from "./emailNotify.js";
 import { notConnectedHtml } from "./ui.js";
@@ -56,7 +56,7 @@ listenForAuth(async user => {
     if (!user || started) return;
     started = true;
 
-    if (cachedRole() === "coach") {
+    if (!hasClientSide()) {
         setSubtitle("Your conversations with clients.");
         $("msgThread").innerHTML = `<div class="clients-card"><p class="clients-card-note">Each client's messages are on their page: open a client from <a href="clients.html">Clients</a> and choose the Messages tab. New messages also show on your <a href="coach.html">Coach Dashboard</a>.</p></div>`;
         return;

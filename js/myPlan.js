@@ -28,7 +28,7 @@ import { weekRidgeHtml } from "./weekRidge.js";
 import { monthGrid, shiftMonth, firstOfMonth, cellLabel, monthSummaryLine, weekTotalsLine } from "./monthModel.js";
 import { getMyClientRecord } from "./clientRecords.js";
 import { listMyCoaches } from "./coachAccess.js";
-import { cachedRole } from "./role.js";
+import { hasClientSide } from "./role.js";
 import { toast, emptyHtml, notConnectedHtml, friendlyError, sbChoose, sbAlert, sbConfirm } from "./ui.js";
 import { icon } from "./icons.js";
 import { listMyChangeRequests } from "./changeRequests.js";
@@ -577,14 +577,14 @@ listenForAuth(async user => {
     clearTimeout(authWatchdog);
 
     // The coach's own plans (a training plan, or a plan pushed from a chat) show here as their week.
-    if (cachedRole() === "coach" && ownPlans().length) {
+    if (!hasClientSide() && ownPlans().length) {
         state.own = true;
         const lead = document.querySelector(".myplan-page .eos-today-phase");
         if (lead) lead.textContent = "Everything on your calendar: runs, rides and lifts, week by week.";
         load();
         return;
     }
-    if (cachedRole() === "coach") {
+    if (!hasClientSide()) {
         settled = true;
         setLoading(false);
         $("planBody").innerHTML = `<div class="clients-card">${emptyHtml({ iconName: "calendar", title: "This is your clients' view", text: "Clients see the plan you publish here. Build and publish plans from a client's page in My Clients (Plan tab).", actionHref: "clients.html", actionLabel: "My Clients" })}</div>`;

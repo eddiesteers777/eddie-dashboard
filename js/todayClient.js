@@ -22,7 +22,7 @@ import { restDayAction } from "./todayCues.js";
 import { nextRace } from "./raceCountdown.js";
 import { raceStripModel, raceStripHtml, raceDayText } from "./raceStrip.js";
 import { icon } from "./icons.js";
-import { cachedRole } from "./role.js";
+import { hasClientSide } from "./role.js";
 import { dayStripHtml, todayLineHtml, stripLegendHtml, milesCardHtml, loadWatchMiles, sportRows, totalsText, todayPick, weeklyMiles } from "./trainingGridView.js";
 import { storedSessions } from "./sessionStore.js";
 import { cachedNavAccess, profileAccess, fallbackAccess, meets } from "./navAccess.js";
@@ -51,7 +51,7 @@ let access = cachedNavAccess();
 const can = capability => meets(capability, access || fallbackAccess());
 function noPlanText() {
     if (can("running") && can("strength")) return `No plan yet. Log a run on <a href="running.html">Running</a> or start a workout in <a href="strength.html">Strength</a>.`;
-    if (can("sessions")) return `Nothing scheduled today. <a href="schedule.html">Book a session</a> any time.`;
+    if (can("client+sessions")) return `Nothing scheduled today. <a href="schedule.html?tab=book">Book a session</a> any time.`;
     return "Nothing scheduled today.";
 }
 
@@ -88,9 +88,9 @@ export function renderClientToday() {
     const container = $("todayItems");
     if (container) {
         const workouts = day.items;
-        const next = nextWorkout(inputs, today, 21, { sessions: can("sessions") });
+        const next = nextWorkout(inputs, today, 21, { sessions: can("client+sessions") });
         // Everything on that day, not only the first thing (a run and a session).
-        const nextItems = next ? buildDay(next.date, inputs, today).items.filter(x => (can("sessions") || x.kind !== "session") && x.source?.type !== "log") : [];
+        const nextItems = next ? buildDay(next.date, inputs, today).items.filter(x => (can("client+sessions") || x.kind !== "session") && x.source?.type !== "log") : [];
         const line = nextLine(next && { ...next, items: nextItems }, today);
         const nextHtml = line ? `
             <a class="wk-next" href="${esc(workoutLink(next.item).href)}">
@@ -133,9 +133,9 @@ export function renderClientToday() {
     // that have something on, not seven rows of "Rest".
     const section = $("weekSection");
     if (section) {
-        // The coach's own week: running, strength and cross-training together, one row per sport
+        // The coach's own week (a coach Eddie also trains gets the client's week, with Mark done): running, strength and cross-training together, one row per sport
         // (js/trainingGrid.js). It opens the Train page, where the whole calendar is.
-        const combined = cachedRole() === "coach";
+        const combined = !hasClientSide();
         let grid = null, completedSessions = [];
         if (combined) {
             try { completedSessions = storedSessions(); } catch { completedSessions = []; }
@@ -191,7 +191,7 @@ export function renderClientToday() {
             // Without a plan there's no My Plan page: their sessions are.
             const seeAll = $("weekSeeAll");
             if (seeAll) {
-                seeAll.href = can("plan") ? "plan.html" : "schedule.html";
+                seeAll.href = can("plan") ? "plan.html" : "schedule.html?tab=book";
                 seeAll.firstChild.textContent = can("plan") ? "Full week " : "All sessions ";
             }
         }

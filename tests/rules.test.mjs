@@ -2383,3 +2383,25 @@ test("session wraps carry list and session templates: coach only, lists by coach
     await assertFails(setDoc(doc(as("client"), "sessionTemplates/client_t1"), { ...tpl, coachUid: "client" }));
     await assertSucceeds(deleteDoc(t));
 });
+
+test("roles: a soccer coach the admin also trains keeps the client's side: check-in, messages, updates, plans, last seen", async () => {
+    await seedLinkAndBooking();
+    await env.withSecurityRulesDisabled(async ctx => {
+        const db = ctx.firestore();
+        await updateDoc(doc(db, "userProfiles/client"), { role: "coach", isCoachApproved: true, coachScope: "soccer", status: "active", services: ["running"] });
+        await setDoc(doc(db, "clientUpdates/both1"), { coachUid: "coach", clientUid: "client", text: "Nice week", createdAt: new Date(), readAt: null });
+    });
+    const me = as("client");
+    const mine = name => getDocs(query(collection(me, name), where("clientUid", "==", "client")));
+    await assertSucceeds(setDoc(doc(me, "checkins/client_2026-09-28"), {
+        clientUid: "client", clientName: "Cam", clientEmail: "client@example.com", coachUid: "coach", coachName: "Eddie", weekOf: "2026-09-28",
+        rating: 4, notes: "Legs heavy", status: "submitted", reviewedAt: null, submittedAt: serverTimestamp(), coachFeedback: ""
+    }, { merge: true }));
+    await assertSucceeds(setDoc(doc(me, "messages/both1"), message("client")));
+    await assertSucceeds(updateDoc(doc(me, "clientUpdates/both1"), { readAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(me, "userProfiles/client"), { lastSeenAt: serverTimestamp() }));
+    for (const name of ["checkins", "messages", "clientUpdates", "coachingPlans", "coachLinks", "bookingRequests"]) await assertSucceeds(mine(name));
+    // Being a coach gives them nothing over their own coach's side.
+    await assertFails(setDoc(doc(me, "messages/both2"), message("coach")));
+    await assertFails(updateDoc(doc(me, "checkins/client_2026-09-21"), { coachFeedback: "Great", status: "reviewed" }));
+});

@@ -93,8 +93,9 @@ document.querySelectorAll(".clients-tab").forEach(tab => {
 const introEl = document.getElementById("scheduleIntro");
 function setScheduleView(isCoach) {
     // Each account only uses one side: the coach sets times and answers
-    // requests, a client books. So no tab bar for either.
-    document.querySelector(".clients-tabs").hidden = true;
+    // requests, a client books. So no tab bar for either, except a coach
+    // who books sessions of their own too.
+    document.querySelector(".clients-tabs").hidden = !(isCoach && can("client+sessions"));
     // A client's tab and menus call it Sessions (Phase 8).
     document.getElementById("scheduleTitle").textContent = isCoach ? "Schedule" : "Soccer";
     document.title = `${isCoach ? "Schedule" : "Soccer"} | Southbound Coaching`;
@@ -657,7 +658,7 @@ const sbWeek = { start: "", picked: "" };
 
 function renderSoccerWeek() {
     const box = dayEl("soccerWeek");
-    if (!can("homework") || cachedRole() === "coach" || !myRequestsLoaded) { box.hidden = true; return; }
+    if (!can("client+homework") || !myRequestsLoaded) { box.hidden = true; return; }
     const t = localToday();
     if (!sbWeek.start) sbWeek.start = weekStartOf(t);
     const days = clientWeek({ requests: myRequestsAll, homework: hwItems, anyDay: sbWeek.start, today: t });

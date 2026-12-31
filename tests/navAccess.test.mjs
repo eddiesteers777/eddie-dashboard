@@ -87,7 +87,7 @@ test("failing open shows the client app, never the coach's, and sends no one awa
 });
 
 test("every data-requires and tab/search requirement names a real capability", () => {
-    const known = new Set([...CAPABILITIES, "client"]);
+    const known = new Set([...CAPABILITIES, "client", "both"]);
     const root = new URL("../", import.meta.url);
     const files = [
         ...readdirSync(root).filter(f => f.endsWith(".html")),
@@ -129,4 +129,40 @@ test("coach roles: admin keeps everything, soccer and online coaches get their o
     assert.equal(pageAllowed("schedule.html", accessFromProfile({ status: "active", services: [], isCoachApproved: true, role: "coach", coachScope: "soccer" })), true);
     assert.equal(pageAllowed("admin-coaches.html", accessFromProfile({ status: "active", services: [], isCoachApproved: true, role: "coach", coachScope: "soccer" })), false);
     assert.equal(pageAllowed("admin-coaches.html", accessFromProfile({ status: "active", services: [], isCoachApproved: true, role: "coach" })), true);
+});
+
+test("a coach who is also a client gets both sides; a coach with no services, and the admin, get only the coach's", () => {
+    const coach = (coachScope, services, extra = {}) => accessFromProfile({ status: "active", role: "coach", isCoachApproved: true, coachScope, services }, extra);
+    const emily = coach("soccer", ["running"]);
+    for (const need of ["both", "client", "client+plan", "client+checkins", "client+updates", "client+progress", "coach+sessions", "coach+homework"]) assert.ok(meets(need, emily), need);
+    // Their coaching doesn't turn into sessions of their own, nor their training into coaching.
+    for (const need of ["client+sessions", "client+homework", "coach+checkins", "client+coach", "admin", "!both+nutrition"]) assert.ok(!meets(need, emily), need);
+    for (const page of ["plan.html", "messages.html", "checkin.html", "soccer-coach.html", "schedule.html"]) assert.ok(pageAllowed(page, emily), page);
+
+    for (const only of [coach("soccer", []), coach("online", []), coach("admin", ["running"]), coach(undefined, ["running"])]) {
+        assert.deepEqual(only.own, []);
+        assert.ok(!meets("client", only) && !meets("both", only) && !meets("client+updates", only));
+        assert.ok(meets("coach", only) && meets("!both+homework,!both+fueling", only));
+    }
+    // An online coach who books soccer sessions, and a soccer coach with a plan and no training service.
+    const online = coach("online", ["soccer_1on1"]);
+    assert.ok(meets("client+sessions", online) && !meets("coach+sessions", online) && meets("coach+checkins", online) && !meets("client+checkins", online));
+    assert.ok(meets("client+plan", coach("soccer", ["soccer_group"], { hasCoachPlan: true })));
+    // Access remembered before `own` existed: a plain coach until the profile is read again.
+    assert.ok(!meets("client", { isCoach: true, caps: ["coach", "plan"] }));
+    assert.ok(!meets("both", people.running) && !meets("both", fallbackAccess()));
+});
+
+test("the phone tab bar never has more than five tabs", () => {
+    const src = readFileSync(new URL("../js/loadHeader.js", import.meta.url), "utf8");
+    const list = src.slice(src.indexOf("const BOTTOM_TABS"), src.indexOf("const PAGE_TAB")).replace(/\/\/.*$/gm, "");
+    const tabs = [...list.matchAll(/\{ key: "(\w+)"[^\n]*/g)].map(m => ({ key: m[1], requires: m[0].match(/requires: "([^"]*)"/)?.[1] }));
+    const shown = access => tabs.filter(t => meets(t.requires, access)).map(t => t.key);
+    const coach = (coachScope, services) => accessFromProfile({ status: "active", isCoachApproved: true, coachScope, services }, {});
+    assert.deepEqual(shown(coach("soccer", ["running"])), ["today", "plan", "coach", "train", "more"]);
+    assert.deepEqual(shown(coach("online", ["running"])), ["today", "plan", "coach", "train", "more"]);
+    assert.deepEqual(shown(coach("online", [])), ["today", "coach", "train", "health", "more"]);
+    assert.deepEqual(shown(people.coach), ["today", "coach", "train", "health", "more"]);
+    assert.deepEqual(shown(people.running), ["today", "plan", "train", "health", "more"]);
+    for (const a of [...Object.values(people), coach("soccer", []), coach("soccer", ["soccer_1on1"]), coach("online", ["soccer_1on1"])]) assert.ok(shown(a).length <= 5, shown(a).join());
 });

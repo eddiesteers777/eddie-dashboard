@@ -10,7 +10,7 @@
 import { listenForAuth, getCurrentUser } from "./auth.js";
 import { renderRequestInbox } from "./requestInbox.js";
 import { cachedRole } from "./role.js";
-import { getNavAccess } from "./navAccess.js";
+import { getNavAccess, can } from "./navAccess.js";
 import { scopeLabel, isAdminScope } from "./services.js";
 import { withTimeout } from "./syncTimeout.js";
 import { isApprovedCoach, listPendingProfiles } from "./userProfile.js";
@@ -411,7 +411,7 @@ function renderClientList() {
         .filter(c => !q || c.searchText.includes(q))
         .sort((a, b) => (b.attention.length > 0) - (a.attention.length > 0) || String(a.name).localeCompare(String(b.name)));
     if (!today.clients.length) {
-        el.innerHTML = `<p class="clients-card-note">No clients yet. Approve someone in <a href="clients.html?tab=pending">Pending</a>, or enter a client's code in <a href="clients.html?tab=coach">Clients</a>.</p>`;
+        el.innerHTML = `<p class="clients-card-note">No clients yet. ${can("admin") ? `Approve someone in <a href="clients.html?tab=pending">Pending</a>, or enter a client's code in <a href="clients.html?tab=coach">Clients</a>.` : "They show up here once they're assigned to you."}</p>`;
         return;
     }
     if (!rows.length) {

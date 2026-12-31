@@ -290,8 +290,8 @@ async function applyGoals(){
         goalsModule = goalsModule || await import("./nutritionGoals.js");
         const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } };
         savedGoals = read("nutrition-goals");
-        let isCoach = false;
-        try { isCoach = localStorage.getItem("sb-account-role") === "coach"; } catch {}
+        // The built-in coach goals are Eddie's own, so only his account gets them (js/role.js).
+        const isCoach = (await import("./role.js")).showsPersonalPlan();
         let bodyWeightLb = null;
         const plans = read("fueling-plans");
         const fuelingProfile = read("fueling-profile");

@@ -14,7 +14,7 @@ test("every section in the menu has an icon tile, a name and a one-line hint", (
     assert.ok(rows.length >= 8);
     for (const row of rows) {
         assert.match(row, /class="sb-side-ic"/);
-        assert.match(row, /<span class="sb-side-txt"><span>[^<]+<\/span><small class="sb-side-hint">[^<]+<\/small><\/span>/);
+        assert.match(row, /<span class="sb-side-txt">(<span( data-requires="!?both"( hidden)?)?>[^<]+<\/span>)+<small class="sb-side-hint">[^<]+<\/small><\/span>/);
     }
 });
 

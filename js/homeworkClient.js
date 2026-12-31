@@ -12,7 +12,7 @@ import { listMyHomework, logPractice } from "./homework.js";
 import { listMyCoaches } from "./coachAccess.js";
 import { progress, sortForClient, streak, isoOf, dueLabel, embedUrl, watchUrl, thumbUrl, FEELS, cadenceText } from "./homeworkModel.js";
 import { esc, thumbHtml, ticksHtml, metaLine, standingPill, dueText, clipText } from "./homeworkView.js";
-import { cachedRole } from "./role.js";
+import { hasClientSide } from "./role.js";
 import { icon } from "./icons.js";
 import { toast, friendlyError, emptyHtml, notConnectedHtml } from "./ui.js";
 import { celebrateHomework } from "./homeworkMoment.js";
@@ -192,7 +192,7 @@ let started = false;
 listenForAuth(async user => {
     if (!user || started) return;
     started = true;
-    if (cachedRole() === "coach") {
+    if (!hasClientSide()) {
         $("hwLoading").hidden = true;
         $("hwList").innerHTML = `<div class="clients-card"><p class="clients-card-note">This is where your soccer clients practice. Assign homework from a client's page in <a href="clients.html">My Clients</a> (Homework tab).</p></div>`;
         return;
