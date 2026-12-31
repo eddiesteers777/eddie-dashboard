@@ -25,6 +25,8 @@ function draw(event, today) {
     btn.textContent = s.button;
     btn.href = s.dated ? `start.html?sport=soccer&service=soccer_group&session=${s.date}` : "contact.html?about=soccer_group";
     row.classList.toggle("is-dated", s.dated);
+    row.hidden = !s.dated;
+    row.parentElement.classList.toggle("has-group", s.dated);
 }
 
 if (row) {
@@ -34,5 +36,5 @@ if (row) {
     fetch(ASK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sessionsQuery(today)) })
         .then(r => (r.ok ? r.json() : null))
         .then(rows => { const next = nextSession(rows, today); if (next) draw(next, today); })
-        .catch(() => { /* offline or not set up yet: "Date coming soon" stays */ });
+        .catch(() => { /* offline or not set up yet: the group row stays hidden */ });
 }

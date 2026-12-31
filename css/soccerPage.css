@@ -1,7 +1,7 @@
 /* Soccer page: pick-your-path switch, steps, example times, questions. Tones follow the foggy blue public look:
    mist for the options, a deeper blue for booking, gold only on small labels. Tokens only. */
 .sp-pick,.sp-faq,.sp-playbook{padding-top:clamp(32px,5vw,64px);padding-bottom:clamp(32px,5vw,64px)}
-.sp-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;max-width:420px;margin:0 0 28px;border:1px solid var(--border);border-radius:14px;background:rgba(24,36,48,.5)}
+.sp-seg{display:grid;grid-template-columns:1.15fr 1.15fr .8fr;gap:4px;padding:4px;max-width:480px;margin:0 0 28px;border:1px solid var(--border);border-radius:14px;background:rgba(24,36,48,.5)}
 .sp-seg-btn{min-height:48px;border:0;border-radius:10px;background:none;color:var(--text);font:600 15px var(--font-body);cursor:pointer}
 .sp-seg-btn[aria-pressed="true"]{background:var(--cream);color:var(--on-primary)}
 .sp-seg-btn:focus-visible,.sp-acc summary:focus-visible{outline:2px solid var(--gold,var(--primary));outline-offset:2px}

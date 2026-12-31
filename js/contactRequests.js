@@ -12,6 +12,11 @@ export const REQUESTS = Object.freeze({
     "delete-account": Object.freeze({
         about: "other",
         message: "Please delete my Southbound account and everything in it (my profile, plans, workout logs, check-ins and messages). Please let me know once it's done."
+    }),
+    // The camp isn't its own topic: the topic list is fixed in firestore.rules. The message says what it's about.
+    "soccer-camp": Object.freeze({
+        about: "other", child: true,
+        message: "Please tell me when the summer soccer camp dates are set."
     })
 });
 
