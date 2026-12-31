@@ -3017,6 +3017,24 @@ body.has-bottomnav .sb-toast-host{ bottom:96px; }
     font-size:16px;
     resize:vertical;
 }
+/* iOS Safari gives a native date or time box its own fixed width, so it spills over the next field or off the
+   panel and ignores width:100%. Dropping the native look lets it size like every other field (same fix as
+   css/playbook.css). The picker still opens on tap. */
+:is(.sb-dialog, .strength-schedule-modal) :is(input[type="date"], input[type="time"]){
+    -webkit-appearance:none;
+    appearance:none;
+    display:block;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    text-align:left;
+}
+:is(.sb-dialog, .strength-schedule-modal) input::-webkit-date-and-time-value{ text-align:left; min-height:1.4em; margin:0; }
+/* A panel scrolls up and down, never side to side (Eddie, 2026-12-31). clip, not hidden, so a part that isn't the
+   scroller doesn't become one and its sticky buttons keep working. A strip meant to swipe (meal tabs, day chips)
+   sits inside with its own overflow and still swipes. A new panel that isn't a <dialog> joins this list. */
+dialog, .sb-dialog-form, .pp-list, .rd-form-body, .fs-body, .fs-sheet-panel, .fx-sheet, .running-modal, .ct-modal-body,
+.strength-summary-modal, .strength-group-modal-body{ overflow-x:clip !important; }
 .sb-dialog-actions{
     display:flex;
     justify-content:flex-end;

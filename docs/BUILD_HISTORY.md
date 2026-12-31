@@ -1146,3 +1146,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Coach audit step 2. A soccer coach Eddie also trains lost My Plan, Messages, From Your Coach, the check-in, the bell and Mark done, because those pages asked "is this a coach?". They now have both sides. Details: `docs/APP_REFERENCE.md` "A coach who is also a client".
 - Bugs fixed on the way: From Your Coach drew nothing for any client who had an update (`linkify` didn't exist in `js/updates.js`); "No messages yet" was dark on dark on phones in light mode; other coaches got Eddie's own nutrition goals; a coach with no clients was told to approve people they can't approve.
 - `npm run smoke` has a third account (`WHO=both`) and a filled From Your Coach page.
+
+## 2026-12-31: client page buttons fit, and panels never slide sideways (live 2026-12-31 on his "Live as it is", no rules change)
+- From Eddie's iPhone screenshots: the Coach / Preview / Email row ran together on the Client Hub, and First day / Last day overlapped on New camp, which let the panel slide sideways.
+- **Buttons:** `.hub-contact` used a 0 basis, and `css/skin.css` gives those buttons `min-width:44px`, so they shrank past their words. They now start at their words' width and wrap.
+- **Dates:** iOS Safari sizes native date and time boxes itself. Every one in a `.sb-dialog` or the strength schedule panel now drops the native look (`css/style.css`, same fix as the Playbook).
+- **Panels:** `css/style.css` holds one list of panels that clip sideways. A new panel that isn't a `<dialog>` joins it; a strip meant to swipe keeps its own overflow.
+- Tested in a browser with made-up people: the row for every coach role, with and without Text, 320 to 1280, light and night; New camp and Edit camp at 320, 390 and 1280 with iOS date sizing imitated; a sideways swipe; other app panels opened at 390. Not tested: a real iPhone.
