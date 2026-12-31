@@ -1437,7 +1437,9 @@ body.has-bottomnav:has(.pw-editor) .sb-toast-host{ bottom:250px; }
     .hub-page .hub-header{ grid-template-columns:auto minmax(0, 1fr); align-items:start; }
     .hub-page .hub-avatar{ width:60px; height:60px; font-size:28px; margin-top:4px; }
     .hub-page .hub-contact{ grid-column:1 / -1; margin-top:12px; }
-    .hub-page .hub-contact .clients-btn-secondary{ flex:1 1 0; justify-content:center; }
+    /* Each button starts at the width of its own words and wraps to a new line when the row is full.
+       Never a 0 basis here: css/skin.css gives these buttons min-width:44px, so they'd shrink past their words. */
+    .hub-page .hub-contact .clients-btn-secondary{ flex:1 1 auto; justify-content:center; }
 }
 
 /* At a glance: one dark bubble, four cells with hairlines. */

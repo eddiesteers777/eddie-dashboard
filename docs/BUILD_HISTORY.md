@@ -1141,3 +1141,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - From the coach audit. Found: a soccer coach could archive, rename or change the services of any client; "Make Coach" on Pending made a full admin; approving failed silently; a few links bounced to Today.
 - Eddie's rule: a soccer coach sees only their own players, plus all players in a camp they are assigned to.
 - Built: tighter rules, Assign players and Camps on My Coaches, role choice on Make Coach, error messages, dead links removed. Details: `docs/APP_REFERENCE.md` "Who sees which players".
+
+## 2026-12-31: client page buttons fit, and panels never slide sideways (waiting on "push it", no rules change)
+- From Eddie's iPhone screenshots: the Coach / Preview / Email row ran together on the Client Hub, and First day / Last day overlapped on New camp, which let the panel slide sideways.
+- **Buttons:** `.hub-contact` used a 0 basis, and `css/skin.css` gives those buttons `min-width:44px`, so they shrank past their words. They now start at their words' width and wrap.
+- **Dates:** iOS Safari sizes native date and time boxes itself. Every one in a `.sb-dialog` or the strength schedule panel now drops the native look (`css/style.css`, same fix as the Playbook).
+- **Panels:** `css/style.css` holds one list of panels that clip sideways. A new panel that isn't a `<dialog>` joins it; a strip meant to swipe keeps its own overflow.
+- Tested in a browser with made-up people: the row for every coach role, with and without Text, 320 to 1280, light and night; New camp and Edit camp at 320, 390 and 1280 with iOS date sizing imitated; a sideways swipe; other app panels opened at 390. Not tested: a real iPhone.
