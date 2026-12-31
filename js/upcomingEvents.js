@@ -3,8 +3,8 @@
 
    The date comes from the group sessions the coach posts in the app with "Show on the website" on
    (publicSessions, readable by anyone, no names in it). The next one with a spot left is shown.
-   Nothing posted, no signal, or the database rules not pasted yet: the banner says "Date coming soon"
-   with a "Tell me first" button, which is also what home.html says before any script runs.
+   Nothing posted or no signal: the group row stays hidden, and the banner shows the summer camp and one-on-one.
+   The camp row is written by hand in home.html.
    GROUP_EVENT below is a hand-written date to fall back on; leave date as "" normally.
 ========================================== */
 

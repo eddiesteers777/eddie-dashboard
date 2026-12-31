@@ -43,3 +43,12 @@ test("it asks the app's own database, from today on", () => {
     assert.ok(readFileSync(new URL("../js/homeEvents.js", import.meta.url), "utf8").includes(`projects/${id}/`));
     assert.equal(sessionsQuery(today).structuredQuery.where.fieldFilter.value.stringValue, today);
 });
+
+test("the camp row is on the page before any script runs, and its button writes the question for them", async () => {
+    const home = readFileSync(new URL("../home.html", import.meta.url), "utf8");
+    assert.match(home, /sbe-camp[\s\S]*3 days, middle school ages, \$125[\s\S]*contact\.html\?request=soccer-camp/);
+    assert.match(home, /sbe-group" hidden/);
+    const { requestFor } = await import("../js/contactRequests.js");
+    assert.equal(requestFor("soccer-camp").about, "other");
+    assert.ok(requestFor("soccer-camp").child);
+});

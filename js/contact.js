@@ -43,7 +43,7 @@ if (asked) {
 
 // Most questions come from a parent, so "My child" is picked to start. A link about running, or a request
 // about someone's own account, is about the person writing.
-if (["online_coaching", "running_strength"].includes(about) || asked) {
+if (["online_coaching", "running_strength"].includes(about) || (asked && !asked.child)) {
     form.querySelector("input[name=contactWho][value=self]").checked = true;
     ageWrap.hidden = true;
 }

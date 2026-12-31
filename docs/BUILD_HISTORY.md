@@ -1117,6 +1117,13 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - **Waiting on Eddie:** ages, price and session length, usual field and days, group size, rain plan and what to bring, the first group date; whether 5- and 10-session packs and monthly groups are really offered.
 - Tested: soccer request on phone, small phone and computer with saving mocked (send, failed send, back, forward, leave), every changed page at 390 and 1280, the banner with a made-up session, a refusal and nothing posted. Not tested: a real iPhone, a real save and email, Google sign-in.
 
+## 2026-12-30: a 3-day summer camp at $125 (live 2026-12-30 on his "Put it live", no rules change)
+- Eddie picked "3 days at $125" for a middle school camp. No dates, times or field yet, and the site says so.
+- **Scoreboard:** the camp is the first row (SOON tiles). A posted group session gets a row of its own, hidden until then; on phones and tablets it takes the one-on-one row's place.
+- **Pages:** a camp card on Home ("Three ways to train"), a Camp tab on Soccer (`?service=soccer_camp`), a camp card on Packages, and the cost question.
+- **"Tell me first"** opens Contact with the message written (`?request=soccer-camp`, `js/contactRequests.js`). It saves under "Something else", because the topic list is fixed in the rules.
+- Not decided: refunds, waiver, sign-up and payment.
+
 ## 2026-12-30: the events banner is a gold scoreboard (live 2026-12-30 on his "Put it live", no rules change)
 - Eddie asked for a different look for the Upcoming events banner, picked the scoreboard out of five, then "Floodlight gold" out of five colors.
 - The date sits on flip tiles ("SOON" until a group session is posted), one light per spot (dark = open, up to 10 spots; past that the words say it alone), and "5 spots left" in words. A session with its own title shows that title. The tiles turn over once when a real date arrives, still with reduced motion on.

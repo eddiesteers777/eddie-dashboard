@@ -20,7 +20,7 @@ test("a link can't bring its own words", () => {
     for (const key of ["", null, undefined, "constructor", "__proto__", "toString", "<b>hi</b>", "Please wire me money"]) {
         assert.equal(requestFor(key), null, String(key));
     }
-    assert.deepEqual(Object.keys(REQUESTS), ["delete-account"]);
+    assert.deepEqual(Object.keys(REQUESTS), ["delete-account", "soccer-camp"]);
     assert.ok(Object.isFrozen(REQUESTS));
 });
 

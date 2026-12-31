@@ -181,17 +181,26 @@
             <div class="sbh-leader" aria-hidden="true"></div>
             <div class="sbh-film" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span class="sbh-cue">Scroll</span></div>
             <div class="sbh-hero-inner">
-                <!-- Upcoming events: filled by js/homeEvents.js from js/upcomingEvents.js. The words here are the no-date version, so it reads right before any script runs. -->
+                <!-- Upcoming events. The camp row is written here by hand (SOON until the dates are set). js/homeEvents.js fills the group row from the sessions the coach posts. -->
                 <aside class="sbe" id="sbeBanner" aria-labelledby="sbeTitle">
                     <h2 class="sbe-sr" id="sbeTitle">Upcoming events</h2>
-                    <div class="sbe-row sbe-group">
+                    <div class="sbe-row sbe-wide sbe-camp">
+                        <div class="sbe-main">
+                            <h3 class="sbe-lab">Summer soccer camp</h3>
+                            <div class="sbe-tiles" aria-hidden="true"><i>S</i><i>O</i><i>O</i><i>N</i></div>
+                            <p class="sbe-line">3 days, middle school ages, $125<span class="sbe-sr">. Dates coming soon.</span></p>
+                        </div>
+                        <a class="sbe-btn" href="contact.html?request=soccer-camp" aria-label="Tell me first when the camp dates are set">Tell me first</a>
+                    </div>
+                    <!-- Hidden until a group session is posted with a spot left. -->
+                    <div class="sbe-row sbe-wide sbe-group" hidden>
                         <div class="sbe-main">
                             <h3 class="sbe-lab">Next group session</h3>
-                            <div class="sbe-tiles" aria-hidden="true"><i>S</i><i>O</i><i>O</i><i>N</i></div>
-                            <p class="sbe-line">Date coming soon</p>
+                            <div class="sbe-tiles" aria-hidden="true"></div>
+                            <p class="sbe-line"></p>
                             <p class="sbe-spots" hidden><span class="sbe-lamps" aria-hidden="true"></span><b></b></p>
                         </div>
-                        <a class="sbe-btn" href="contact.html?about=soccer_group">Tell me first</a>
+                        <a class="sbe-btn" href="start.html?sport=soccer&amp;service=soccer_group">Save a spot</a>
                     </div>
                     <div class="sbe-row sbe-solo">
                         <div class="sbe-main">
@@ -230,8 +239,12 @@
         </section>
 
         <section class="sbt" aria-labelledby="sbtTitle">
-            <div class="sbt-head"><h2 id="sbtTitle">Two ways to train</h2></div>
+            <div class="sbt-head"><h2 id="sbtTitle">Three ways to train</h2></div>
             <div class="sbt-cards">
+                <a class="sbh-card" href="soccer.html?service=soccer_camp">
+                    <img class="sbh-card-photo" src="images/soccer-line.jpg" srcset="images/soccer-line-800.webp 800w, images/soccer-line-1600.webp 1600w" sizes="(max-width: 760px) 160vw, 800px" width="1600" height="900" loading="lazy" decoding="async" alt="">
+                    <div class="sbh-card-foot"><div><h3>Summer camp</h3><p>Three days for middle school players. $125 a player.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
+                </a>
                 <a class="sbh-card" href="soccer.html">
                     <img class="sbh-card-photo" src="images/soccer-one-on-one.jpg" srcset="images/soccer-one-on-one-480.webp 480w, images/soccer-one-on-one-800.webp 800w" sizes="(max-width: 760px) 92vw, 620px" width="1112" height="740" loading="lazy" decoding="async" alt="">
                     <div class="sbh-card-foot"><div><h3>One-on-one</h3><p>One player, one coach, and a plan for what to work on next.</p></div><span class="sbh-go" aria-hidden="true"><svg class="sbh-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
