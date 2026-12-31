@@ -37,7 +37,7 @@ async function send(snapshot, url) {
    A link that is already on opens the share sheet straight away (Safari only allows that
    right after the tap, so the links are read first). Without one, the tap explains what the
    link shows, makes it, then shares it. players: [{ uid, name, note }] */
-export async function mountFamilies(root, players) {
+export function mountFamilies(root, players) {
     const escape = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const state = new Map(); // uid -> "shared" | "ready"
     let links = new Map(), user = null, data = null;
@@ -87,6 +87,7 @@ export async function mountFamilies(root, players) {
             toast(friendlyError(error, "make that link"), { type: "error" });
         } finally { button.disabled = false; }
     });
+    return { redraw: draw };
 }
 
 const askToMake = async first => await sbChoose(`Anyone with the link can read ${first}'s first name, the last session summary and open homework. Nothing else. You can turn it off any time.`, {

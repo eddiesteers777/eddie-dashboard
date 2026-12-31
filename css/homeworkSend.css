@@ -46,6 +46,7 @@
 .hs-seg{ display:flex; gap:4px; }
 .hs-seg button{ flex:1; min-width:0; min-height:44px; padding:0; border:1px solid var(--border); border-radius:var(--sb-r-sm,8px); background:none; color:var(--text); font:600 14px var(--font-body); cursor:pointer; }
 .hs-seg button.on{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+.hs-inv{ min-height:44px; margin:12px 0 0; color:var(--text); }
 .hs-field{ display:grid; gap:4px; font-size:13px; color:var(--text-secondary); }
 
 .hs-fam{ display:flex; align-items:center; gap:12px; min-height:62px; padding:8px 0; border-top:1px solid var(--border); }

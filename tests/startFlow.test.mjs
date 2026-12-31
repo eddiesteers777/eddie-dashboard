@@ -93,3 +93,18 @@ test("invite links: read, clean and build", async () => {
     assert.deepEqual(inviteSteps({ sport: "soccer" }), ["welcome", "goal", "now", "days"]);
     assert.deepEqual(inviteSteps({ sport: "general" }), ["welcome", "goal", "days"]);
 });
+
+test("another coach's invite carries their name and id, and falls back to a plain invite when it reads wrong", async () => {
+    const { parseInvite, inviteLink, inviteMessage, cleanStart: clean } = await import("../js/startFlow.js");
+    const { opensSoccerRequest } = await import("../js/soccerRequest.js");
+    const coach = { uid: "AbCd1234EfGh5678", name: "Sam Rivera" };
+    const url = new URL(inviteLink("Jake", "soccer", undefined, coach));
+    assert.deepEqual(parseInvite(url.search), { sport: "soccer", name: "Jake", by: coach.uid, from: "Sam" });
+    assert.match(inviteMessage("Jake", "soccer", undefined, coach), /^Hey Jake, it's Sam\. I set up a soccer page/);
+    assert.equal(opensSoccerRequest(new URL(inviteLink("", "soccer", undefined, coach)).search), false, "no player name still opens the invite");
+    assert.equal(inviteLink("Jake", "soccer", undefined, { uid: "x", name: "Sam" }), inviteLink("Jake", "soccer"));
+    assert.deepEqual(parseInvite("?for=Jake&sport=soccer&from=Sam&by=<script>"), { sport: "soccer", name: "Jake" });
+    // The taps keep it all the way to sign-in; Eddie's own invites carry none.
+    assert.equal(clean({ sport: "soccer", by: coach.uid, from: "Sam" }).by, coach.uid);
+    assert.equal("by" in clean({ sport: "soccer", by: coach.uid }), false);
+});

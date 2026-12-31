@@ -745,6 +745,7 @@ async function cancelSession(s) {
 
 function tellCancelled(req, date) {
     sendBookingCancelledEmail({
+        coachUid: req.coachUid, coachName: req.coachName,
         clientName: playerLabel(req), sessionType: typeLabel(req.sessionType), label: req.label, dayLabel: DAY_NAMES[req.dayOfWeek],
         startTime: formatTime(req.startTime), endTime: formatTime(req.endTime), dates: [date]
     }).catch(() => {});
@@ -1051,7 +1052,7 @@ bookForm.addEventListener("submit", async event => {
             clientNote: rescheduling ? `Reschedule of ${rescheduling.label}. ${bookNote.value}`.trim() : bookNote.value
         });
         sendBookingRequestEmail({
-            coachEmail: bookState.coach.coachEmail,
+            coachUid: bookState.coach.coachUid,
             coachName: bookState.coach.coachName,
             clientName: created.clientName,
             sessionType: typeLabel(created.sessionType),

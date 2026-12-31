@@ -14,6 +14,7 @@ import { listMyClients } from "./coachAccess.js";
 import { shareWithParent } from "./parentShare.js";
 import { filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
 import { loadCoachPlayers, sendHomework } from "./soccerSend.js";
+import { getNavAccess } from "./navAccess.js";
 import { esc } from "./homeworkView.js";
 import { friendlyError } from "./ui.js";
 
@@ -50,7 +51,7 @@ function renderPlayers() {
             <span class="sc-pill ${tone}">${label}</span>
             <div class="sc-pacts"><button type="button" class="sb-btn ${r.status === "new" ? "sb-btn-primary" : "sb-btn-secondary"}" data-assign="${esc(r.uid)}">Assign</button>
             ${pl.mine.has(r.uid) ? `<a class="sb-btn sb-btn-tertiary" href="soccer-preview.html?uid=${encodeURIComponent(r.uid)}">View as player</a><button type="button" class="sb-btn sb-btn-tertiary" data-parent="${esc(r.uid)}">Share with parent</button>` : ""}</div></div>`;
-    }).join("") : empty(pl.rows.length ? "Nobody matches." : pl.admin ? "No soccer clients yet. A client with a soccer service shows up here." : "No players yet. They show up here once they're assigned to you.");
+    }).join("") : empty(pl.rows.length ? "Nobody matches." : pl.admin ? "No soccer clients yet. A client with a soccer service shows up here." : "No players yet. Invite one, or ask Eddie to add someone who already has an account.");
     const k = pl.picked.size;
     $("scPickBar").hidden = !k;
     $("scPickText").textContent = `${k} ${k === 1 ? "player" : "players"} picked`;
@@ -103,6 +104,11 @@ listenForAuth(async user => {
         $("scPlayersWrap").hidden = false;
         wirePlayers();
         renderPlayers();
+        const access = await getNavAccess().catch(() => null);
+        if (access?.isCoach && access.coachScope === "soccer") {
+            $("scInvite").hidden = false;
+            $("scInvite").onclick = () => import("./inviteSheet.js").then(m => m.openInvite({ coach: { uid: user.uid, name: user.displayName } }));
+        }
     } catch (error) {
         console.warn("Southbound: couldn't load Players.", error);
         $("scLoading").hidden = true;

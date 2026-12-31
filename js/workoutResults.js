@@ -114,7 +114,7 @@ export async function saveMyResult({ planId, coachUid, date, clientName, kind = 
             ? { completed: true, skipped: false, resultId: id, actualDistance: values.distance, actualDuration: values.durationSec, rpe: values.rpe, pain: values.pain }
             : { completed: false, skipped: true, resultId: id, actualDistance: null, actualDuration: null, rpe: null, pain: values.pain });
     if (values.pain && (!existing?.pain || existing.painNote !== values.painNote)) {
-        sendPainFlagEmail({ clientName: clientName || user.displayName, date, title: values.title, painNote: values.painNote });
+        sendPainFlagEmail({ coachUid, clientName: clientName || user.displayName, date, title: values.title, painNote: values.painNote });
     }
     return { ...(existing || { id, clientUid: user.uid, coachUid, planId, date, coachComment: "", coachCommentAt: null, ...(kind === "strength" ? { kind } : {}) }), ...base, ...(sendTemp ? { tempF } : {}), id, updatedAt: Date.now(), pendingSync: queued };
 }

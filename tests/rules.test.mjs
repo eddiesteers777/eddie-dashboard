@@ -2419,3 +2419,27 @@ test("roles: a soccer coach the admin also trains keeps the client's side: check
     await assertFails(setDoc(doc(me, "messages/both2"), message("coach")));
     await assertFails(updateDoc(doc(me, "checkins/client_2026-09-21"), { coachFeedback: "Great", status: "reviewed" }));
 });
+
+test("a coach's invite: the new account notes who sent it, that opens nothing, and the admin gives them over", async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+        await setDoc(doc(ctx.firestore(), "userProfiles/coach2"), { uid: "coach2", role: "coach", isCoachApproved: true, coachScope: "soccer", status: "active", services: [], displayName: "Coach Two", email: "coach2@example.com" });
+    });
+    const mine = { uid: "brandnew", role: "client", isCoachApproved: false, status: "pending", services: [], displayName: "New Kid", email: "new@example.com", createdAt: serverTimestamp(), invitedBy: "coach2" };
+    await assertSucceeds(setDoc(doc(as("brandnew"), "userProfiles/brandnew"), mine));
+    await assertFails(getDoc(doc(as("coach2"), "userProfiles/brandnew")));
+    await assertSucceeds(getDoc(doc(as("coach"), "userProfiles/brandnew")));
+    const link = { coachUid: "coach2", coachName: "Coach Two", coachEmail: "coach2@example.com", clientUid: "brandnew", clientName: "New Kid", clientEmail: "new@example.com", inviteCode: "", linkedAt: serverTimestamp() };
+    await assertFails(setDoc(doc(as("coach2"), "coachLinks/coach2_brandnew"), link));
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "userProfiles/brandnew"), { status: "active" }));
+    await assertFails(setDoc(doc(as("coach2"), "coachLinks/coach2_brandnew"), link));
+    await assertSucceeds(setDoc(doc(as("coach"), "coachLinks/coach2_brandnew"), link));
+});
+
+test("where a coach's alerts go: only the coach sets it, only their own clients read it", async () => {
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "coachLinks/coach2_client"), { coachUid: "coach2", clientUid: "client" }));
+    const at = who => doc(as(who), "coachAvailability/coach2");
+    await assertSucceeds(setDoc(at("coach2"), { alertEmail: "coach2@example.com" }, { merge: true }));
+    await assertSucceeds(getDoc(at("client")));
+    await assertFails(getDoc(at("stranger")));
+    await assertFails(setDoc(at("client"), { alertEmail: "me@example.com" }, { merge: true }));
+});

@@ -79,6 +79,15 @@ async function syncClientDirectory(profile) {
 let myProfile = null;
 function forgetMyProfile() { myProfile = null; }
 
+async function pendingInvite(uid) {
+    try {
+        const { START_PENDING_KEY, cleanStart } = await import("./startFlow.js");
+        const stash = JSON.parse(localStorage.getItem(START_PENDING_KEY) || "null");
+        const answers = stash?.uid === uid ? cleanStart(stash.answers) : {};
+        return answers.by && answers.by !== uid ? { by: answers.by, from: answers.from } : null;
+    } catch { return null; }
+}
+
 export async function ensureProfile() {
     const user = await waitForUser();
     if (!user) return null;
@@ -98,11 +107,14 @@ export async function ensureProfile() {
         email: user.email || "",
         createdAt: serverTimestamp()
     };
+    // Came through another coach's invite link (js/startFlow.js): Eddie sees it when he approves them.
+    const invite = await pendingInvite(user.uid);
+    if (invite) profile.invitedBy = invite.by;
     await setDoc(ref, profile);
     forgetMyProfile();
     syncDirectoryQuietly(profile);
     // The coach hears about a new sign-up; sign-in never waits on the email.
-    import("./emailNotify.js").then(m => m.sendSignupEmail({ name: profile.displayName, email: profile.email })).catch(() => {});
+    import("./emailNotify.js").then(m => m.sendSignupEmail({ name: profile.displayName, email: profile.email, invitedBy: invite?.from || "" })).catch(() => {});
     return profile;
 }
 

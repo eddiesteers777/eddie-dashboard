@@ -39,7 +39,7 @@ function open(coach, user) {
         otherName: name,
         myName: user.displayName || "",
         header: { name, sub: "Your coach", back: document.referrer && new URL(document.referrer).origin === location.origin ? "" : "index.html" },
-        email: text => sendClientMessageEmail({ clientName: user.displayName || "A client", clientUid: user.uid, text })
+        email: text => sendClientMessageEmail({ coachUid: coach.coachUid, coachName: coach.coachName, clientName: user.displayName || "A client", clientUid: user.uid, text })
     });
     leaveFull?.();
     leaveFull = null;

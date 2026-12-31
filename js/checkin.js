@@ -324,7 +324,7 @@ checkinSubmitBtn?.addEventListener("click", async () => {
         checkinSubmitMsg.hidden = true;
 
         sendCheckinSubmittedEmail({
-            coachEmail: coach.coachEmail,
+            coachUid: coach.coachUid,
             coachName: coach.coachName,
             clientName: result.clientName,
             weekOf: result.weekOf,

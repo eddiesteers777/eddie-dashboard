@@ -1154,6 +1154,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - **Panels:** `css/style.css` holds one list of panels that clip sideways. A new panel that isn't a `<dialog>` joins it; a strip meant to swipe keeps its own overflow.
 - Tested in a browser with made-up people: the row for every coach role, with and without Text, 320 to 1280, light and night; New camp and Edit camp at 320, 390 and 1280 with iOS date sizing imitated; a sideways swipe; other app panels opened at 390. Not tested: a real iPhone.
 
-## 2026-12-31: the soccer coach's Today (on the branch, waits for "push it", no rules change)
+## 2026-12-31: the soccer coach's Today (LIVE 95c6bba 2026-12-31 on his "Push it", no rules change)
 - Coach audit step 3. Eddie picked layout A of three: one session card that changes with the clock (plan, who's here, wrap up), then later today, what needs you and the week. It replaces Dashboard + Soccer for soccer coaches; his Dashboard is unchanged. Details: `docs/APP_REFERENCE.md` "The soccer coach's Today".
 - Players is its own page. Attendance saves with one tap and fills in the wrap up. A wrap up can no longer go out before the session starts.
+
+## 2026-12-31: getting coaches set up (on the branch, waits for "push it", no rules change)
+
+Step 4 of the coach audit. Requests, cancels, messages, check-ins, change requests and pain flags email the player's own coach instead of Eddie. Soccer and online coaches make invite links with their own name; Eddie sees "Invited by X" on Pending and one tick puts the player on that coach's list. The homework "Sent" screen tells the truth about each email. Checked in a browser with a stand-in email service: every alert's recipient for another coach's client and for Eddie's, approve with the tick, the invite sheet (phone, computer, Night, axe), the start page for both kinds of link. Not checked: a real email, a real iPhone, a real sign-up, the live database.

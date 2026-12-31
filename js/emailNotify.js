@@ -128,7 +128,14 @@ async function send(templateId, params) {
     }
 }
 
-function coachAlert({ subject, headline, details, page }) {
+// An alert about another coach's client goes to that coach, at the address their own app keeps
+// (js/coachAlerts.js). No address, or it can't be read: it goes to Eddie, so nothing is lost.
+async function coachAlert({ coachUid, coachName, subject, headline, details, page }) {
+    if (coachUid) {
+        const { alertEmailOf } = await import("./coachAlerts.js");
+        const toEmail = await alertEmailOf(coachUid);
+        if (toEmail) return clientUpdate({ toEmail, toName: String(coachName || "").split(" ")[0] || "Coach", subject, headline, details, page });
+    }
     return send(TEMPLATE_COACH_ALERT_ID, { subject, headline, details, link: pageUrl(page) });
 }
 
@@ -165,9 +172,10 @@ function datesLine(dates = []) {
 
 // ---- To the coach ----
 
-export function sendBookingRequestEmail({ playerName, clientName, dates, clientNote, ...session }) {
+export function sendBookingRequestEmail({ coachUid, coachName, playerName, clientName, dates, clientNote, ...session }) {
     const count = dates?.length || 1;
     return coachAlert({
+        coachUid, coachName,
         subject: `New session request from ${clientName || "a client"}`,
         headline: `${clientName || "A client"} requested ${count === 1 ? "a session" : `${count} sessions`}.`,
         details: lines(sessionLine(session), datesLine(dates), playerName ? `Player: ${playerName}` : "", clientNote ? `Note: ${clientNote}` : ""),
@@ -176,8 +184,9 @@ export function sendBookingRequestEmail({ playerName, clientName, dates, clientN
 }
 
 // A client cancelled a session that was already booked.
-export function sendBookingCancelledEmail({ clientName, dates, ...session }) {
+export function sendBookingCancelledEmail({ coachUid, coachName, clientName, dates, ...session }) {
     return coachAlert({
+        coachUid, coachName,
         subject: `${clientName || "A client"} cancelled a session`,
         headline: `${clientName || "A client"} cancelled a booked session.`,
         details: lines(sessionLine(session), datesLine(dates)),
@@ -186,11 +195,11 @@ export function sendBookingCancelledEmail({ clientName, dates, ...session }) {
 }
 
 // Someone signed in for the first time and is waiting to be approved.
-export function sendSignupEmail({ name, email }) {
+export function sendSignupEmail({ name, email, invitedBy = "" }) {
     return coachAlert({
         subject: `New sign-up: ${name || "someone new"}`,
         headline: `${name || "Someone new"} signed up and is waiting for you to approve them.`,
-        details: email ? `Email: ${email}` : "",
+        details: lines(email ? `Email: ${email}` : "", invitedBy ? `Invited by: ${invitedBy}` : ""),
         page: "clients.html?tab=pending"
     });
 }
@@ -225,12 +234,25 @@ export function sendInquiryEmail({ name, email, phone, interest, who, athleteAge
     });
 }
 
-export function sendCheckinSubmittedEmail({ clientName, weekOf, rating, notes }) {
+export function sendCheckinSubmittedEmail({ coachUid, coachName, clientName, weekOf, rating, notes }) {
     return coachAlert({
+        coachUid, coachName,
         subject: `${clientName || "A client"} checked in`,
         headline: `${clientName || "A client"} submitted their check-in for the week of ${niceDate(weekOf) || "this week"}.`,
         details: lines(rating ? `Rating: ${rating}/5` : "", notes ? `Notes: ${notes}` : ""),
         page: "checkin.html?tab=review"
+    });
+}
+
+// Eddie approved someone who came through this coach's invite link.
+export function sendNewPlayerEmail({ coachEmail, coachName, scope, clientName }) {
+    return clientUpdate({
+        toEmail: coachEmail,
+        toName: String(coachName || "").split(" ")[0] || "Coach",
+        subject: `${scope === "soccer" ? "New player" : "New client"}: ${clientName || "someone you invited"}`,
+        headline: `${clientName || "Someone you invited"} is approved and on your list now.`,
+        details: "",
+        page: scope === "soccer" ? "soccer-players.html" : "clients.html"
     });
 }
 
@@ -382,8 +404,9 @@ export function sendPlanPublishedEmail({ clientEmail, clientName, coachName, pla
 }
 
 // A client flagged pain or discomfort on a workout (js/workoutResults.js).
-export function sendPainFlagEmail({ clientName, date, title, painNote }) {
+export function sendPainFlagEmail({ coachUid, coachName, clientName, date, title, painNote }) {
     return coachAlert({
+        coachUid, coachName,
         subject: `${clientName || "A client"} flagged pain on a workout`,
         headline: `${clientName || "A client"} flagged pain or discomfort on ${title || "a workout"} (${date}).`,
         details: painNote ? `"${painNote}"` : "No details given.",
@@ -391,8 +414,9 @@ export function sendPainFlagEmail({ clientName, date, title, painNote }) {
     });
 }
 
-export function sendChangeRequestEmail({ clientName, reasonLabel, date, message }) {
+export function sendChangeRequestEmail({ coachUid, coachName, clientName, reasonLabel, date, message }) {
     return coachAlert({
+        coachUid, coachName,
         subject: `${clientName || "A client"} asked for a plan change`,
         headline: `${clientName || "A client"} asked for a change${date ? ` for ${date}` : ""} (${reasonLabel || "other"}).`,
         details: message ? `"${message}"` : "",
@@ -413,8 +437,9 @@ export function sendChangeReplyEmail({ clientEmail, clientName, coachName, text 
 
 // ---- Messages (js/messages.js; only the first unread message of a run) ----
 
-export function sendClientMessageEmail({ clientName, clientUid, text }) {
+export function sendClientMessageEmail({ coachUid, coachName, clientName, clientUid, text }) {
     return coachAlert({
+        coachUid, coachName,
         subject: `${clientName || "A client"} sent you a message`,
         headline: `${clientName || "A client"} sent you a message.`,
         details: text ? `"${text}"` : "",

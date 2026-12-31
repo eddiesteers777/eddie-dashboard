@@ -313,6 +313,7 @@ fetch("components/header.html")
                 // Coaches: open each client's next week of their plan when it's due
                 // (clients see this week and next; js/planRelease.js, once a day).
                 if (access.isCoach) {
+                    import("./coachAlerts.js").then(m => m.keepAlertEmail(access)).catch(() => {});
                     import("./planRelease.js").then(m => m.releaseDuePlans()).catch(() => {});
                 }
                 // Clients: let the coach see when they last opened the app.

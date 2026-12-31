@@ -23,9 +23,11 @@ let invite = found && !found.bad ? found : null;
 const badInvite = Boolean(found?.bad);
 if (invite) {
     const same = answers.sport === invite.sport;
-    answers = cleanStart({ ...answers, sport: invite.sport, name: invite.name || answers.name, goal: same ? answers.goal : "", now: same ? answers.now : "" });
+    answers = cleanStart({ ...answers, by: invite.by, from: invite.from, sport: invite.sport, name: invite.name || answers.name, goal: same ? answers.goal : "", now: same ? answers.now : "" });
     try { localStorage.setItem(START_KEY, JSON.stringify(answers)); } catch { /* fine */ }
 }
+// Another coach's invite says their name; everyone else trains with Eddie.
+const coachName = () => answers.from || "Eddie";
 let index = 0;
 let busy = false;
 let picked = null;      // the card just tapped, so only it animates
@@ -65,7 +67,7 @@ function weekCard() {
         <div class="st-pills"><span>${esc(labelOf(SPORTS, answers.sport) || "What you train")}</span><span>${esc(goal || "Your goal")}</span><span>${w.sessions ? `${w.sessions} day${w.sessions === 1 ? "" : "s"}` : "Pick days"}</span></div>
         <div class="st-wk">${DAY_LABELS.map(([id, name]) => `<div class="${plan[id] ? "on" : ""} ${id === longest ? "long" : ""}">${name}<span>${plan[id] ? `${esc(plan[id].label)} ${plan[id].minutes}` : "Rest"}</span></div>`).join("")}</div>
         <div class="st-stat"><div><b>${w.sessions}</b><span>Days a week</span></div><div><b>${w.minutes}</b><span>Min a week</span></div><div><b>${w.longest}</b><span>Longest</span></div></div>
-        <p class="st-note" style="text-align:left">Eddie writes your real week by hand. This shows how it will look.</p>
+        <p class="st-note" style="text-align:left">${answers.from ? "An example of how your week will look in the app." : "Eddie writes your real week by hand. This shows how it will look."}</p>
     </div>`;
 }
 
@@ -81,7 +83,7 @@ function body(step) {
         return {
             html: `<div class="st-kicker">${invite?.name ? "Set up for you" : "Get started"}</div><div class="st-tile st-tile-lg">${svg(ICONS[answers.sport])}</div>
                 <h1 class="st-h1">${answers.name ? `${esc(answers.name)}, let's` : "Let's"} build your ${word} week</h1>
-                <p class="st-sub">${invite?.name ? "Eddie set this up for you. " : ""}${steps().length - 2} quick taps, then sign in to save it. No form, no password.</p>`,
+                <p class="st-sub">${invite?.name || answers.from ? `${esc(coachName())} set this up for you. ` : ""}${steps().length - 2} quick taps, then sign in to save it. No form, no password.</p>`,
             ok: true, cta: "Start",
             after: `<p class="st-note">${answers.name ? `Not ${esc(answers.name)}?` : "Not for you?"} <button type="button" class="st-link" data-act="restart">Start from the beginning</button></p>`
         };
@@ -120,7 +122,7 @@ function body(step) {
     const name = answers.name;
     return {
         html: `<div class="st-kicker">Ready</div><h1 class="st-h1">${name ? `${esc(name)}, your week is set up` : "Your week is set up"}</h1>
-            <p class="st-sub">Save it to your account so Eddie can see it.</p><div class="st-inline">${weekCard()}</div>`,
+            <p class="st-sub">Save it to your account so ${esc(coachName())} can see it.</p><div class="st-inline">${weekCard()}</div>`,
         ok: true, google: true
     };
 }

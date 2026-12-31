@@ -123,6 +123,7 @@ export function openSend({ players = [], to = [], presets = [], sent = [], item 
                 const input = await resolveInput(st.item, st.when);
                 const blocked = new Set(beforeSend ? await beforeSend(chosen.map(p => p.uid)) || [] : []);
                 const result = await deliverHomework(chosen.filter(p => !blocked.has(p.uid)), input);
+                (st.emails ||= []).push(result.emailed);
                 const failed = [...chosen.filter(p => blocked.has(p.uid)), ...result.failed];
                 st.result = { sent: [...(st.result?.sent || []), ...result.sent] };
                 st.busy = false;
@@ -134,16 +135,22 @@ export function openSend({ players = [], to = [], presets = [], sent = [], item 
                     drawWho(); drawGo(); return;
                 }
                 if (result.queued) { toast(deliveredText(result, chosen.map(p => p.name))); dialog.close(); return; }
-                showSent(input, players.filter(p => st.result.sent.some(s => s.uid === p.uid)));
+                showSent(input, players.filter(p => st.result.sent.some(s => s.uid === p.uid)), Promise.all(st.emails).then(lists => lists.flat()));
             } catch (error) { console.error(error); st.busy = false; fail(friendlyError(error, "send that")); drawGo(); }
         };
-        const showSent = (input, done) => {
+        const showSent = (input, done, emailed) => {
             $(".hs-sheet").innerHTML = `<div class="hs-head"><h2 tabindex="-1">Sent</h2><button type="button" class="hs-x" data-close aria-label="Close">${icon("close")}</button></div>
                 <div class="hs-body"><p class="hs-lead">${esc(input.title)} went to ${done.length === 1 ? esc(first(done[0].name)) : `${done.length} players`}.</p><span class="hs-k">Let the families know</span>
                 <p class="hs-lead">The link opens without signing in. It shows the open homework and the last session.</p><div class="hs-fams"></div></div>
                 <div class="hs-foot"><button type="button" class="sb-btn sb-btn-primary hs-go" data-close>Done</button></div>`;
             $("h2").focus();
-            mountFamilies($(".hs-fams"), done.map(p => ({ uid: p.uid, name: p.name, note: p.email ? "Email on its way" : "" })));
+            const rows = done.map(p => ({ uid: p.uid, name: p.name, note: p.email ? "Sending the email" : "" }));
+            const families = mountFamilies($(".hs-fams"), rows);
+            // Say what really happened to each email, not what was hoped.
+            emailed.then(uids => {
+                rows.forEach((r, i) => { if (done[i].email && r.note === "Sending the email") r.note = uids.includes(r.uid) ? "Email sent" : "The email didn't go. Text them the link."; });
+                families.redraw();
+            });
         };
 
         dialog.addEventListener("click", async event => {

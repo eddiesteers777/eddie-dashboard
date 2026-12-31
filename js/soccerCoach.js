@@ -79,7 +79,7 @@ const step = (n, done, title, text, action) => `<li class="cd-row"><span class="
 const stepsHtml = s => `<div class="cd-card cd-first"><ol class="cd-list cd-steps">
     ${step(1, s.times, "Set your open times", "When families can book you", `<a class="sb-btn sb-btn-primary" href="schedule.html?tab=availability">Set times</a>`)}
     ${step(2, s.group, "Post a group session", "Day, time and how many spots", `<button type="button" class="sb-btn sb-btn-secondary" data-post>Post</button>`)}
-    ${step(3, s.players > 0, "Your players", st.admin ? "Approve or add them in Clients" : "Eddie adds them for you. They show up here.", st.admin ? `<a class="sb-btn sb-btn-secondary" href="clients.html">Clients</a>` : `<span class="cd-chip">0 yet</span>`)}
+    ${step(3, s.players > 0, "Your players", st.admin ? "Approve or add them in Clients" : "Send a link. They show up once Eddie approves them.", st.admin ? `<a class="sb-btn sb-btn-secondary" href="clients.html">Clients</a>` : `<button type="button" class="sb-btn sb-btn-secondary" data-invite>Invite</button>`)}
 </ol></div>`;
 
 // ---- Rows ----
@@ -198,6 +198,7 @@ function wire() {
         if ((b = hit("[data-here]"))) tapHere(b.dataset.here);
         else if ((b = hit("[data-send]"))) send(b);
         else if (hit("[data-post]")) post();
+        else if (hit("[data-invite]")) import("./inviteSheet.js").then(m => m.openInvite({ coach: { uid: st.user.uid, name: st.user.displayName } }));
         else if ((b = hit("[data-do]"))) answer(b);
         else if ((b = hit("[data-more]"))) {
             const id = b.closest("[data-request]").dataset.request;

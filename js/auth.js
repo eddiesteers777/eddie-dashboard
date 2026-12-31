@@ -80,6 +80,7 @@ const ACCOUNT_LOCAL_STORAGE_KEYS = [
     "entries",
     "user-settings",
     "sb-start-pending",         // "Get started" taps waiting to join the account (js/startCarry.js): cleared on sign-out
+    "sb-coach-alerts",          // whether the alert address is saved (js/coachAlerts.js)
     "sb-guest-fueling-stash",   // fueling work a guest left, waiting to join the account (js/guestFuel.js): cleared on sign-out
     "__eddieos_coros_data_snapshot_v2",
     "strength-plan",

@@ -95,6 +95,11 @@ export async function setCoachPlayers(coach, ownUids, camps, clients) {
     return applyLinks(assignChanges(coach.uid, ownUids, links, camps), new Map([[coach.uid, coach]]), clients);
 }
 
+// Gives one newly approved client to the coach who invited them (js/clients.js).
+export async function givePlayerTo(coach, client) {
+    if (await applyLinks({ create: [{ coachUid: coach.uid, clientUid: client.uid }], change: [], remove: [] }, new Map([[coach.uid, coach]]), new Map([[client.uid, client]]))) throw new Error("player-not-given");
+}
+
 // Coach access is ending: take them out of every camp and drop their links, so
 // nothing they could see as a coach stays open. Throws if anything is left.
 export async function removeCoachAccess(coachUid) {

@@ -19,7 +19,7 @@ import {
 import { loadClientDirectory } from "./clientDirectory.js";
 import { summarizeClient, serviceLabels, isoDate, shortDate, clientStatusLines } from "./clientSummary.js";
 import {
-    SERVICES, isApprovedCoach, listPendingProfiles,
+    SERVICES, isApprovedCoach, listPendingProfiles, getProfile,
     approveClient, denyProfile, makePendingCoach
 } from "./userProfile.js";
 import { listApplications, matchApplicationTo, setApplicationHandled } from "./applications.js";
@@ -482,7 +482,7 @@ function applicationHtml(app, profile, taken) {
         </label>`;
 }
 
-function pendingCardHtml(profile, app, taken) {
+function pendingCardHtml(profile, app, taken, inviter) {
     // What they asked for: on their account (they applied signed in, the
     // old way) or on the application they sent without an account.
     const requested = new Set(profile.requestedServices?.length ? profile.requestedServices : (app?.services || []));
@@ -512,6 +512,8 @@ function pendingCardHtml(profile, app, taken) {
                 ${messageNote}
                 ${applicationHtml(app, profile, taken)}
                 <div class="clients-service-list">${services}</div>
+                ${inviter ? `<div class="clients-service-note">Invited by ${escapeHtml(inviter.name)}.</div>
+                <label class="clients-service-check"><input type="checkbox" data-give checked><span>Add them to ${escapeHtml(firstWord(inviter.name))}'s list</span></label>` : ""}
             </div>
             <div class="clients-pending-actions">
                 <button type="button" class="clients-btn-primary" data-action="approve">Approve</button>
@@ -541,6 +543,35 @@ async function settleApplication(app, uid, linked) {
     }
 }
 
+const firstWord = name => String(name || "").trim().split(/\s+/)[0] || "the coach";
+
+// Which coach's invite link each pending account came through. The id is on their own profile and
+// anyone could write one there, so it only counts when it's a real coach, and Eddie still decides.
+async function invitersOf(pending) {
+    const found = new Map();
+    if (!pending.length) return found;
+    try {
+        const profiles = await Promise.all(pending.map(p => getProfile(p.uid).catch(() => null)));
+        if (!profiles.some(p => p?.invitedBy)) return found;
+        const { listMyCoachAccounts } = await import("./adminCoaches.js");
+        const coaches = new Map((await listMyCoachAccounts()).map(c => [c.uid, c]));
+        for (const p of profiles) if (p?.invitedBy && coaches.has(p.invitedBy)) found.set(p.uid, coaches.get(p.invitedBy));
+    } catch (error) { console.warn("Couldn't check who invited them:", error); }
+    return found;
+}
+async function giveTo(coach, profile) {
+    try {
+        const { givePlayerTo } = await import("./camps.js");
+        // The rules want the name and email exactly as on their profile.
+        await givePlayerTo(coach, { uid: profile.uid, displayName: String(profile.displayName || ""), email: String(profile.email || "") });
+        import("./emailNotify.js").then(m => m.sendNewPlayerEmail({ scope: coach.scope, coachName: coach.name, coachEmail: coach.email, clientName: profile.displayName })).catch(() => {});
+        return "given";
+    } catch (error) {
+        console.warn("Couldn't add them to the coach's players:", error);
+        return "failed";
+    }
+}
+
 async function refreshPending() {
     const [pending, apps] = await Promise.all([
         listPendingProfiles(),
@@ -560,10 +591,13 @@ async function refreshPending() {
         if (app) { matched.set(profile.uid, app); taken.add(app.id); }
     }
 
+    const inviters = await invitersOf(pending);
+    pendingList.innerHTML = "";
     for (const profile of pending) {
+        const inviter = inviters.get(profile.uid) || null;
         const app = matched.get(profile.uid) || null;
         const wrap = document.createElement("div");
-        wrap.innerHTML = pendingCardHtml(profile, app, taken);
+        wrap.innerHTML = pendingCardHtml(profile, app, taken, inviter);
         const row = wrap.firstElementChild;
 
         row.querySelector('[data-action="match"]')?.addEventListener("change", async event => {
@@ -614,8 +648,13 @@ async function refreshPending() {
                 console.info("Approved without auto-link:", error.message);
             }
             await settleApplication(app, profile.uid, linked);
+            const given = inviter && row.querySelector("[data-give]")?.checked ? await giveTo(inviter, profile) : "";
             import("./emailNotify.js").then(m => m.sendApprovedEmail({ clientEmail: profile.email, clientName: profile.displayName, canBook: linked && hasSoccerService(services) })).catch(() => {});
-            if (linked) {
+            if (given === "failed") {
+                await sbAlert(`${profile.displayName || "They"} ${profile.displayName ? "is" : "are"} approved, but adding them to ${firstWord(inviter.name)}'s list didn't work. Open My Coaches, ${inviter.name}, Assign players and tick them there.`, { title: "Approved, one step left" });
+            } else if (given) {
+                toast(`${profile.displayName || "They"} ${profile.displayName ? "is" : "are"} approved and on ${firstWord(inviter.name)}'s list now.`);
+            } else if (linked) {
                 toast(`${profile.displayName || "They"} ${profile.displayName ? "is" : "are"} approved and in Clients now.`);
             } else {
                 await sbAlert("They are approved but aren't linked to you yet. Use Find a Client above and click Assign when their active account appears.", { title: `${profile.displayName || "They"} ${profile.displayName ? "is" : "are"} approved` });

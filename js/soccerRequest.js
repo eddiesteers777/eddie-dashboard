@@ -138,7 +138,7 @@ export function requestRows(input) {
 // Which Get started opens: the soccer request, unless it's a personal invite, another sport or "something else".
 export function opensSoccerRequest(search) {
     const p = new URLSearchParams(search || "");
-    if (p.has("for") || p.has("other")) return false;
+    if (p.has("for") || p.has("by") || p.has("other")) return false;
     const sport = (p.get("sport") || "").toLowerCase().trim();
     return !sport || sport === "soccer";
 }

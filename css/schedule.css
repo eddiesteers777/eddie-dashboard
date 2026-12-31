@@ -643,6 +643,8 @@ a.ac-card:hover{ border-color:var(--primary); }
 @media (max-width:520px){ .ac-counts{ grid-template-columns:repeat(2,1fr); } }
 
 /* Soccer page: Players (search, filters, tick to assign) */
+.sc-invite{ width:100%; margin:0 0 12px; }
+@media (min-width:700px){ .sc-invite{ width:auto; } }
 .sc-search{ width:100%; min-height:46px; margin:0 0 10px; padding:10px 14px; border-radius:var(--sb-r-md,12px); border:1px solid var(--border); background:var(--sb-bubble-raised-bg); color:var(--text); font:inherit; }
 .sc-chips{ display:flex; gap:8px; overflow-x:auto; margin:0 0 10px; padding-bottom:2px; }
 .sc-chip{ flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:99px; border:1px solid var(--border); background:transparent; color:var(--text); font:inherit; cursor:pointer; }

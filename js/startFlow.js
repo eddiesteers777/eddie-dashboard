@@ -97,7 +97,9 @@ export function cleanStart(input = {}) {
     const days = DAY_LABELS.map(d => d[0]).filter(d => Array.isArray(a.days) && a.days.includes(d));
     const name = typeof a.name === "string" ? a.name.replace(/\s+/g, " ").trim().slice(0, 40) : "";
     const mark = ids(MARKS).includes(a.mark) ? a.mark : "";
-    return { sport, goal, now, days, name, mark };
+    // Who sent the invite (another coach's link): kept only when it reads as one.
+    const by = cleanCoachId(a.by), from = by ? cleanInviteName(a.from) : "";
+    return { sport, goal, now, days, name, mark, ...(by && from ? { by, from } : {}) };
 }
 
 export const hasAnswers = a => { const c = cleanStart(a); return Boolean(c.sport || c.name || c.days.length); };
@@ -190,7 +192,8 @@ export const ACCENTS = {
 export const accentFor = a => ACCENTS[cleanStart(a).sport] || ACCENTS[""];
 
 // ---- Personal invite links: start.html?for=Jake&sport=soccer ----
-// The link carries a first name and a sport, nothing else. Nothing is stored on the server.
+// The link carries a first name and a sport. Another coach's link also carries that coach's first name and
+// account id, so Eddie sees who invited them when he approves (js/clients.js). It gives no access by itself.
 const INVITE_SPORTS = {
     soccer: "soccer", running: "running", run: "running", strength: "strength", lifting: "strength", lift: "strength",
     general: "general", fitness: "general"
@@ -214,22 +217,29 @@ export function parseInvite(search) {
     if (!p.has("sport") && !p.has("for")) return null;
     const sport = INVITE_SPORTS[String(p.get("sport") || "").toLowerCase().trim()] || "";
     if (!sport) return { bad: true };
-    return { sport, name: cleanInviteName(p.get("for")) };
+    const by = cleanCoachId(p.get("by")), from = by ? cleanInviteName(p.get("from")) : "";
+    return { sport, name: cleanInviteName(p.get("for")), ...(by && from ? { by, from } : {}) };
 }
 
-export function inviteLink(name, sport, origin = "https://southboundcoaching.com") {
+// An account id: letters and digits only.
+export const cleanCoachId = v => (/^[A-Za-z0-9]{4,64}$/.test(String(v ?? "")) ? String(v) : "");
+const firstName = n => cleanInviteName(n).split(" ")[0] || "";
+
+// coach: { uid, name } of a coach who isn't Eddie, or null.
+export function inviteLink(name, sport, origin = "https://southboundcoaching.com", coach = null) {
     const clean = cleanInviteName(name);
     if (!INVITE_WORDS[sport]) return "";
     const q = new URLSearchParams();
     if (clean) q.set("for", clean);
     q.set("sport", sport);
+    if (cleanCoachId(coach?.uid) && firstName(coach.name)) { q.set("from", firstName(coach.name)); q.set("by", coach.uid); }
     return `${origin}/start.html?${q.toString().replace(/\+/g, "%20")}`;
 }
 
-// The text message Eddie can paste, in his voice.
-export function inviteMessage(name, sport, origin) {
+// The text message the coach can paste: Eddie's, or another coach's with their own name.
+export function inviteMessage(name, sport, origin, coach = null) {
     const clean = cleanInviteName(name);
-    return `${clean ? `Hey ${clean}, it's` : "Hey, it's"} Eddie. I set up a ${INVITE_WORDS[sport] || "training"} page for you. It takes about a minute: ${inviteLink(clean, sport, origin)}`;
+    return `${clean ? `Hey ${clean}, it's` : "Hey, it's"} ${firstName(coach?.name) || "Eddie"}. I set up a ${INVITE_WORDS[sport] || "training"} page for you. It takes about a minute: ${inviteLink(clean, sport, origin, coach)}`;
 }
 
 // Steps for an invite: a welcome, then the usual ones minus "train" and "you".
