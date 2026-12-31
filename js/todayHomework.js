@@ -25,7 +25,7 @@ async function init() {
     if (!el) return;
     const [{ profileAccess, meets }, { listMyHomework }] = await Promise.all([import("./navAccess.js"), import("./homework.js")]);
     const access = await profileAccess();
-    if (!access || access.isCoach || !meets("homework", access)) return;
+    if (!access || !meets("client+homework", access)) return;
     const day = today();
     const view = homeworkForToday(await listMyHomework(), day);
     if (!view) return;

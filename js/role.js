@@ -43,3 +43,20 @@ export function showsPersonalPlan() {
         return true;
     }
 }
+
+// A coach (never the admin) who also has services of their own: Eddie coaches
+// them too, so they keep their plan, messages and check-in (js/navAccess.js `own`).
+export function alsoClient() {
+    if (cachedRole() !== "coach") return false;
+    try {
+        const access = JSON.parse(localStorage.getItem("sb-nav-access") || "null");
+        return Boolean(access?.isCoach && access.own?.length);
+    } catch {
+        return false;
+    }
+}
+
+// Whether a client page shows this account its own things.
+export function hasClientSide() {
+    return cachedRole() !== "coach" || alsoClient();
+}

@@ -1142,6 +1142,11 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - Eddie's rule: a soccer coach sees only their own players, plus all players in a camp they are assigned to.
 - Built: tighter rules, Assign players and Camps on My Coaches, role choice on Make Coach, error messages, dead links removed. Details: `docs/APP_REFERENCE.md` "Who sees which players".
 
+## 2026-12-31: coaches who are also clients (merged 2026-12-31, no rules change)
+- Coach audit step 2. A soccer coach Eddie also trains lost My Plan, Messages, From Your Coach, the check-in, the bell and Mark done, because those pages asked "is this a coach?". They now have both sides. Details: `docs/APP_REFERENCE.md` "A coach who is also a client".
+- Bugs fixed on the way: From Your Coach drew nothing for any client who had an update (`linkify` didn't exist in `js/updates.js`); "No messages yet" was dark on dark on phones in light mode; other coaches got Eddie's own nutrition goals; a coach with no clients was told to approve people they can't approve.
+- `npm run smoke` has a third account (`WHO=both`) and a filled From Your Coach page.
+
 ## 2026-12-31: client page buttons fit, and panels never slide sideways (live 2026-12-31 on his "Live as it is", no rules change)
 - From Eddie's iPhone screenshots: the Coach / Preview / Email row ran together on the Client Hub, and First day / Last day overlapped on New camp, which let the panel slide sideways.
 - **Buttons:** `.hub-contact` used a 0 basis, and `css/skin.css` gives those buttons `min-width:44px`, so they shrank past their words. They now start at their words' width and wrap.

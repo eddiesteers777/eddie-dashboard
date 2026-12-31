@@ -149,9 +149,9 @@ export async function renderCoachCard(container) {
         "checkin-reply": { iconName: "star", color: "var(--primary)" }
     };
     const checkinNow = [], checkinLater = [];
-    if (coach && can("checkins")) {
+    if (coach && can("client+checkins")) {
         for (const r of checkinRows(today, checkins)) {
-            (r.soon ? checkinLater : checkinNow).push(row({ ...CHECKIN_LOOK[r.kind], title: r.title, detail: r.detail, note: r.note || "", link: "checkin.html" }));
+            (r.soon ? checkinLater : checkinNow).push(row({ ...CHECKIN_LOOK[r.kind], title: r.title, detail: r.detail, note: r.note || "", link: "checkin.html?tab=mine" }));
         }
     }
     rows.push(...checkinNow);
@@ -173,7 +173,7 @@ export async function renderCoachCard(container) {
             title: "Notes from your last session",
             detail: `${sessionLabel(lastNotes.request)} · ${niceDate(lastNotes.date)}`,
             note: lastNotes.text.replace(/\n/g, " · "),
-            link: "schedule.html"
+            link: "schedule.html?tab=book"
         }));
     }
 
@@ -184,7 +184,7 @@ export async function renderCoachCard(container) {
             color: "var(--amber)",
             title: `${waiting} session request${waiting === 1 ? "" : "s"} waiting on your coach`,
             detail: "You'll get an email when it's answered",
-            link: "schedule.html"
+            link: "schedule.html?tab=book"
         }));
     }
 
@@ -227,9 +227,9 @@ export async function renderCoachCard(container) {
                     ? `Your account is waiting for approval. Once your coach approves it, your sessions, plan and weekly check-ins show up here. While you wait, <a href="profile.html">tell your coach about you</a>.`
                     : coach
                         ? `Nothing new from your coach right now.${[
-                            can("sessions") ? ` <a href="schedule.html">Book a session</a>` : "",
-                            can("checkins") ? (can("sessions") ? ` or <a href="checkin.html">check in</a>` : ` <a href="checkin.html">Check in</a>`) : ""
-                        ].join("")}${can("sessions") || can("checkins") ? " any time." : ""}`
+                            can("client+sessions") ? ` <a href="schedule.html?tab=book">Book a session</a>` : "",
+                            can("client+checkins") ? (can("client+sessions") ? ` or <a href="checkin.html?tab=mine">check in</a>` : ` <a href="checkin.html?tab=mine">Check in</a>`) : ""
+                        ].join("")}${can("client+sessions") || can("client+checkins") ? " any time." : ""}`
                         : `You're not connected to your coach yet. <a href="clients.html?tab=share">Connect with your coach</a> and your sessions and weekly check-ins show up here.`}
             </div>`;
         return { upcomingSessions: upcoming.length };

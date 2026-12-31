@@ -973,6 +973,7 @@ html.al-light .al-bg~*{}
 html.al-light .eos-today-eyebrow,html.al-light .coach-clients-all{color:var(--text-secondary)!important}
 html.al-light .coach-clients-all{color:var(--sb-ink-link)!important;font-weight:600}
 html.al-light .al-dk{--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);--border:rgba(var(--sb-mist-rgb),.14);color:var(--text);background-color:var(--sb-card-base)}
+html.al-light #msgThread .msg-empty{--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);color:var(--text)} /* the thread is dark in light mode, card or full screen */
 html.al-light :is(.an-nav,.habits-view-toggle,.habits-hero-stats,.habits-hero-stat,.running-pill-strip,.fx-log,.fx-plan-hint,.strength-workspace-nav,.sb-wstrip,.panel,.tr-panel,.st-id,.st-panel){--text:var(--sb-on-card);--text-secondary:var(--sb-on-card-2);--muted:var(--sb-on-card-3);color:var(--text);background-color:var(--sb-card-base)}
 html.al-light .sb-eyebrow{color:var(--text-secondary)!important}
 html.al-light .coach-pb .coach-clients-all{color:var(--sb-ink-link)!important}

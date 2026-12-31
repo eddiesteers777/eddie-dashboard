@@ -26,12 +26,12 @@ export async function loadNotifications() {
         profileAccess().catch(() => null)
     ]);
     // Homework only for an account that has it (soccer).
-    const homework = access && !access.isCoach && meets("homework", access) ? await import("./homework.js").then(m => m.listMyHomework()).catch(() => []) : [];
+    const homework = access && meets("client+homework", access) ? await import("./homework.js").then(m => m.listMyHomework()).catch(() => []) : [];
     return notificationItems({
         plans, messages, updates, checkins, homework,
         today: localIso(),
         hasCoach: coaches.length > 0,
-        canCheckins: access ? meets("checkins", access) : false
+        canCheckins: access ? meets("client+checkins", access) : false
     });
 }
 

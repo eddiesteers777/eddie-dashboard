@@ -23,7 +23,7 @@ import { listMyCheckins } from "./checkins.js";
 import { profileChecks, pickCheck, afterAnswer, recentPain, STATE_KEY, TRACKED } from "./profileChecks.js";
 import { recentWeeklyMiles } from "./intakeFlow.js";
 import { settleWrite } from "./offlineWrite.js";
-import { cachedRole } from "./role.js";
+import { hasClientSide } from "./role.js";
 import { icon } from "./icons.js";
 import { toast } from "./ui.js";
 
@@ -57,7 +57,7 @@ function saveState(state) {
 }
 
 export async function mountProfileCheck(el) {
-    if (!el || cachedRole() === "coach") return;
+    if (!el || !hasClientSide()) return;
     const user = await waitForUser();
     if (!user) return;
 

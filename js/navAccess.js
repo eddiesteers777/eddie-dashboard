@@ -11,10 +11,17 @@
    Hiding a link or sending someone back to Today from a page their
    services don't cover is a UX simplification, nothing more.
 
+   A coach who is also a client (a soccer coach Eddie trains as a runner)
+   has both sides: `caps` is everything, `own` what their own services give
+   them as a client, `coachCaps` what their coaching covers. "client+plan"
+   reads `own` and "coach+sessions" reads `coachCaps`, so neither side's
+   menu shows the other's pages. "both" = such an account.
+
    data-requires="a,b" shows an element when ANY listed requirement is
    met; "a+b" needs ALL of its parts. Requirements are capability names
    (js/services.js CAPABILITIES: running, sessions, coach...) or
-   "client" (any account that isn't the coach's). So
+   "client" (anyone with a client side: not a coach, or a coach with
+   services of their own). So
    data-requires="client+sessions" is a client who books sessions, and
    the coach (who reaches Schedule from the Coach section) doesn't see
    it twice.
@@ -24,7 +31,7 @@
    no page sends anyone away.
 ========================================== */
 
-import { capabilitiesFor, failOpenCapabilities, hasTrainingService, hasSoccerService } from "./services.js";
+import { isAdminScope, capabilitiesFor, failOpenCapabilities, hasTrainingService, hasSoccerService } from "./services.js";
 
 // The last access this device worked out (device-only, like
 // sb-account-role in js/role.js, never synced): js/loadHeader.js draws
@@ -67,12 +74,16 @@ function hasActiveCoachPlan() {
 // The access object every caller gets. Pure: tested in tests/navAccess.test.mjs.
 export function accessFromProfile(profile, { hasCoachPlan = false } = {}) {
     if (!profile) {
-        return { v: VERSION, isCoach: false, hasTrainingAccess: false, hasSoccerAccess: false, status: null, caps: [], source: "profile" };
+        return { v: VERSION, isCoach: false, hasTrainingAccess: false, hasSoccerAccess: false, status: null, caps: [], own: [], coachCaps: [], source: "profile" };
     }
     const isCoach = profile.isCoachApproved === true;
     const services = Array.isArray(profile.services) ? profile.services : [];
     const coachScope = isCoach ? (profile.coachScope || "admin") : null;
     const caps = capabilitiesFor({ services, status: profile.status || null, isCoachApproved: isCoach, hasCoachPlan, coachScope });
+    // The admin is nobody's client here; another coach is one once they have a service of their own.
+    const alsoClient = isCoach && !isAdminScope(coachScope) && (hasTrainingService(services) || hasSoccerService(services));
+    const own = alsoClient ? capabilitiesFor({ services, status: "active", hasCoachPlan }) : [];
+    const coachCaps = isCoach ? capabilitiesFor({ isCoachApproved: true, coachScope }) : [];
     return {
         v: VERSION,
         isCoach,
@@ -82,6 +93,8 @@ export function accessFromProfile(profile, { hasCoachPlan = false } = {}) {
         hasSoccerAccess: isCoach || hasSoccerService(services),
         status: profile.status || null,
         caps: [...caps],
+        own: [...own],
+        coachCaps: [...coachCaps],
         source: "profile"
     };
 }
@@ -127,11 +140,16 @@ export async function profileAccess() {
 // plan (the soccer-only Sessions tab).
 export function meets(requires, access) {
     if (!requires || !String(requires).trim()) return true;
-    const caps = new Set(access?.caps || []);
-    const has = part => part === "client" ? !access?.isCoach : caps.has(part);
-    const one = part => part.startsWith("!") ? !has(part.slice(1)) : has(part);
-    return String(requires).split(",").map(s => s.trim()).filter(Boolean)
-        .some(option => option.split("+").map(s => s.trim()).every(one));
+    const isCoach = Boolean(access?.isCoach);
+    const both = isCoach && Boolean(access.own?.length);
+    return String(requires).split(",").map(s => s.trim()).filter(Boolean).some(option => {
+        const parts = option.split("+").map(s => s.trim());
+        // Which side of a coach's account this option asks about (see the top of the file).
+        const side = isCoach && parts.includes("client") ? access.own : isCoach && parts.includes("coach") ? access.coachCaps : null;
+        const caps = new Set(side || access?.caps || []);
+        const has = part => part === "client" ? !isCoach || both : part === "both" ? both : caps.has(part);
+        return parts.every(part => part.startsWith("!") ? !has(part.slice(1)) : has(part));
+    });
 }
 
 // Short form for page code: can("sessions").

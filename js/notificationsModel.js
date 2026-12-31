@@ -73,7 +73,7 @@ export function notificationItems({ plans = [], messages = [], updates = [], che
     if (hasCoach && canCheckins) {
         for (const r of checkinRows(today, checkins)) {
             if (r.kind !== "checkin-due" && r.kind !== "checkin-reply") continue;
-            items.push({ id: r.kind, icon: "star", title: r.title, detail: r.kind === "checkin-reply" ? words(r.note) : r.detail, link: "checkin.html" });
+            items.push({ id: r.kind, icon: "star", title: r.title, detail: r.kind === "checkin-reply" ? words(r.note) : r.detail, link: "checkin.html?tab=mine" });
         }
     }
 

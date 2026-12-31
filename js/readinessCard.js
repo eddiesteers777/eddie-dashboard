@@ -21,7 +21,7 @@ import { computeReadiness, adviceFor, sleepCoach, insights, checkinsUntilInsight
 import { refreshHealth, healthRefreshing, lastHealthError, inputs, loadCheckins, saveCheckin, loadSettings, saveSettings, isoDate, load, recompute, pushCloud } from "./readinessData.js";
 import { READINESS_KEY } from "./readiness.js";
 import { isCorosConnected } from "./corosClient.js";
-import { cachedRole, showsPersonalPlan } from "./role.js";
+import { showsPersonalPlan, hasClientSide } from "./role.js";
 import { icon } from "./icons.js";
 import { toast, sbPrompt } from "./ui.js";
 import { readinessV2 } from "./readinessV2.js";
@@ -134,7 +134,7 @@ function nutritionAmount(day, key) {
 async function nutritionGoals() {
     try {
         const { resolveGoals } = await import("./nutritionGoals.js");
-        return resolveGoals(load("nutrition-goals", null), { isCoach: cachedRole() === "coach" }).goals || {};
+        return resolveGoals(load("nutrition-goals", null), { isCoach: showsPersonalPlan() }).goals || {};
     } catch { return {}; }
 }
 
@@ -326,7 +326,7 @@ function connectSheet() {
 
 async function compute() {
     const today = isoDate(new Date());
-    const role = cachedRole();
+    const role = hasClientSide() ? "client" : "coach";
     const data = inputs();
     const connected = isCorosConnected();
     const history = load(READINESS_KEY, {});

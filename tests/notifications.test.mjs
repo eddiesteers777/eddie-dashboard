@@ -28,7 +28,7 @@ test("unread messages and updates are counted as one row each, with the coach's 
 test("the weekly check-in only shows when it is due, and only for a client with a coach who has check-ins", () => {
     const due = notificationItems({ today: FRI, hasCoach: true, canCheckins: true });
     assert.equal(due.length, 1);
-    assert.equal(due[0].link, "checkin.html");
+    assert.equal(due[0].link, "checkin.html?tab=mine");
     assert.deepEqual(notificationItems({ today: TUE, hasCoach: true, canCheckins: true }), [], "due Sunday is not news on a Tuesday");
     assert.deepEqual(notificationItems({ today: FRI, hasCoach: false, canCheckins: true }), [], "no coach, no check-in");
     assert.deepEqual(notificationItems({ today: FRI, hasCoach: true, canCheckins: false }), [], "soccer-only without a plan");

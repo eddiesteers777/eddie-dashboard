@@ -81,16 +81,17 @@ const BOTTOM_TABS = [
     { key: "plan", label: "Plan", icon: "calendar", href: "plan.html", color: "var(--primary)", requires: "client+plan" },
     // Someone who only books sessions (soccer, no plan) gets them as a tab
     // of their own; with a plan, they're in the Plan tab's week.
-    { key: "sessions", label: "Soccer", icon: "calendar", href: "schedule.html", color: "var(--primary)", requires: "client+sessions+!nutrition+!fueling", pages: ["schedule.html", "homework.html", "session-summaries.html"] },
+    { key: "sessions", label: "Soccer", icon: "calendar", href: "schedule.html?tab=book", color: "var(--primary)", requires: "client+sessions+!nutrition+!fueling", pages: ["schedule.html", "homework.html", "session-summaries.html"] },
     // Five tabs at most (redesign step 3, Eddie 2026-10-14): training
     // clients get Today · Plan · Train · Fuel · More, the coach Today ·
     // Coach · Train · Fuel · More. Habits stays a tab only for accounts
     // without Fuel (soccer); everyone else checks habits off on Today
-    // and finds the page in More.
+    // and finds the page in More. A coach who is also a client gets Today ·
+    // Plan · Coach · Train · More, with Fuel and Habits in More.
     { key: "coach", label: "Coach", icon: "users", href: "coach.html", color: "var(--primary)", requires: "coach" },
     { key: "train", label: "Train", icon: "dumbbell", href: "train.html", color: "var(--primary)", requires: "running,strength,crossTraining" },
-    { key: "health", label: "Fuel", icon: "fuel", href: "nutrition.html", color: "var(--primary)", requires: "nutrition,fueling" },
-    { key: "habits", label: "Habits", icon: "checkCircle", href: "habits.html", color: "var(--primary)", requires: "habits+!nutrition+!fueling" },
+    { key: "health", label: "Fuel", icon: "fuel", href: "nutrition.html", color: "var(--primary)", requires: "!both+nutrition,!both+fueling" },
+    { key: "habits", label: "Habits", icon: "checkCircle", href: "habits.html", color: "var(--primary)", requires: "!both+habits+!nutrition+!fueling" },
     { key: "more", label: "More", icon: "grid", href: "more.html", color: "var(--primary)" }
 ];
 
@@ -194,9 +195,9 @@ const SEARCH_DESTINATIONS = [
     { label: "Soccer (coach)", href: "soccer-coach.html", icon: "calendar", color: "var(--purple)", requires: "coach+sessions", also: ["soccer", "homework", "sessions", "requests"] },
     { label: "Coach Dashboard", href: "coach.html", icon: "target", color: "var(--red)", requires: "coach" },
     { label: "Clients", href: "clients.html", icon: "users", color: "var(--sky, var(--cyan))", requires: "coach" },
-    { label: "Soccer", href: "schedule.html", icon: "calendar", color: "var(--purple)", requires: "client+sessions", also: ["schedule", "sessions", "book a session"] },
+    { label: "Soccer", href: "schedule.html?tab=book", icon: "calendar", color: "var(--purple)", requires: "client+sessions", also: ["schedule", "sessions", "book a session"] },
     { label: "Homework", href: "homework.html", icon: "clipboard", color: "var(--primary)", requires: "client+homework", also: ["practice", "drills", "skills"] },
-    { label: "Weekly Check-in", href: "checkin.html", icon: "star", color: "var(--amber)", requires: "client+checkins" },
+    { label: "Weekly Check-in", href: "checkin.html?tab=mine", icon: "star", color: "var(--amber)", requires: "client+checkins" },
     { label: "Get the App", href: "install.html", icon: "download", color: "var(--green)" },
     { label: "Settings", href: "settings.html", icon: "user", color: "var(--muted)" },
     { label: "More", href: "more.html", icon: "grid", color: "var(--muted)" }
@@ -237,7 +238,7 @@ fetch("components/header.html")
                 // coach published (js/coachPlanSync.js). Same one-reload
                 // rule as above; the copy then matches, so no loop.
                 let plansChanged = false;
-                const { cachedRole } = await import("./role.js");
+                const { hasClientSide } = await import("./role.js");
                 // The coach too: a plan they publish to themselves is addressed to their own account, and
                 // the check lists only plans addressed to this uid (nothing else comes down).
                 {
@@ -256,7 +257,7 @@ fetch("components/header.html")
                 // test or a mile in the middle (js/playbook/cloud.js brings Playbook work down itself).
                 if ((applied > 0 || plansChanged) && !/\/playbook(-[a-z]+)?(\.html)?$/.test(location.pathname)) {
                     window.location.reload();
-                } else if (cachedRole() !== "coach") {
+                } else if (hasClientSide()) {
                     // Clients: put the coach's next two weeks on their COROS watch
                     // when they've connected it (js/corosAutoSend.js; no-op otherwise).
                     import("./corosAutoSend.js").then(m => m.runCorosAutoSend()).catch(() => {});
@@ -286,9 +287,10 @@ fetch("components/header.html")
             try {
                 const { ensureProfile } = await import("./userProfile.js");
                 await ensureProfile();
-                const { showsPersonalPlan } = await import("./role.js");
-                const showedPersonalPlan = showsPersonalPlan();
-                const { getNavAccess, applyNavAccess, pageAllowed } = await import("./navAccess.js");
+                const { showsPersonalPlan, alsoClient } = await import("./role.js");
+                const viewNow = () => showsPersonalPlan() ? "coach" : alsoClient() ? "both" : "client";
+                const shownView = viewNow();
+                const { getNavAccess, applyNavAccess, pageAllowed, meets } = await import("./navAccess.js");
                 const access = await getNavAccess();
                 applyNavAccess(document, access);
                 if (access.source !== "fallback") import("./account.js").then(m => m.paintRole(access.isCoach ? "coach" : "client")).catch(() => {});
@@ -298,7 +300,7 @@ fetch("components/header.html")
                     import("./planRelease.js").then(m => m.releaseDuePlans()).catch(() => {});
                 }
                 // Clients: let the coach see when they last opened the app.
-                if (!access.isCoach && access.status === "active") {
+                if (meets("client", access) && access.status === "active") {
                     import("./userProfile.js").then(m => m.touchLastSeen()).catch(() => {});
                     // Their athlete-model history for a coach they share it with
                     // (js/athleteShare.js; at most every 6 hours, clears it when they don't).
@@ -319,10 +321,10 @@ fetch("components/header.html")
                 // browser session, so it can never loop. (It used to be once per
                 // session in total: a second clear left a coach on the client's
                 // Today, with "From Your Coach", until the browser was closed.)
-                const nowRole = showsPersonalPlan() ? "coach" : "client";
+                const nowRole = viewNow();
                 let reloadedFor = null;
                 try { reloadedFor = sessionStorage.getItem("sb-role-reloaded") || ""; } catch { /* storage unavailable: never reload, it couldn't be guarded */ }
-                if (reloadedFor !== null && showsPersonalPlan() !== showedPersonalPlan && !reloadedFor.split(",").includes(nowRole)) {
+                if (reloadedFor !== null && nowRole !== shownView && !reloadedFor.split(",").includes(nowRole)) {
                     try {
                         sessionStorage.setItem("sb-role-reloaded", [reloadedFor, nowRole].filter(Boolean).join(","));
                         window.location.reload();
@@ -372,7 +374,7 @@ fetch("components/header.html")
         const { cachedNavAccess, meets, PAGE_REQUIRES } = await import("./navAccess.js");
         let navAccess = cachedNavAccess();
         let drawnAccess = null;
-        const accessKey = access => access ? [access.isCoach, ...(access.caps || [])].join() : "";
+        const accessKey = access => access ? [access.isCoach, ...(access.caps || []), "own", ...(access.own || []), "coach", ...(access.coachCaps || [])].join() : "";
 
         function drawBottomNav(access) {
             if (drawnAccess !== null && accessKey(access) === drawnAccess) return;
@@ -385,7 +387,11 @@ fetch("components/header.html")
             // coach-only subnav pills.
             // A visible tab that claims this page (the Sessions tab claims
             // Schedule) wins over the page's usual tab.
-            let activeTab = visibleTabs.find(tab => tab.pages?.includes(page))?.key || PAGE_TAB[page] || null;
+            // A coach who is also a client: their own check-in and booking aren't Coach pages.
+            const tabAsked = new URLSearchParams(location.search).get("tab");
+            const ownSide = meets("both", access) && ((page === "checkin.html" && tabAsked !== "review" && (tabAsked === "mine" || !meets("coach+checkins", access)))
+                || (page === "schedule.html" && tabAsked === "book"));
+            let activeTab = visibleTabs.find(tab => tab.pages?.includes(page) && (ownSide || page !== "schedule.html" || !meets("coach", access)))?.key || (ownSide ? "more" : PAGE_TAB[page]) || null;
             if (activeTab && !visibleTabs.some(tab => tab.key === activeTab)) activeTab = "more";
 
             document.querySelector(".eos-bottomnav")?.remove();
@@ -404,7 +410,9 @@ fetch("components/header.html")
 
             // Only the sibling pages this account has (a client with Running
             // but not Cross-Training never sees a chip that sends them away).
-            const subnavPages = SUBNAV_GROUPS[activeTab]?.filter(p => meets(PAGE_REQUIRES[p.href] || "", access));
+            // The Coach pills follow what their coaching covers, not their own training.
+            const needs = p => (PAGE_REQUIRES[p.href] || "").split(",").map(o => activeTab === "coach" ? `coach+${o}` : o).join(",");
+            const subnavPages = SUBNAV_GROUPS[activeTab]?.filter(p => meets(needs(p), access));
 
             if (subnavPages?.length > 1) {
                 const currentHref = subnavPages.find(p => p.href === page || (page === "client.html" && p.href === "clients.html"))?.href;
@@ -530,7 +538,7 @@ fetch("components/header.html")
         }
 
         // The bell: what needs attention from the coach and the plan (js/notifications.js).
-        // Its buttons carry data-requires="client+updates", so the coach never sees one.
+        // Its buttons carry data-requires="client+updates", so only someone with a coach of their own sees one.
         import("./notifications.js").then(m => m.initNotifications()).catch(() => {});
 
         // The account circle: opens the account sheet (js/account.js). Its photo or initials are painted by the auth listener below.
@@ -548,7 +556,7 @@ fetch("components/header.html")
             // the visible one should light up its section.
             if (link.hidden) return;
 
-            if (link.getAttribute("href") === (page.startsWith("playbook") ? "playbook.html" : page)) {
+            if (link.getAttribute("href").split("?")[0] === (page.startsWith("playbook") ? "playbook.html" : page)) {
                 link.classList.add("active");
 
                 // Also give the parent dropdown's own trigger a

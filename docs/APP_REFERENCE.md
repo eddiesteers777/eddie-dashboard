@@ -681,6 +681,14 @@ Eddie: player details (mile, beep, goals, assists, practices missed, minutes, sk
 - **Client side:** a homework card first on Today (`js/todayHomework.js`, `homeworkForToday`; hides itself with `thw-off`), bell items (`js/notificationsModel.js`), phone Back returns to the list, a failed load says so.
 - **Weekly and daily work ends** on its due date: `progress().kind` is `"past"` ("2 of 3, was due"), left out of week totals. `standing` counts from the day it was given.
 
+## A coach who is also a client (2026-12-31)
+Eddie trains some of his coaches. An online or soccer coach with a service of their own (`services[]`) has both sides; the admin and a coach with no service have only the coach's.
+- `js/navAccess.js` keeps three lists on the access object: `caps` (everything), `own` (what their services give them as a client), `coachCaps` (what their coaching covers). In `data-requires`, an option with `client` reads `own`, one with `coach` reads `coachCaps`, and `both` means such an account. So a soccer coach who runs gets `client+plan` but not `client+sessions`.
+- Page code asks `hasClientSide()` / `alsoClient()` (`js/role.js`), not `cachedRole() === "coach"`, before hiding a client's own page.
+- Phone tabs: Today, Plan, Coach, Train, More (five at most). Nutrition, Fueling and Habits are rows in More. The computer menu has "Coach" and "My coach".
+- Shared pages: `checkin.html?tab=mine` / `?tab=review` and `schedule.html?tab=book` / `?tab=availability`. Client links carry the tab.
+- The built-in nutrition goals for a coach are Eddie's own, so only the admin gets them.
+
 ## Who sees which players: assigning and camps (2026-12-31, rules change)
 Eddie's rule (2026-12-30): a coach sees **only their own players, plus every player in a camp they work**. The admin (Eddie) sees everyone.
 - **One mechanism:** a `coachLinks/{coach}_{client}` doc is still what lets a coach see a player (`linked()` in the rules). Without `campIds` the player is the coach's own; with `campIds: [..]` they are there only because of those camps. So homework, messages, the Client Hub and sessions need no camp code of their own. A camp player's services can't be changed by the camp coach.

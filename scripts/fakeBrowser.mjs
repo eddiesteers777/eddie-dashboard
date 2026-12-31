@@ -16,10 +16,15 @@ export const COACH = ["coach.html", "clients.html", "client.html?uid=c1", "check
     "schedule.html?tab=availability", "75day.html", "analytics.html",
     "weekly-review.html", "planning.html", "index.html", "settings.html"];
 
+// A soccer coach Eddie also coaches as a runner: both sides of the app.
+export const BOTH = ["index.html", "plan.html", "messages.html", "updates.html", "checkin.html", "progress.html", "more.html",
+    "settings.html", "clients.html?tab=share", "coach.html", "soccer-coach.html", "schedule.html"];
+
 const ALL_SERVICES = ["online_coaching", "running", "strength", "soccer_1on1", "soccer_group"];
 const PROFILES = {
     coach: { role: "coach", isCoachApproved: true, status: "active", services: ALL_SERVICES, displayName: "Test Coach" },
-    client: { role: "client", isCoachApproved: false, status: "active", services: ALL_SERVICES, displayName: "Test Client", coachUid: "coach1" }
+    client: { role: "client", isCoachApproved: false, status: "active", services: ALL_SERVICES, displayName: "Test Client", coachUid: "coach1" },
+    both: { role: "coach", isCoachApproved: true, coachScope: "soccer", status: "active", services: ["running"], displayName: "Test Both", coachUid: "coach1" }
 };
 
 // Fake Firebase SDK: the page's own modules import these instead of gstatic.

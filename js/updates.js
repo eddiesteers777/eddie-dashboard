@@ -20,7 +20,7 @@ import { listMyCheckins } from "./checkins.js";
 import { listMyBookingRequests } from "./scheduling.js";
 import { listMyCoaches } from "./coachAccess.js";
 import { buildCoachFeed, isoDate } from "./clientSummary.js";
-import { cachedRole } from "./role.js";
+import { hasClientSide } from "./role.js";
 import { icon } from "./icons.js";
 import { emptyHtml, notConnectedHtml } from "./ui.js";
 import { renderEmojiText } from "./emoji.js";
@@ -50,7 +50,7 @@ function itemHtml(item) {
                     ${item.unread ? `<span class="updates-new">New</span>` : ""}
                     <span class="updates-when">${esc(when(item.at))}${item.detail ? ` · ${esc(item.detail)}` : ""}</span>
                 </span>
-                <span class="updates-text">${renderEmojiText(item.link ? esc(item.text) : linkify(esc(item.text)))}</span>
+                <span class="updates-text">${renderEmojiText(item.link ? esc(item.text) : linkifyPlaybook(esc(item.text), location.host))}</span>
             </span>
         </${tag.split(" ")[0]}>`;
 }
@@ -61,7 +61,7 @@ listenForAuth(async user => {
     if (!user || started) return;
     started = true;
 
-    if (cachedRole() === "coach") {
+    if (!hasClientSide()) {
         $("feedLoading").hidden = true;
         $("feed").innerHTML = `<div class="clients-card"><p class="clients-card-note">This is where your clients read what you send them. Send an update from a client's page in <a href="clients.html">Clients</a> (Notes tab).</p></div>`;
         return;
@@ -81,7 +81,7 @@ listenForAuth(async user => {
     $("feed").innerHTML = feed.length
         ? feed.map(itemHtml).join("")
         : (coaches.length
-            ? `<div class="clients-card sb-empty-card">${emptyHtml({ iconName: "messageSquare", title: "Nothing from your coach yet", text: "Updates, replies to your weekly check-in and notes from your sessions show up here.", actionHref: "checkin.html", actionLabel: "Send a check-in", primary: true })}</div>`
+            ? `<div class="clients-card sb-empty-card">${emptyHtml({ iconName: "messageSquare", title: "Nothing from your coach yet", text: "Updates, replies to your weekly check-in and notes from your sessions show up here.", actionHref: "checkin.html?tab=mine", actionLabel: "Send a check-in", primary: true })}</div>`
             : notConnectedHtml("their updates show up here."));
     $("feed").classList.toggle("is-bare", !feed.length);
 

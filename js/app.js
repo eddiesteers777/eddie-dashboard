@@ -20,7 +20,7 @@ import { weekProgressNow } from "./celebrateWeek.js";
 import { showsPersonalPlan } from "./role.js";
 import { getActiveProgramEntriesForDate, getActiveRunningPrograms } from "./activeProgramSources.js";
 import { nextRace, raceCountdownText } from "./raceCountdown.js";
-import { cachedNavAccess, profileAccess, fallbackAccess } from "./navAccess.js";
+import { cachedNavAccess, profileAccess, fallbackAccess, meets } from "./navAccess.js";
 import { clientTodaySections, clientHeroLine } from "./todayLayout.js";
 import { watchTodayColumns, applyTodayColumns, unwrapTodayColumns } from "./todayColumns.js";
 import { restTextOf } from "./todayCues.js";
@@ -160,9 +160,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // client this device already knows sees it at once (its loading state).
     if (coachSection && !PERSONAL_PLAN) {
         const known = cachedNavAccess();
-        if (known && !known.isCoach) coachSection.hidden = false;
+        if (known && meets("client", known)) coachSection.hidden = false;
         profileAccess().then(access => {
-            if (access?.isCoach) { coachSection.hidden = true; return; }
+            if (!meets("client", access)) { coachSection.hidden = true; return; }
             coachSection.hidden = false;
             import("./coachCard.js")
                 .then(({ renderCoachCard }) => renderCoachCard(document.getElementById("coachCardBody")))

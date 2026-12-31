@@ -11,6 +11,7 @@ import { checkinDetailsHtml } from "./checkinView.js";
 import { buildWeek } from "./weekModel.js";
 import { weekInputs, loadSessions } from "./weekData.js";
 import { listMyResults } from "./workoutResults.js";
+import { can } from "./navAccess.js";
 import { loadCoachPlans } from "./coachPlanStore.js";
 import { isoDate } from "./coachingPlanModel.js";
 import { toMillis } from "./clientSummary.js";
@@ -214,6 +215,15 @@ function selectTab(tabName) {
     document.querySelectorAll(".clients-panel").forEach(panel => {
         panel.hidden = panel.dataset.panel !== tabName;
     });
+    showHead(tabName);
+}
+
+// The heading follows the side that is open (a coach who is also a client has both).
+const MY_INTRO = document.getElementById("checkinIntro").textContent;
+let reviewIntro = "Your clients' weekly check-ins show up here.";
+function showHead(tabName) {
+    document.getElementById("checkinTitle").textContent = tabName === "review" ? "Check-ins" : "Weekly Check-in";
+    document.getElementById("checkinIntro").textContent = tabName === "review" ? reviewIntro : MY_INTRO;
 }
 
 document.querySelectorAll(".clients-tab").forEach(tab => {
@@ -420,9 +430,10 @@ function renderReview() {
     reviewDetail.innerHTML = !inline && current ? detailHtml(current) : "";
     reviewEmpty.hidden = reviewItems.length > 0 || missingClients.length > 0;
     const needs = FILTER_PICK.needs().length, missing = FILTER_PICK.missing().length;
-    document.getElementById("checkinIntro").textContent = reviewItems.length || missing
+    reviewIntro = reviewItems.length || missing
         ? `${needs} to reply to${missing ? `, ${missing} not in yet this week` : ""}. Read it, reply, move on.`
         : "Your clients' weekly check-ins show up here.";
+    if (!document.querySelector('[data-panel="review"]').hidden) showHead("review");
 }
 
 async function refreshReview() {
@@ -508,15 +519,18 @@ listenForAuth(user => {
 
     refreshMine();
 
-    // Each account only ever uses one side of this page -- a client sends
-    // their check-in, a coach reviews them -- so the tab bar stays hidden
-    // and the right panel is simply shown.
+    // A client sends their check-in, a coach reviews them, so the tab bar
+    // stays hidden and the right panel is simply shown. A coach who is also a
+    // client has both: their own first, unless reviewing is part of their coaching.
     isApprovedCoach().then(approved => {
         reviewTabBtn.hidden = !approved;
         if (approved) {
             refreshReview();
-            selectTab("review");
-            document.getElementById("checkinTitle").textContent = "Check-ins";
+            const both = can("client+checkins");
+            const asked = new URLSearchParams(location.search).get("tab");
+            const mine = both && (asked === "mine" || (asked !== "review" && !can("coach+checkins")));
+            document.getElementById("checkinTabs").hidden = !both;
+            selectTab(mine ? "mine" : "review");
         }
     });
 });

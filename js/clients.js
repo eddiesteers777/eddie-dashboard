@@ -11,7 +11,7 @@
 
 import { listenForAuth } from "./auth.js";
 import { sbConfirm, sbAlert, sbChoose, toast, loadingHtml, friendlyError } from "./ui.js";
-import { cachedRole } from "./role.js";
+import { cachedRole, alsoClient } from "./role.js";
 import {
     createInviteCode, redeemInviteCode,
     listMyCoaches, removeLink, listAssignableClients, assignClient
@@ -661,7 +661,7 @@ const coachIntro = introEl.textContent;
 
 function setClientsView(isCoach) {
     document.getElementById("clientsTabs").hidden = !isCoach;
-    document.getElementById("shareTabBtn").hidden = isCoach;
+    document.getElementById("shareTabBtn").hidden = isCoach && !alsoClient();
     titleEl.textContent = isCoach ? coachTitle : "Connect with Your Coach";
     document.title = isCoach ? document.title : "Connect with Your Coach | Southbound Coaching";
     introEl.textContent = isCoach

@@ -1,12 +1,16 @@
 // App smoke test: opens every app page as a signed-in client and as a signed-in
-// coach, at a computer width and a phone width, and reports page errors,
+// coach (and as a coach who is also a client), at a computer width and a phone width, and reports page errors,
 // sideways scroll, a background layer that catches taps, and visible buttons or
 // links that something else covers. Firebase is faked (see fakeBrowser.mjs).
-//   python3 -m http.server 8934 &   then   npm run smoke [-- page.html ...]
+//   python3 -m http.server 8934 &   then   npm run smoke [-- page.html ...]   (WHO=client,both limits the accounts)
 // Exits 1 when any page has an issue.
-import { chromium, newContext, CLIENT, COACH } from "./fakeBrowser.mjs";
+import { chromium, newContext, CLIENT, COACH, BOTH } from "./fakeBrowser.mjs";
 
 const BASE = process.env.BASE || "http://localhost:8934";
+// One update from a coach, so the client pages draw a filled list, not only their empty state.
+const FROM_COACH = {
+    clientUpdates: [{ id: "u1", data: { coachUid: "coach1", coachName: "Eddie", clientUid: "client1", text: "Moved your long run to Saturday.", createdAt: "2026-12-30T15:00:00Z", readAt: null } }]
+};
 const only = process.argv.slice(2);
 const pick = (list) => only.length ? list.filter(p => only.includes(p.split("?")[0])) : list;
 
@@ -36,9 +40,12 @@ async function look(ctx, path, width, height) {
 
 const browser = await chromium.launch();
 let bad = 0, count = 0;
-for (const [persona, pages] of [["client", pick(CLIENT)], ["coach", pick(COACH)]]) {
+const who = process.env.WHO?.split(",");
+for (const [persona, pages] of [["client", pick(CLIENT)], ["coach", pick(COACH)], ["both", pick(BOTH)]].filter(([p]) => !who || who.includes(p))) {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
-        const ctx = await newContext(browser, width, persona);
+        const ctx = await newContext(browser, width, persona, { seed: persona === "coach" ? {} : { lists: FROM_COACH } });
+        // The opening splash covers Today for a few seconds; it is not what this checks.
+        await ctx.addInitScript(() => { try { sessionStorage.setItem("eddieos-splash-shown", "1"); } catch {} });
         for (const path of pages) {
             count++;
             const r = await look(ctx, path, width, height);
