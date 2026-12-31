@@ -32,7 +32,7 @@ Southbound Coaching (formerly "EddieOS") is Eddie Steers' coaching business plat
 |---|---|---|
 | **Guest** (signed out) | Public site: Home, About, Packages, Contact, Get the App, Apply, the **Free tools** page (`tools.html`: pace calculator, fueling calculator and a door to the Playbook), the free **Southbound Playbook** (`playbook*.html`); the full **Fueling calculator** (`fueling.html`) is the one app page open to guests, and a guest without a plan link is sent to `tools.html#fueling` | `js/loadHeader.js` sends signed-out visitors on any app page to `home.html`, except `GUEST_PAGES` (`fueling.html`: `html.sb-guest`, no app tabs, work kept on the device) |
 | **Client** (approved, `status: "active"`) | The app, filtered to the services Eddie granted them | `services[]` on their profile → capabilities (`js/services.js`), applied by `js/navAccess.js` / `js/todayLayout.js` |
-| **Coach / admin** (`isCoachApproved: true`) | Everything, plus the Coach section | Eddie's own account. Approved coaches can approve anyone. |
+| **Coach / admin** (`isCoachApproved: true`) | Everything, plus the Coach section | Eddie's own account is the admin and the only one who approves accounts and assigns players. A soccer or online coach (`coachScope`) sees only their side and their own players. |
 
 A new sign-in starts as a **pending client** with no services: it sees only Today (a "waiting for approval" card), its profile and Get the App until approved. A denied (archived) account sees "Your account isn't active".
 
