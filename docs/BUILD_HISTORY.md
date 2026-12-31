@@ -1117,8 +1117,8 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 - **Waiting on Eddie:** ages, price and session length, usual field and days, group size, rain plan and what to bring, the first group date; whether 5- and 10-session packs and monthly groups are really offered.
 - Tested: soccer request on phone, small phone and computer with saving mocked (send, failed send, back, forward, leave), every changed page at 390 and 1280, the banner with a made-up session, a refusal and nothing posted. Not tested: a real iPhone, a real save and email, Google sign-in.
 
-## 2026-12-30: group sessions say middle school ages and $120 for four weeks (branch soccer-first-home, waiting on "push it", no rules change)
-- Eddie: "The group session will be middle school ages." Said on the banner's no-date line, the Small group card on Home and the group panel on the Soccer page. He then picked "$120 for four weeks" (a player, one session a week): on the Small group card, the Soccer group panel and its cost question, and Packages, where it replaces "Drop in per session, or join monthly". No field, days or session length yet. The app's package list (`js/packageCatalog.js`) is unchanged.
+## 2026-12-30: group sessions say middle school ages (branch soccer-first-home, waiting on "push it", no rules change)
+- Eddie: "The group session will be middle school ages." Said on the banner's no-date line, the Small group card on Home and the group panel on the Soccer page. No field, days or price yet.
 
 ## 2026-12-30: the events banner is a gold scoreboard (live 2026-12-30 on his "Put it live", no rules change)
 - Eddie asked for a different look for the Upcoming events banner, picked the scoreboard out of five, then "Floodlight gold" out of five colors.
