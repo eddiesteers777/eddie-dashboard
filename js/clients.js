@@ -10,7 +10,7 @@
 ========================================== */
 
 import { listenForAuth } from "./auth.js";
-import { sbConfirm, sbAlert, toast, loadingHtml } from "./ui.js";
+import { sbConfirm, sbAlert, sbChoose, toast, loadingHtml, friendlyError } from "./ui.js";
 import { cachedRole } from "./role.js";
 import {
     createInviteCode, redeemInviteCode,
@@ -20,13 +20,14 @@ import { loadClientDirectory } from "./clientDirectory.js";
 import { summarizeClient, serviceLabels, isoDate, shortDate, clientStatusLines } from "./clientSummary.js";
 import {
     SERVICES, isApprovedCoach, listPendingProfiles,
-    approveClient, denyProfile, promoteToCoach
+    approveClient, denyProfile, makePendingCoach
 } from "./userProfile.js";
 import { listApplications, matchApplicationTo, setApplicationHandled } from "./applications.js";
 import { matchApplication, unmatchedApplications, applicationLines, recordFromApplication } from "./applicationForm.js";
 import { getClientRecord, saveClientRecord } from "./clientRecords.js";
 import { filterAssignableClients, displayNameForAssignment, normalizeClientSearch } from "./clientAssignmentModel.js";
-import { hasSoccerService, serviceLabel } from "./services.js";
+import { hasSoccerService, isAdminScope, serviceLabel } from "./services.js";
+import { getNavAccess } from "./navAccess.js";
 import { waitedText } from "./coachToday.js";
 
 const signedOutEl = document.getElementById("clientsSignedOut");
@@ -592,7 +593,14 @@ async function refreshPending() {
             if (!services.length && !(await sbConfirm("With no services ticked they'll only see the basics: no Plan, Train or Health pages. You can change it later in their Client Hub.", { title: "Approve with no services?", confirmLabel: "Approve anyway", cancelLabel: "Choose services" }))) return;
             const approveBtn = row.querySelector('[data-action="approve"]');
             approveBtn.disabled = true;
-            await approveClient(profile.uid, services, { displayName: profile.displayName, email: profile.email });
+            try {
+                await approveClient(profile.uid, services, { displayName: profile.displayName, email: profile.email });
+            } catch (error) {
+                console.error("Approving failed:", error);
+                toast(friendlyError(error, "approve them"), { type: "error" });
+                approveBtn.disabled = false;
+                return;
+            }
             // Approval makes the account active, so the approving coach can
             // directly create the same coachLinks relationship used by Find a Client.
             // This removes the old requirement that a newly approved client generate
@@ -617,12 +625,21 @@ async function refreshPending() {
         });
         row.querySelector('[data-action="deny"]').addEventListener("click", async () => {
             if (!(await sbConfirm("They'll stay signed up but won't get access to the app.", { title: `Deny ${profile.displayName || "this account"}'s request?`, confirmLabel: "Deny", danger: true }))) return;
-            await denyProfile(profile.uid);
+            try { await denyProfile(profile.uid); }
+            catch (error) { console.error("Denying failed:", error); toast(friendlyError(error, "deny the request"), { type: "error" }); }
             refreshPending();
         });
         row.querySelector('[data-action="promote"]').addEventListener("click", async () => {
-            if (!(await sbConfirm("They'll get full coach access, including approving accounts.", { title: `Make ${profile.displayName || "this account"} a coach?`, confirmLabel: "Make coach" }))) return;
-            await promoteToCoach(profile.uid);
+            const scope = await sbChoose("Soccer coaches see the soccer players you give them. Online coaches see the running, strength and online clients you give them. An admin sees everyone and everything.", {
+                title: `Make ${profile.displayName || "this account"} a coach?`,
+                choices: [{ value: "soccer", label: "Soccer coach", primary: true }, { value: "online", label: "Online coach" }, { value: "admin", label: "Admin" }]
+            });
+            if (!scope) return;
+            if (scope === "admin" && !(await sbConfirm("An admin can see everything, change roles and read your website inbox. Make them an admin?", { title: "Make an admin?", confirmLabel: "Make admin", danger: true }))) return;
+            try {
+                await makePendingCoach(profile.uid, scope);
+                toast(`${profile.displayName || "They"} ${profile.displayName ? "is" : "are"} a coach now. Give them players in My Coaches.`);
+            } catch (error) { console.error("Making a coach failed:", error); toast(friendlyError(error, "make them a coach"), { type: "error" }); }
             refreshPending();
         });
 
@@ -663,10 +680,13 @@ listenForAuth(user => {
     if (user) {
         refreshClients();
         refreshCoaches();
-        isApprovedCoach().then(approved => {
+        Promise.all([isApprovedCoach(), getNavAccess().catch(() => null)]).then(([approved, access]) => {
             setClientsView(approved);
-            pendingTabBtn.hidden = !approved;
-            if (approved) refreshPending();
+            // Approving accounts and finding clients is the admin's (firestore.rules).
+            const admin = approved && isAdminScope(access?.coachScope);
+            pendingTabBtn.hidden = !admin;
+            if (approved && !admin) clientsEmptyMsg.textContent = "No clients yet. They show up here once they're assigned to you.";
+            if (admin) refreshPending();
 
             // js/coach.html deep-links here with ?tab=pending etc.
             // instead of duplicating this page's UI -- only applied

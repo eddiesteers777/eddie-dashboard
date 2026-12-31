@@ -46,7 +46,7 @@ import {
 import { toast, sbConfirm, sbChoose, friendlyError } from "./ui.js";
 import { cachedNavAccess } from "./navAccess.js";
 import { auth } from "./firebase.js";
-import { scopeLabel, isAdminScope } from "./services.js";
+import { scopeLabel, isAdminScope, SERVICE_IDS, SOCCER_SERVICES } from "./services.js";
 import { commentOnResult, isStrengthResult } from "./workoutResults.js";
 import { compareStrength } from "./strengthWorkout.js";
 import { strengthTableHtml } from "./strengthSession.js";
@@ -369,9 +369,11 @@ function renderHeader() {
     $("hubAvatar").textContent = name.slice(0, 1).toUpperCase();
     $("hubName").textContent = name;
     const services = serviceLabels(profile?.services || []);
+    const ownSide = editableServices();
     $("hubServices").innerHTML = services.length
-        ? `<span>${esc(services.join(" · "))}</span> <button type="button" class="hub-services-edit" data-act="services">${icon("edit")} Edit</button>`
-        : `<span class="hub-services-none">${icon("alertTriangle")} No services yet — ${esc(firstName())} only sees the basics</span> <button type="button" class="hub-services-edit" data-act="services">Choose services</button>`;
+        ? `<span>${esc(services.join(" · "))}</span> <button type="button" class="hub-services-edit" data-act="services"${ownSide.length ? "" : " hidden"}>${icon("edit")} Edit</button>`
+        : ownSide.length ? `<span class="hub-services-none">${icon("alertTriangle")} No services yet — ${esc(firstName())} only sees the basics</span> <button type="button" class="hub-services-edit" data-act="services">Choose services</button>`
+        : "";
     const since = toMillis(profile?.approvedAt) || toMillis(link?.linkedAt);
     const status = profile?.status && profile.status !== "active" ? `${profile.status[0].toUpperCase()}${profile.status.slice(1)} · ` : "Active · ";
     const seen = toMillis(profile?.lastSeenAt);
@@ -2309,6 +2311,7 @@ async function changeCoachRole(uid, isCoachNow, current) {
             ]
         });
     if (!choice) return;
+    if (choice === "none" && !(await sbConfirm("They stop seeing their players and come off any camp. Their own account and training stay.", { title: "Remove coach access?", confirmLabel: "Remove", danger: true }))) return;
     if (choice === "admin" && !(await sbConfirm("An admin can see everything, change roles and read your website inbox. Make them an admin?", { title: "Make an admin?", confirmLabel: "Make admin", danger: true }))) return;
     try {
         const { setCoachScope } = await import("./userProfile.js");
@@ -2322,10 +2325,22 @@ async function changeCoachRole(uid, isCoachNow, current) {
 
 // ---- Services (what they signed up for; their menu follows it) ----
 
+// Which services this coach may change here (firestore.rules scopedCoachMayEdit):
+// all for the admin, their own side for their own player, none for a camp player.
+function editableServices() {
+    const scope = cachedNavAccess()?.coachScope;
+    if (isAdminScope(scope)) return SERVICE_IDS;
+    if (record.link?.campIds?.length) return [];
+    return SERVICE_IDS.filter(v => SOCCER_SERVICES.includes(v) === (scope === "soccer"));
+}
+
 async function editServices() {
     const { SERVICES, setClientServices } = await import("./userProfile.js");
     const current = new Set(record.profile?.services || []);
     const requested = new Set(record.profile?.requestedServices || []);
+    // A soccer or online coach changes only their own side; the rest stays as it is.
+    const mine = editableServices();
+    const kept = [...current].filter(v => !mine.includes(v));
     // Nothing assigned yet: start from what they asked for when they applied.
     const checked = current.size ? current : requested;
     const d = document.createElement("dialog");
@@ -2336,7 +2351,7 @@ async function editServices() {
             <p class="sb-dialog-message">What they're coached for. Their app's menu follows this: running, strength or online coaching opens the training pages (Plan, Train, Health, Habits); soccer opens booking.</p>
             ${requested.size ? `<p class="sb-dialog-message">They asked for: ${esc(SERVICES.filter(s => requested.has(s.value)).map(s => s.label).join(", "))}.</p>` : ""}
             <div class="hub-services-checks">
-                ${SERVICES.map(s => `<label class="pw-check"><input type="checkbox" name="services" value="${esc(s.value)}"${checked.has(s.value) ? " checked" : ""}><span>${esc(s.label)}</span></label>`).join("")}
+                ${SERVICES.filter(s => mine.includes(s.value)).map(s => `<label class="pw-check"><input type="checkbox" name="services" value="${esc(s.value)}"${checked.has(s.value) ? " checked" : ""}><span>${esc(s.label)}</span></label>`).join("")}
             </div>
             <p class="pw-gen-error" data-el="error" role="alert" hidden></p>
             <div class="sb-dialog-actions">
@@ -2349,7 +2364,7 @@ async function editServices() {
     d.querySelector("[data-cancel]").addEventListener("click", () => d.close());
     d.querySelector("form").addEventListener("submit", async ev => {
         ev.preventDefault();
-        const services = new FormData(ev.target).getAll("services").map(String);
+        const services = [...kept, ...new FormData(ev.target).getAll("services").map(String)];
         const btn = ev.target.querySelector('button[type="submit"]');
         btn.disabled = true;
         try {

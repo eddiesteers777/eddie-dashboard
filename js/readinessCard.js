@@ -21,7 +21,7 @@ import { computeReadiness, adviceFor, sleepCoach, insights, checkinsUntilInsight
 import { refreshHealth, healthRefreshing, lastHealthError, inputs, loadCheckins, saveCheckin, loadSettings, saveSettings, isoDate, load, recompute, pushCloud } from "./readinessData.js";
 import { READINESS_KEY } from "./readiness.js";
 import { isCorosConnected } from "./corosClient.js";
-import { cachedRole } from "./role.js";
+import { cachedRole, showsPersonalPlan } from "./role.js";
 import { icon } from "./icons.js";
 import { toast, sbPrompt } from "./ui.js";
 import { readinessV2 } from "./readinessV2.js";
@@ -290,7 +290,7 @@ function insightsHtml(today) {
     const body = list.length
         ? `<ul class="rd-insights-list">${list.map(o => `<li class="${o.effect}"><strong>${esc(o.label)}</strong> ${o.effect === "none" ? "no clear effect" : `readiness ${Math.abs(o.diff)} ${o.diff > 0 ? "higher" : "lower"} the next morning`} <small>(${o.times} ${o.times === 1 ? "time" : "times"})</small></li>`).join("")}</ul>`
         : `<p>${left ? `Check in for ${left} more ${left === 1 ? "morning" : "mornings"}, ticking what you did the day before, and this starts showing what helps and what hurts your readiness.` : "Keep ticking what you did the day before: each answer needs 4 mornings with it and 4 without before it shows here."}</p>`;
-    const recap = cachedRole() === "coach" ? `<p><a class="rd-link" href="analytics.html#habitsPanel">Your monthly recap and every habit's numbers →</a></p>` : "";
+    const recap = showsPersonalPlan() ? `<p><a class="rd-link" href="analytics.html#habitsPanel">Your monthly recap and every habit's numbers →</a></p>` : "";
     return `<details class="rd-insights"><summary>${icon("activity")} What's helping, what's hurting</summary>${body}${recap}</details>`;
 }
 
@@ -412,7 +412,7 @@ function draw(m) {
             <span>Score:</span>
             <button type="button" class="rd-ver${useV2 ? "" : " is-on"}" data-act="v1" aria-pressed="${!useV2}">Classic</button>
             <button type="button" class="rd-ver${useV2 ? " is-on" : ""}" data-act="v2" aria-pressed="${useV2}">New (testing)</button>
-            <a class="rd-link" href="analytics.html#readinessCheckPanel">Which predicts better?</a>
+            ${showsPersonalPlan() ? `<a class="rd-link" href="analytics.html#readinessCheckPanel">Which predicts better?</a>` : ""}
         </div>` : ""}`;
 
     el.innerHTML = `

@@ -13,6 +13,10 @@ import { listenForAuth } from "./auth.js";
 import { listRequestsForMyClients, syncSlotBookings } from "./scheduling.js";
 import { listHomeworkIAssigned } from "./homework.js";
 import { listMyClients, assignClient } from "./coachAccess.js";
+import { listCamps, listMyCamps } from "./camps.js";
+import { campGroups } from "./campModel.js";
+import { getNavAccess } from "./navAccess.js";
+import { isAdminScope } from "./services.js";
 import { shareWithParent } from "./parentShare.js";
 import { loadSoccerRoster, listAllSoccerHomework } from "./soccerRoster.js";
 import { todayGroups, upcomingSessions, homeworkToReview, soccerCounts, playerRows, filterPlayers, PLAYER_FILTERS } from "./soccerCoachModel.js";
@@ -61,20 +65,28 @@ function render({ requests, homework, names }) {
     $("scUpcoming").innerHTML = sessions.length ? sessions.map(s => `<div class="sc-row"><div><b>${esc(dateShort(s.date))} · ${esc(time(s.startTime))}</b><small>${esc(s.label || "Soccer")} · ${playerLine(s.players)}</small></div>${planLink(s)}</div>`).join("") : empty("Nothing coming up.");
 }
 
-// ---- Players: every soccer client, tick several or tap Assign on one ----
-const pl = { user: null, requests: [], onlyMine: false, mine: new Set(), rows: [], filter: "all", search: "", picked: new Set(), homework: [] };
+// ---- Players: a coach's own and their camps' (every soccer client for the admin); tick several or tap Assign on one ----
+const pl = { user: null, admin: true, camps: [], requests: [], onlyMine: false, mine: new Set(), rows: [], filter: "all", search: "", picked: new Set(), homework: [] };
 const ago = ms => { if (!ms) return "no practice yet"; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? "practiced today" : d === 1 ? "practiced yesterday" : `practiced ${d} days ago`; };
 const initials = name => String(name || "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const STATUS = { new: ["New", "ice"], behind: ["Behind", "clay"], ok: ["On track", "sage"] };
 
+const baseRows = () => pl.onlyMine ? pl.rows.filter(r => pl.mine.has(r.uid)) : pl.rows;
+const campOf = filter => pl.camps.find(c => `camp:${c.id}` === filter);
+function shownRows() {
+    const camp = campOf(pl.filter);
+    return camp ? filterPlayers(baseRows().filter(r => camp.uids.includes(r.uid)), "all", pl.search) : filterPlayers(baseRows(), pl.filter, pl.search);
+}
+
 function renderPlayers() {
-    const base = pl.onlyMine ? pl.rows.filter(r => pl.mine.has(r.uid)) : pl.rows;
-    const shown = filterPlayers(base, pl.filter, pl.search);
+    const base = baseRows();
+    const shown = shownRows();
     $("scPlCount").textContent = `${base.length} ${base.length === 1 ? "player" : "players"}`;
     const n = f => filterPlayers(base, f).length;
     const mineCount = pl.rows.filter(r => pl.mine.has(r.uid)).length;
     const scope = pl.rows.length > mineCount ? `<button type="button" class="sc-chip${pl.onlyMine ? " on" : ""}" data-mine aria-pressed="${pl.onlyMine}">${pl.onlyMine ? `My players ${mineCount}` : `All players ${pl.rows.length}`} · switch</button>` : "";
     $("scPlChips").innerHTML = scope + PLAYER_FILTERS.map(([id, label]) => `<button type="button" class="sc-chip${pl.filter === id ? " on" : ""}" data-filter="${id}" aria-pressed="${pl.filter === id}">${esc(label)} ${n(id)}</button>`).join("")
+        + pl.camps.map(c => `<button type="button" class="sc-chip${pl.filter === `camp:${c.id}` ? " on" : ""}" data-filter="camp:${esc(c.id)}" aria-pressed="${pl.filter === `camp:${c.id}`}">${esc(c.label)} ${c.uids.length}</button>`).join("")
         + (shown.length ? `<button type="button" class="sc-chip" data-all>${shown.every(r => pl.picked.has(r.uid)) ? "Clear shown" : "Select all shown"}</button>` : "");
     $("scPlayers").innerHTML = shown.length ? shown.map(r => {
         const [label, tone] = STATUS[r.status];
@@ -84,7 +96,7 @@ function renderPlayers() {
             <span class="sc-pill ${tone}">${label}</span>
             <button type="button" class="sb-btn ${r.status === "new" ? "sb-btn-primary" : "sb-btn-secondary"}" data-assign="${esc(r.uid)}">Assign</button>
             ${pl.mine.has(r.uid) ? `<a class="sb-btn sb-btn-tertiary" href="soccer-preview.html?uid=${encodeURIComponent(r.uid)}">View as player</a><button type="button" class="sb-btn sb-btn-tertiary" data-parent="${esc(r.uid)}">Share with parent</button>` : ""}</div>`;
-    }).join("") : empty(pl.rows.length ? "Nobody matches." : "No soccer clients yet. A client with a soccer service shows up here.");
+    }).join("") : empty(pl.rows.length ? "Nobody matches." : pl.admin ? "No soccer clients yet. A client with a soccer service shows up here." : "No players yet. They show up here once they're assigned to you.");
     const k = pl.picked.size;
     $("scPickBar").hidden = !k;
     $("scPickText").textContent = `${k} ${k === 1 ? "player" : "players"} picked`;
@@ -94,7 +106,7 @@ async function assignTo(uids) {
     const emails = new Map(pl.links.map(l => [l.clientUid, l.clientEmail]));
     const players = pl.rows.map(r => ({ uid: r.uid, name: r.name, group: r.group, one: r.one, email: emails.get(r.uid) || "" }));
     const result = await openSend({
-        players, to: uids, presets: todayGroups(pl.requests, today), sent: library(pl.ownHomework),
+        players, to: uids, presets: [...todayGroups(pl.requests, today), ...pl.camps], sent: library(pl.ownHomework),
         // A player who isn't this coach's yet is added to their players first (homework needs the link).
         beforeSend: async chosen => {
             const fresh = chosen.filter(u => !pl.mine.has(u));
@@ -118,7 +130,7 @@ function wirePlayers() {
         const f = e.target.closest("[data-filter]");
         if (f) { pl.filter = f.dataset.filter; renderPlayers(); return; }
         if (e.target.closest("[data-all]")) {
-            const shown = filterPlayers(pl.onlyMine ? pl.rows.filter(r => pl.mine.has(r.uid)) : pl.rows, pl.filter, pl.search);
+            const shown = shownRows();
             const all = shown.every(r => pl.picked.has(r.uid));
             shown.forEach(r => all ? pl.picked.delete(r.uid) : pl.picked.add(r.uid));
             renderPlayers(); return;
@@ -144,17 +156,21 @@ function wirePlayers() {
 async function loadPlayers(ownLinks, ownHomework) {
     let links = ownLinks, profiles = new Map(), homework = ownHomework;
     pl.mine = new Set(ownLinks.map(l => l.clientUid));
-    try {
-        // Every soccer player and every coach's homework; falls back to this coach's own if the rules don't allow it yet.
+    pl.admin = isAdminScope((await getNavAccess().catch(() => null))?.coachScope);
+    const camps = await (pl.admin ? listCamps() : listMyCamps()).catch(() => []);
+    if (pl.admin) try {
+        // The admin sees every soccer player and every coach's homework; their own if that can't be read.
         const roster = await loadSoccerRoster(ownLinks);
         links = roster.links.map(l => ({ ...l, clientEmail: ownLinks.find(o => o.clientUid === l.clientUid)?.clientEmail || "" })); profiles = roster.profiles;
         homework = await listAllSoccerHomework().catch(() => ownHomework);
     } catch (error) {
         console.warn("Southbound: all-players roster unavailable, showing your own.", error?.code || error);
-        await Promise.all(ownLinks.map(async l => { try { const p = await getProfile(l.clientUid); if (p) profiles.set(l.clientUid, p); } catch { /* left out */ } }));
     }
+    // Everyone else: the players linked to them, their own and their camps'.
+    if (!profiles.size) await Promise.all(ownLinks.map(async l => { try { const p = await getProfile(l.clientUid); if (p) profiles.set(l.clientUid, p); } catch { /* left out */ } }));
     Object.assign(pl, { links, profiles, homework: [...homework], ownHomework: [...ownHomework] });
     pl.rows = playerRows({ links, profiles, homework, standingOf: h => standing(h, today) });
+    pl.camps = campGroups(camps, pl.rows);
     wirePlayers();
     renderPlayers();
 }

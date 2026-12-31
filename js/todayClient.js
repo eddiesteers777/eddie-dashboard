@@ -157,9 +157,12 @@ export function renderClientToday() {
         }
         const hasWeek = combined ? true : week.days.some(d => d.items.length);
         section.hidden = !hasWeek;
+        // A coach with no training pages of their own: the training links go nowhere for them.
+        const trains = can("running") || can("strength") || can("crossTraining");
         if (combined && !grid.totals.planned) {
             $("weekSummary").textContent = "Nothing planned this week.";
             $("weekList").innerHTML = `<p class="tg-none">Add a run, a lift or a cross-training session and it shows here.</p>`;
+            section.hidden = !trains;
             const milesEl = $("weekMiles");
             if (milesEl) milesEl.hidden = true;
             const seeAll = $("weekSeeAll");

@@ -5,7 +5,7 @@
    (soccer / online scope on the profile), then reads one coach's links,
    bookings and homework. The rules let only the admin read another
    coach's data (firestore.rules: isAdminCoach on coachLinks,
-   bookingRequests, homework). Read-only.
+   bookingRequests, homework). Assigning players and camps: js/camps.js.
 ========================================== */
 
 import { db } from "./firebase.js";
@@ -21,7 +21,7 @@ export async function listMyCoachAccounts() {
     const snap = await getDocs(query(collection(db, "userProfiles"), where("isCoachApproved", "==", true)));
     return snap.docs
         .filter(d => d.id !== user.uid)
-        .map(d => { const p = d.data(); return { uid: d.id, name: p.displayName || "Coach", scope: p.coachScope || "admin", noRole: !p.coachScope, services: p.services || [] }; })
+        .map(d => { const p = d.data(); return { uid: d.id, name: p.displayName || "Coach", email: p.email || "", scope: p.coachScope || "admin", noRole: !p.coachScope, services: p.services || [] }; })
         .sort((a, b) => a.name.localeCompare(b.name));
 }
 

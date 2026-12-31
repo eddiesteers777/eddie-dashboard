@@ -14,7 +14,7 @@
 import { LEVEL_WORDS } from "./weeklyDecision.js";
 import { currentDecision, decisionFor, applyDecision, undoDecision, declineDecision, reopenDecision } from "./weeklyDecisionData.js";
 import { resetAthleteInputs } from "./readinessV2Data.js";
-import { cachedRole } from "./role.js";
+import { cachedRole, showsPersonalPlan } from "./role.js";
 import { toast, sbChoose } from "./ui.js";
 
 const $ = id => document.getElementById(id);
@@ -74,7 +74,8 @@ function render() {
     const notes = d.notes.length ? `<ul class="tw-notes">${d.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
     const undoneNote = undone ? `<p class="tw-notes">You undid this week's changes.</p>` : "";
     const actions = choiceHtml(d, undone ? null : entry);
-    const link = `<a class="tw-link" href="analytics.html#decisionPanel">Your log and the numbers →</a>`;
+    // Analytics is the admin coach's page.
+    const link = showsPersonalPlan() ? `<a class="tw-link" href="analytics.html#decisionPanel">Your log and the numbers →</a>` : "";
 
     if (review) {
         el.innerHTML = `
