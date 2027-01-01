@@ -26,6 +26,9 @@ const at = (day, time) => {
     const [h, mm] = String(time || "0:00").split(":").map(Number);
     return new Date(y, m - 1, d, h || 0, mm || 0).getTime();
 };
+// When a booked session starts and ends, in ms. No end time (or one before the start) counts as an hour.
+export const startsAt = s => at(s.date, s.startTime);
+export const endsAt = s => { const start = startsAt(s), end = s.endTime ? at(s.date, s.endTime) : 0; return end > start ? end : start + DEFAULT_MIN * MIN; };
 export const clock = t => { if (!t) return ""; const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}:${String(m || 0).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
 export const wrapKey = s => `${s.key}|${s.date}`;
 
@@ -41,9 +44,7 @@ export function coachSessions(requests = [], now = Date.now()) {
     for (const s of sessionList(requests, today)) {
         if (s.date < from || ["cancelled", "late-cancel"].includes(s.log?.status)) continue;
         const key = planKey(s), id = `${key}|${s.date}`;
-        const startMs = at(s.date, s.startTime);
-        let endMs = s.endTime ? at(s.date, s.endTime) : startMs + DEFAULT_MIN * MIN;
-        if (endMs <= startMs) endMs = startMs + DEFAULT_MIN * MIN;
+        const startMs = startsAt(s), endMs = endsAt(s);
         const g = by.get(id) || { key, date: s.date, startTime: s.startTime, endTime: s.endTime, startMs, endMs, label: s.label, place: s.place, players: [], logged: true };
         const name = s.playerName || s.clientName || "Player";
         const same = g.players.find(p => p.clientUid === s.clientUid);

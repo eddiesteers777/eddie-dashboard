@@ -68,6 +68,9 @@ import { sessionList, attachLogs, attendance, SESSION_STATUSES, CANCELLED, statu
 import { createPackageForClient, updateClientPackage, packageCatalogOptions } from "./clientPackages.js";
 import { countCompletedPackageSessions, packageRemainingSessions, packageCanConsumeSession, PAYMENT_STATUSES, isStripeManagedPackage } from "./clientPackageModel.js";
 import { hasTrainingService, hasSoccerService } from "./services.js";
+import { isPlayerOnly, playerAttention } from "./playerHome.js";
+import { mountPlayerHome } from "./playerHomeView.js";
+import { startsAt } from "./soccerToday.js";
 import { parseDrills, drillsText } from "./sessionReport.js";
 import { SKILLS } from "./homeworkModel.js";
 import { decodeShare } from "./athleteShare.js";
@@ -108,7 +111,8 @@ function workoutText(day) {
 // ---- Tabs ----
 
 let planMounted = false;
-let homeworkMounted = false;
+let homeworkMounted = null;   // the Homework tab once it has opened (a promise)
+let playerHome = null;        // the first screen for a soccer-only player
 let profileMounted = false;
 let modelMounted = false;
 let planningMounted = false;
@@ -160,9 +164,10 @@ function selectTab(name) {
         }));
     }
     if (name === "homework" && !homeworkMounted && record) {
-        homeworkMounted = true;
-        import("./homeworkCoach.js").then(({ mountHomework }) => mountHomework($("hubHomework"), { clientUid, firstName: firstName(), email: record.profile?.email || record.link?.clientEmail || "", sessions: sessionList(record.requests || [], isoDate(new Date())) }));
+        homeworkMounted = import("./homeworkCoach.js").then(({ mountHomework }) => mountHomework($("hubHomework"), { clientUid, firstName: firstName(), email: record.profile?.email || record.link?.clientEmail || "", sessions: sessionList(record.requests || [], isoDate(new Date())) }));
     }
+    // Homework may have changed on its own tab.
+    if (name === "overview" && homeworkMounted) playerHome?.reload();
     if (name === "messages" && !messagesMounted && record) {
         messagesMounted = true;
         Promise.all([import("./messageView.js"), import("./emailNotify.js"), import("./auth.js"), import("./parentCopy.js")]).then(([{ mountThread }, { sendCoachMessageEmail }, { getCurrentUser }, { parentCopy }]) => {
@@ -330,6 +335,7 @@ document.addEventListener("click", event => {
         summarize();
         renderAttention();
         renderAbout();
+        playerHome?.draw();
         import("./icons.js").then(m => m.hydrate());
         toast("Marked as reviewed. It'll show again if their answers change.");
         return;
@@ -681,8 +687,53 @@ function renderGlance() {
     ].join("");
 }
 
+const isPlayer = () => isPlayerOnly(record?.profile?.services || []);
+
+// A player who does soccer and nothing else: Sessions and Homework take the places of Workouts and
+// Plan, the first screen is js/playerHomeView.js, and who they are (profile, packages, application)
+// moves to the Profile tab. Runs again after their services change, either way.
+function arrangeForPlayer() {
+    const player = isPlayer(), body = $("hubBody");
+    if (body.classList.contains("is-player") !== player) {
+        body.classList.toggle("is-player", player);
+        const tab = name => document.querySelector(`${HUB_TAB}[data-tab="${name}"]`);
+        const toRow = player ? ["sessions", "homework"] : ["workouts", "plan"], toMenu = player ? ["workouts", "plan"] : ["sessions", "homework"];
+        toRow.forEach(name => { const t = tab(name); t.removeAttribute("role"); $("hubMoreBtn").before(t); });
+        const first = player ? moreMenu().firstElementChild : tab("progress");
+        toMenu.forEach(name => { const t = tab(name); t.setAttribute("role", "menuitem"); moreMenu().insertBefore(t, first); });
+        $("hubPlayer").hidden = !player;
+        if (player) $("hubPlayer").querySelector('[data-ph="next"]').after($("hubAttention"));
+        else $("hubPlayer").after($("hubAttention"));
+        const overview = document.querySelector('.hub-page [data-panel="overview"]');
+        if (player) $("hubProfileFresh").before($("hubAbout"), $("hubPackages"), $("hubApplication"));
+        else { overview.querySelector(".hub-grid").before($("hubAbout"), $("hubPackages")); $("hubActions").before($("hubApplication")); }
+        updateMoreBadge();
+        const open = document.querySelector(`${HUB_TAB}.active`)?.dataset.tab;
+        if (open && open !== "overview") selectTab(open);
+    }
+    if (!player) return;
+    if (playerHome) { playerHome.draw(); return; }
+    playerHome = mountPlayerHome($("hubPlayer"), {
+        get: () => ({
+            uid: clientUid, name: athleteDisplayName(record.record, displayName()), firstName: firstName(), email: record.profile?.email || record.link?.clientEmail || "",
+            requests: record.requests || [], record: record.record,
+            healthToReview: record.summary.attention.some(i => i.kind === "health")
+        }),
+        openHomework: async id => {
+            selectTab("homework");
+            window.scrollTo({ top: 0 });
+            await homeworkMounted;
+            const row = $("hubHomework").querySelector(`[data-id="${CSS.escape(id)}"]`);
+            if (row) { row.open = true; row.scrollIntoView({ block: "center" }); row.querySelector("summary")?.focus({ preventScroll: true }); }
+        },
+        onSent: () => homeworkMounted?.then(h => h?.reload())
+    });
+}
+
 function renderAttention() {
-    const items = record.summary.attention;
+    const player = isPlayer();
+    const items = player ? playerAttention(record.summary.attention) : record.summary.attention;
+    $("hubAttention").hidden = player && !items.length;
     $("hubAttention").innerHTML = items.length ? `
         <div class="clients-card hub-attention">
             <h2>${icon("alertTriangle")} Needs attention</h2>
@@ -1564,15 +1615,15 @@ const STATE_PILL = {
 
 function sessionLogRow(s) {
     const [pill, tone] = STATE_PILL[s.state] || ["", ""];
-    const past = s.state !== "upcoming";
     const legacy = !s.log && s.coachNote && legacyNoteAt.has(`${s.bookingId}|${s.date}`) ? `<span class="hub-quote">Your earlier note: "${esc(s.coachNote)}"</span>` : "";
     const words = s.log ? [s.log.focus ? `<span><b>${esc(s.log.focus)}</b>${(s.log.drills || []).length ? ` · ${s.log.drills.length} drill${s.log.drills.length === 1 ? "" : "s"}` : ""}${(s.log.skills || []).length ? ` · ${esc(s.log.skills.map(k => k.skill).join(", "))}` : ""}</span>` : "",
         s.log.workedOn ? `<span><b>Worked on:</b> ${renderEmojiText(esc(s.log.workedOn))}</span>` : "",
         s.log.nextTime ? `<span><b>For next time:</b> ${renderEmojiText(esc(s.log.nextTime))}</span>` : ""].join("") : "";
-    const actions = s.state === "to-log" || s.state === "today"
+    const notYet = s.state === "upcoming" || (s.state === "today" && startsAt(s) > Date.now());
+    const actions = s.state === "to-log" || (s.state === "today" && !notYet)
         ? `<button type="button" class="clients-btn-primary" data-log="${esc(s.bookingId)}|${esc(s.date)}">Log it</button>
            <button type="button" class="clients-btn-secondary" data-noshow="${esc(s.bookingId)}|${esc(s.date)}">No-show</button>`
-        : s.log || past
+        : !notYet
             ? `<button type="button" class="hub-link-btn" data-log="${esc(s.bookingId)}|${esc(s.date)}">${s.log ? "Edit" : "Log it"}</button>`
             : `<button type="button" class="hub-link-btn" data-log="${esc(s.bookingId)}|${esc(s.date)}" data-cancel-only="1">Cancel this one</button>`;
     return `
@@ -1596,8 +1647,10 @@ function renderSessions() {
     legacyNoteAt = new Set((record.requests || [])
         .filter(r => r.status === "approved" && r.coachNote && !Object.keys(r.logs || {}).length)
         .map(r => `${r.id}|${(r.allDates || r.dates || []).filter(d => d <= isoDate(new Date())).sort().pop()}`));
-    const toLog = all.filter(s => s.state === "to-log" || s.state === "today").reverse();
-    const upcoming = all.filter(s => s.state === "upcoming");
+    // Today's session is upcoming until it starts, then it's one to log.
+    const started = s => s.state === "today" && startsAt(s) <= Date.now();
+    const toLog = all.filter(s => s.state === "to-log" || started(s)).reverse();
+    const upcoming = all.filter(s => s.state === "upcoming" || (s.state === "today" && !started(s)));
     const cancelledAhead = all.filter(s => s.log && CANCELLED.includes(s.log.status) && s.date > isoDate(new Date()));
     const past = all.filter(s => s.date <= isoDate(new Date()) && s.state !== "to-log" && s.state !== "today").reverse();
     const stats = attendance(all);
@@ -2256,6 +2309,7 @@ function renderMessageBadge() {
 function renderAll() {
     renderHeader();
     renderMessageBadge();
+    arrangeForPlayer();
     renderGlance();
     renderAttention();
     renderPinned();
@@ -2288,6 +2342,11 @@ function renderAll() {
     if (previewBtn) {
         previewBtn.hidden = false;
         previewBtn.href = `soccer-preview.html?uid=${encodeURIComponent(record.uid || new URLSearchParams(location.search).get("uid") || "")}`;
+    }
+    // A soccer coach came from Players.
+    if (cachedNavAccess()?.coachScope === "soccer") {
+        const back = document.querySelector(".hub-page > .hub-back");
+        if (back) { back.href = "soccer-players.html"; back.lastChild.textContent = " Players"; }
     }
     renderWorkouts();
     renderChanges();

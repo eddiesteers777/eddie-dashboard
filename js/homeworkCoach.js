@@ -45,6 +45,8 @@ export async function mountHomework(root, { clientUid, firstName = "them", email
         const target = weekly.reduce((n, h) => n + progress(h, t).target, 0);
         const run = streak(items, t);
         const nextDue = active.filter(h => !progress(h, t).complete && h.dueDate).map(h => h.dueDate).sort()[0];
+        // A row that's open stays open when the list draws again (the Playbook's drills arrive late).
+        const open = new Set([...root.querySelectorAll("details[open][data-id]")].map(d => d.dataset.id));
         root.innerHTML = `${prepHtml()}
             <div class="hw-stats">
                 <div class="hw-stat"><span class="hw-kicker">This week</span><b>${target ? `${done}<span class="hw-sub" style="font-size:20px">/${target}</span>` : "—"}</b></div>
@@ -54,6 +56,7 @@ export async function mountHomework(root, { clientUid, firstName = "them", email
             <div class="hw-section"><h2>Assigned</h2><button type="button" class="sb-btn sb-btn-primary" data-new style="min-height:44px">+ Assign homework</button></div>
             ${active.length ? `<div class="hw-rows">${sortForClient(active, t).map(rowHtml).join("")}</div>` : `<div class="clients-card">${emptyHtml({ iconName: "target", title: `Nothing assigned to ${firstName} yet`, text: "Pick a drill and send it. They practice in their app and you see every one." })}</div>`}
             ${archived.length ? `<div class="hw-section"><h2>Closed</h2><span class="hw-kicker">${archived.length}</span></div><div class="hw-rows">${archived.map(rowHtml).join("")}</div>` : ""}`;
+        root.querySelectorAll("details[data-id]").forEach(d => { d.open = open.has(d.dataset.id); });
         import("./icons.js").then(m => m.hydrate());
     }
 

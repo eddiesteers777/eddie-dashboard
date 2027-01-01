@@ -1162,6 +1162,10 @@ Every visible button, link and box on the 17 Playbook pages and their pop-ups wa
 
 Step 4 of the coach audit. Requests, cancels, messages, check-ins, change requests and pain flags email the player's own coach instead of Eddie. Soccer and online coaches make invite links with their own name; Eddie sees "Invited by X" on Pending and one tick puts the player on that coach's list. The homework "Sent" screen tells the truth about each email. Checked in a browser with a stand-in email service: every alert's recipient for another coach's client and for Eddie's, approve with the tick, the invite sheet (phone, computer, Night, axe), the start page for both kinds of link. Not checked: a real email, a real iPhone, a real sign-up, the live database.
 
-## 2026-12-31: extras for coaches (on the branch, waits for "push it", RULES CHANGE: needs a paste)
+## 2026-12-31: extras for coaches (LIVE 9c502316 on his "Push it" 2027-01-01, RULES CHANGE: needs a paste)
 
 Step 5 of the coach audit: emergency info, session count for pay, a parent's email copy of coach messages, a coach picker for families with several coaches. Rules: `guardianEmail` on client profiles, the admin reads `sessionLogs`. Checked in a browser with fake data and a stand-in email service (phone, one computer view, axe). Not checked: a real email, a real iPhone, the live database.
+
+## 2027-01-01: a soccer player's page opens on the next session (on the branch, waits for "push it", no rules change)
+
+Eddie picked mock-up B. Client Hub for soccer-only players: next session, last session, homework; Sessions and Homework in the tab row. Also fixed: today's session showed as "To log" before it started, and an open homework row closed by itself when the drill list arrived. Checked in a browser with fake data (phone light and night, empty, computer, a player who also runs, axe). Not checked: a real iPhone, the live database.

@@ -723,3 +723,11 @@ Eddie's rule (2026-12-30): a coach sees **only their own players, plus every pla
 - **Session count** (`js/sessionCountSheet.js`, pure `js/sessionCounts.js`): My Coaches > a coach (admin) and Tools on the soccer coach's Today. A group is one session; no-shows count; cancelled don't; everyone-cancelled-late is listed apart. The admin reads `sessionLogs` (rules change); without it the sheet says cancellations couldn't be checked.
 - **A parent's copy of messages** (`js/parentCopy.js`): new profile field `guardianEmail` (self accounts only; the whole profile rule is regenerated). Coach messages to a player who may be under 18 are emailed to it every time (not only the first unread), and both sides see a line saying so. Under 18 with none: both sides are asked for one. Only messages are copied, not updates or homework. `saveClientRecord` retries without the field when the rules don't know it yet (`emailNotSaved`), so profiles still save. Each copy uses the EmailJS quota.
 - **Coach picker** (`js/schedule.js` `drawCoachPick`): a family linked to several coaches gets a button each with the next open 1-on-1 time. Families still can't choose a coach they aren't linked to: only the admin assigns.
+
+## A soccer player's page on the Client Hub (2027-01-01)
+
+- **Who:** players with a soccer service and no training service (`isPlayerOnly`, `js/playerHome.js`, pure, `tests/playerHome.test.mjs`). Anyone who also runs or lifts keeps the usual hub. `arrangeForPlayer()` in `js/clientHub.js` sets `#hubBody.is-player` and runs again after a services change, either way.
+- **Tabs:** Overview / Messages / Sessions / Homework, with Workouts and Plan under More. The HTML keeps the usual order; the buttons move, so `?tab=` links are unchanged.
+- **Overview** (`js/playerHomeView.js`, `css/playerHome.css`): next session (until it ends) with what to know and Emergency, then anything in Needs attention the cards don't already say, the last two sessions (Wrap up when owed), and up to three homework items (new practice first). The stats strip, What's next, Recent activity and quick actions are hidden. About, Packages and the application sit on the Profile tab.
+- **Sessions tab, every client:** today's session is under Upcoming until its start time, then under To log.
+- Back goes to Players for a soccer coach.
