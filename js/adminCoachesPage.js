@@ -17,6 +17,8 @@ import { esc } from "./homeworkView.js";
 import { friendlyError, toast, sbChoose, sbConfirm } from "./ui.js";
 import { listMyClients, linkCoachAsClient } from "./coachAccess.js";
 import { listCamps, listActiveClients, saveCamp, endCamp, setCoachPlayers, campUnfinished } from "./camps.js";
+import { getCampInfo } from "./campInfo.js";
+import { infoError } from "./campInfoModel.js";
 import { campDates, campError, isOwnLink, offeredFor } from "./campModel.js";
 import { pickPlayers, campForm } from "./peoplePicker.js";
 import { hasSoccerService } from "./services.js";
@@ -88,11 +90,11 @@ function renderCamps(coaches, me) {
 
 async function editCamp(camp, coaches, me) {
     try {
-        const clients = await listActiveClients();
+        const [clients, info] = await Promise.all([listActiveClients(), camp?.id ? getCampInfo(camp.id).catch(() => null) : null]);
         const everyCoach = [{ uid: me.uid, name: "You", email: me.email || "", note: "Admin" }, ...coaches.map(c => ({ uid: c.uid, name: c.name, email: c.email, note: c.noRole ? "No role set yet" : scopeLabel(c.scope) }))];
         const keep = new Set(camp?.playerUids || []);
         const result = await campForm({
-            camp, coaches: everyCoach, players: clients.filter(c => keep.has(c.uid) || hasSoccerService(c.services)), check: campError,
+            camp, info, coaches: everyCoach, players: clients.filter(c => keep.has(c.uid) || hasSoccerService(c.services)), check: v => campError(v) || infoError(v),
             save: values => {
                 // The link shows the family the coach's real name, never "You".
                 const people = byUid(everyCoach.map(c => c.uid === me.uid ? { ...c, name: me.displayName || "Coach" } : c));

@@ -25,6 +25,8 @@ rules_version = '2';
 //                              campIds = only there because of a camp.
 //   camps/{id}                 A camp's coaches and players. Admin writes;
 //                              its coaches read.
+//   campInfo/{id}              A camp's details for its players (no player list).
+//                              Admin writes; its players and coaches read.
 //   sharedPlans/{clientUid}    Client's plan mirror; a linked coach can
 //                              read and edit it.
 //   wearableShares/{coach}_{client}  Client-controlled wearable sharing
@@ -434,6 +436,37 @@ service cloud.firestore {
       allow read: if isAdminCoach()
         || (isApprovedCoach() && request.auth.uid in resource.data.coachUids);
       allow create, update: if isAdminCoach() && validCamp(request.resource.data);
+      allow delete: if isAdminCoach();
+    }
+
+    // ---- Camp details for the players (2027-01-01, js/campInfo.js) ----
+    // What a camp's players may read: dates, time, field, each day's focus,
+    // what to bring. No player list, so one kid never sees another. The admin
+    // writes it; a player reads only the camp they are in (camps/{id}.playerUids,
+    // which only coaches can read), a camp's coaches read it too.
+    function validCampInfo(d) {
+      return d.keys().hasOnly(["name", "startDate", "endDate", "time", "place", "days", "bring", "note", "updatedAt"])
+        && d.keys().hasAll(["name", "startDate", "endDate", "time", "place", "days", "bring", "note", "updatedAt"])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.startDate is string && d.startDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && d.endDate is string && d.endDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && d.time is string && d.time.size() <= 80
+        && d.place is string && d.place.size() <= 160
+        && d.days is list && d.days.size() <= 10
+        && d.bring is list && d.bring.size() <= 20
+        && d.note is string && d.note.size() <= 400
+        && d.updatedAt == request.time;
+    }
+    function campOf(campId) {
+      return get(/databases/$(database)/documents/camps/$(campId)).data;
+    }
+    match /campInfo/{campId} {
+      allow get: if isAdminCoach()
+        || (signedIn() && exists(/databases/$(database)/documents/camps/$(campId))
+            && (request.auth.uid in campOf(campId).playerUids
+                || (isApprovedCoach() && request.auth.uid in campOf(campId).coachUids)));
+      allow list: if isAdminCoach();
+      allow create, update: if isAdminCoach() && validCampInfo(request.resource.data);
       allow delete: if isAdminCoach();
     }
 

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Camp | Southbound Coaching</title>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/clients.css">
+    <link rel="stylesheet" href="css/camp.css">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1c2834">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icons/favicon-32.png">
+
+    <!-- The app's look from the first frame (js/appLookBoot.js, css/skin.css). Keep these two lines last in <head>. -->
+    <script src="js/appLookBoot.js"></script>
+    <link rel="stylesheet" href="css/skin.css">
+</head>
+
+<body>
+
+    <div id="header"></div>
+
+    <main class="clients-page camp-page">
+
+        <section class="eos-today-hero">
+            <div>
+                <div class="eos-today-eyebrow">Soccer</div>
+                <h1>Your Camp</h1>
+                <p class="eos-today-phase">Where to be, when, and what to bring.</p>
+            </div>
+        </section>
+
+        <div id="campLoading" class="clients-card"><div class="sb-loading" role="status"><span class="sr-only">Loading…</span><span class="sb-skeleton" style="width:92%"></span><span class="sb-skeleton" style="width:76%"></span></div></div>
+        <div id="campList"></div>
+
+    </main>
+
+    <script src="js/loadHeader.js"></script>
+
+    <script type="module" src="js/icons.js"></script>
+    <script type="module" src="js/campPage.js"></script>
+
+    <script src="js/registerSW.js"></script>
+
+</body>
+
+</html>

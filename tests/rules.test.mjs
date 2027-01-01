@@ -2208,6 +2208,47 @@ test("camps: only the admin writes one, its own coaches read it, and the shape i
     await assertSucceeds(deleteDoc(at("coach")));
 });
 
+test("campInfo: a camp's players and coaches read its details, nobody else does, only the admin writes", async () => {
+    await seedScopedCoaches();
+    const info = (extra = {}) => ({ name: "Summer camp", startDate: "2027-07-27", endDate: "2027-07-29", time: "9 to 12", place: "Park", days: ["a", "b"], bring: ["Cleats"], note: "", updatedAt: serverTimestamp(), ...extra });
+    const at = who => doc(as(who), "campInfo/c1");
+    // Details without a camp behind them are unreadable to a player.
+    await assertSucceeds(setDoc(at("coach"), info()));
+    await assertFails(getDoc(at("kid")));
+    await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "camps/c1"), { name: "Summer camp", startDate: "2027-07-27", endDate: "2027-07-29", coachUids: ["soccerCoach"], playerUids: ["kid"] }); });
+    await assertSucceeds(getDoc(at("kid")));            // a player in the camp
+    await assertSucceeds(getDoc(at("soccerCoach")));     // a coach of the camp
+    await assertSucceeds(getDoc(at("coach")));           // the admin
+    await assertFails(getDoc(at("client")));             // a player not in it
+    await assertFails(getDoc(at("onlineCoach")));        // a coach not on it
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "campInfo/c1")));
+    await assertFails(getDocs(collection(as("kid"), "campInfo")));
+    await assertFails(getDocs(collection(as("soccerCoach"), "campInfo")));
+    await assertSucceeds(getDocs(collection(as("coach"), "campInfo")));
+    // Nobody but the admin writes or deletes.
+    await assertFails(setDoc(at("kid"), info()));
+    await assertFails(setDoc(at("soccerCoach"), info()));
+    await assertFails(updateDoc(at("soccerCoach"), { time: "noon", updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(at("kid")));
+    // The shape and limits.
+    await assertFails(setDoc(at("coach"), info({ name: "" })));
+    await assertFails(setDoc(at("coach"), info({ startDate: "July" })));
+    await assertFails(setDoc(at("coach"), info({ extra: 1 })));
+    await assertFails(setDoc(at("coach"), info({ playerUids: ["kid"] })));
+    await assertFails(setDoc(at("coach"), info({ time: "x".repeat(81) })));
+    await assertFails(setDoc(at("coach"), info({ place: "x".repeat(161) })));
+    await assertFails(setDoc(at("coach"), info({ note: "x".repeat(401) })));
+    await assertFails(setDoc(at("coach"), info({ days: Array(11).fill("a") })));
+    await assertFails(setDoc(at("coach"), info({ bring: Array(21).fill("a") })));
+    await assertFails(setDoc(at("coach"), info({ updatedAt: new Date() })));
+    // The fullest possible document saves.
+    await assertSucceeds(setDoc(at("coach"), info({ time: "x".repeat(80), place: "x".repeat(160), note: "x".repeat(400), days: Array(10).fill("x".repeat(120)), bring: Array(20).fill("x".repeat(60)) })));
+    // A player taken out of the camp stops reading it.
+    await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), "camps/c1"), { playerUids: [] }); });
+    await assertFails(getDoc(at("kid")));
+    await assertSucceeds(deleteDoc(at("coach")));
+});
+
 test("camps: a camp player is seen by the camp's coach, but their services and the link stay the admin's", async () => {
     await seedScopedCoaches();
     const at = who => doc(as(who), "coachLinks/soccerCoach_client");

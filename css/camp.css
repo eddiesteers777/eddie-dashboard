@@ -1,0 +1,14 @@
+/* Your Camp (camp.html, js/campPage.js). The panel is a .clients-card, so the app look (css/skin.css) dresses it. */
+.camp-page [hidden]{ display:none !important; }
+.cp-card{ margin:0 0 14px; }
+.cp-k{ font:600 11px var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
+.cp-card h2{ margin:6px 0 4px; font:800 28px/1.05 var(--font-display); text-transform:uppercase; letter-spacing:.01em; }
+.cp-card > p{ margin:0 0 6px; color:var(--sb-on-card-2,#B9C9D8); font-size:15px; }
+.cp-row{ display:flex; align-items:flex-start; gap:12px; padding:12px 0; border-top:1px solid rgba(238,243,247,.14); }
+.cp-row b{ flex:0 0 84px; padding-top:3px; font:600 11px var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--sb-on-card-3,#9DB0C2); }
+.cp-row > span{ flex:1; min-width:0; overflow-wrap:anywhere; }
+.cp-row a{ color:var(--gold); text-decoration:underline; }
+.cp-day{ display:block; padding:2px 0; } .cp-day em{ font-style:normal; font-weight:700; } .cp-day.is-today{ color:var(--gold); }
+.cp-bring{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
+.cp-bring li{ border:1px solid rgba(238,243,247,.25); border-radius:var(--sb-r-xs,8px); padding:8px 11px; font-size:14px; }
+@media (max-width:420px){ .cp-row{ flex-direction:column; gap:4px; } .cp-row b{ flex:none; } }

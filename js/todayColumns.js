@@ -13,7 +13,7 @@
                           reorders a client's sections, then applies again)
 ========================================== */
 
-export const MAIN_SECTIONS = Object.freeze(["todayHomework", "todayCard", "weekSection", "todayTiles"]);
+export const MAIN_SECTIONS = Object.freeze(["todayCamp", "todayHomework", "todayCard", "weekSection", "todayTiles"]);
 export const FULL_SECTIONS = Object.freeze(["todayTools"]);
 export const WIDE = "(min-width: 1024px)";
 

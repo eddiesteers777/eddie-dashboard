@@ -182,6 +182,7 @@ export const PAGE_REQUIRES = Object.freeze({
     "schedule.html": "sessions",
     "session-summaries.html": "sessions",
     "homework.html": "homework",
+    "camp.html": "homework",
     "checkin.html": "checkins",
     "updates.html": "updates",
     "messages.html": "updates",

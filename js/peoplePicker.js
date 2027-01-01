@@ -9,6 +9,7 @@
 import { esc } from "./homeworkView.js";
 import { serviceLabel } from "./services.js";
 import { friendlyError } from "./ui.js";
+import { toText } from "./campInfoModel.js";
 
 const servicesText = p => p.note || (p.services || []).map(serviceLabel).join(" · ") || "No services yet";
 
@@ -68,10 +69,17 @@ export function pickPlayers({ title, message, people, picked = [], save }) {
 }
 
 // The camp form. camp null = a new one. check(values) returns a problem in words, or "".
-export function campForm({ camp = null, coaches, players, check, save, end }) {
+export function campForm({ camp = null, info = null, coaches, players, check, save, end }) {
     const pickedCoaches = new Set(camp?.coachUids || []), pickedPlayers = new Set(camp?.playerUids || []);
     const body = `<label class="pp-field"><span>Camp name</span><input class="sb-dialog-input" name="name" maxlength="80" autocomplete="off" value="${esc(camp?.name || "")}" placeholder="e.g. Summer camp"></label>
         <div class="pp-dates"><label class="pp-field"><span>First day</span><input class="sb-dialog-input" type="date" name="startDate" value="${esc(camp?.startDate || "")}"></label><label class="pp-field"><span>Last day</span><input class="sb-dialog-input" type="date" name="endDate" value="${esc(camp?.endDate || "")}"></label></div>
+        <fieldset class="pp-info"><legend>What players see</legend>
+        <p class="pp-hint">Players in this camp read this on their Today. Leave a box empty and it is left out.</p>
+        <label class="pp-field"><span>Time</span><input class="sb-dialog-input" name="time" maxlength="80" autocomplete="off" value="${esc(info?.time || "")}" placeholder="e.g. 9:00 to 12:00 each day"></label>
+        <label class="pp-field"><span>Field</span><input class="sb-dialog-input" name="place" maxlength="160" autocomplete="off" value="${esc(info?.place || "")}" placeholder="Name and town"></label>
+        <label class="pp-field"><span>Each day's focus (one line per day)</span><textarea class="sb-dialog-input" name="days" rows="3" placeholder="Day 1 line, then Day 2 line...">${esc(toText(info?.days))}</textarea></label>
+        <label class="pp-field"><span>What to bring (one per line)</span><textarea class="sb-dialog-input" name="bring" rows="4" placeholder="One item per line">${esc(toText(info?.bring))}</textarea></label>
+        <label class="pp-field"><span>Note for players</span><textarea class="sb-dialog-input" name="note" rows="2" maxlength="400">${esc(info?.note || "")}</textarea></label></fieldset>
         <div data-coaches></div><div data-people></div>`;
     return openForm({
         title: camp ? "Edit camp" : "New camp", message: "Each coach you tick sees every player you tick, until you end the camp.",
@@ -82,7 +90,8 @@ export function campForm({ camp = null, coaches, players, check, save, end }) {
         d.querySelector("form").onsubmit = e => {
             e.preventDefault();
             const f = new FormData(e.target);
-            const values = { name: String(f.get("name") || ""), startDate: String(f.get("startDate") || ""), endDate: String(f.get("endDate") || ""), coachUids: [...pickedCoaches], playerUids: [...pickedPlayers] };
+            const values = { name: String(f.get("name") || ""), startDate: String(f.get("startDate") || ""), endDate: String(f.get("endDate") || ""), coachUids: [...pickedCoaches], playerUids: [...pickedPlayers],
+                time: String(f.get("time") || ""), place: String(f.get("place") || ""), days: String(f.get("days") || ""), bring: String(f.get("bring") || ""), note: String(f.get("note") || "") };
             const problem = check(values);
             if (problem) { fail(problem); return; }
             run(() => save(values), "save the camp");

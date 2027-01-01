@@ -1169,3 +1169,7 @@ Step 5 of the coach audit: emergency info, session count for pay, a parent's ema
 ## 2027-01-01: a soccer player's page opens on the next session (on the branch, waits for "push it", no rules change)
 
 Eddie picked mock-up B. Client Hub for soccer-only players: next session, last session, homework; Sessions and Homework in the tab row. Also fixed: today's session showed as "To log" before it started, and an open homework row closed by itself when the drill list arrived. Checked in a browser with fake data (phone light and night, empty, computer, a player who also runs, axe). Not checked: a real iPhone, the live database.
+
+## 2027-01-01: camp details for players (on the branch, waits for "push it"; RULES PASTE NEEDED)
+
+Player audit finding #1: a camp kid saw nothing about the camp. Option C built: Today line + Camp page + "What players see" fields on the camp form. New collection `campInfo` (rules). Tested: unit 6, rules emulator 108/108 (new test: player in camp reads, other player/coach/signed-out fail, admin-only writes, limits, fullest document, player removed from camp loses access), static 1841. Browser (faked Firebase): Today line, Camp page, "details on the way" state, no camp, camp form, phone 390 and desktop 1280, no page errors or sideways scroll. Not run: smoke, axe, a real iPhone, real data.

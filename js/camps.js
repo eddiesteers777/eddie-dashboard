@@ -11,6 +11,7 @@ import { db } from "./firebase.js";
 import { collection, deleteDoc, deleteField, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { waitForUser } from "./auth.js";
 import { assignChanges, campChanges, linkIdOf } from "./campModel.js";
+import { saveCampInfo, deleteCampInfo } from "./campInfo.js";
 
 const list = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
 const linksOf = async (field, op, value) => list(await getDocs(query(collection(db, "coachLinks"), where(field, op, value))));
@@ -72,6 +73,7 @@ export async function saveCamp(campId, values, coaches, clients) {
         coachUids: [...values.coachUids], playerUids: [...values.playerUids]
     };
     await setDoc(ref, { ...camp, updatedAt: serverTimestamp() });
+    await saveCampInfo(ref.id, values);
     const failed = await applyLinks(campChanges(ref.id, camp, await campLinks(ref.id, camp.coachUids)), coaches, clients);
     return { id: ref.id, failed };
 }
@@ -87,6 +89,7 @@ export async function endCamp(camp) {
     const failed = await applyLinks(campChanges(camp.id, null, await linksOf("campIds", "array-contains", camp.id)), new Map(), new Map());
     if (failed) throw new Error("camp-links-left");
     await deleteDoc(doc(db, "camps", camp.id));
+    await deleteCampInfo(camp.id).catch(() => {});
 }
 
 // Sets a coach's own players. Returns how many didn't go through.

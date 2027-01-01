@@ -760,3 +760,6 @@ a.ac-card:hover{ border-color:var(--primary); }
 .ac-camp{ width:100%; text-align:left; color:var(--text); font:inherit; cursor:pointer; } .ac-camp:hover{ border-color:var(--primary); }
 .sb-sec-row .sb-btn{ flex:none; min-height:44px; }
 .pp-dialog .sb-dialog-title{ outline:none; }
+.pp-info{ border:1px solid rgba(127,150,170,.35); border-radius:var(--sb-r-xs,8px); padding:10px 12px 12px; margin:10px 0; display:grid; gap:10px; min-width:0; }
+.pp-info legend{ font-size:15px; font-weight:600; padding:0 6px; } .pp-hint{ margin:0; font-size:13px; opacity:.8; }
+.pp-info textarea{ resize:vertical; font:inherit; }

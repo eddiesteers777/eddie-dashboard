@@ -110,6 +110,7 @@ const PAGE_TAB = {
     "prayer.html": "habits",
     "bible.html": "habits",
     "homework.html": "homework",
+    "camp.html": "homework",
     "nutrition.html": "health",
     "fueling.html": "health",
     "analytics.html": "more",

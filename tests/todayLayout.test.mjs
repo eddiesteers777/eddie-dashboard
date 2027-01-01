@@ -13,7 +13,7 @@ test("running client: Today, the week, then the coach, then the rest", () => {
 });
 
 test("soccer client: homework, then sessions, no readiness, no nutrition", () => {
-    assert.deepEqual(shown(who(["soccer_1on1"])), ["todayHomework", "todayCard", "weekSection", "coachCardSection", "profileCheck", "todayHabits", "clientPackageSection", "todayTools"]);
+    assert.deepEqual(shown(who(["soccer_1on1"])), ["todayCamp", "todayHomework", "todayCard", "weekSection", "coachCardSection", "profileCheck", "todayHabits", "clientPackageSection", "todayTools"]);
     assert.deepEqual(shown(who(["soccer_group"], "active", true)), shown(who(["soccer_1on1"])), "a coach plan doesn't add nutrition or readiness");
 });
 

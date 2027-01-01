@@ -1093,3 +1093,15 @@ body.page-today .eos-today-hero > div:first-child{flex:1 1 0}
 /* The phone layout strips today cards bare; this one keeps its card. */
 html body #todayHomework:not(.thw-off){ padding:16px 18px !important; margin:0 0 18px !important; border-radius:var(--sb-r-lg,18px) !important; }
 .thw-main p a{ white-space:nowrap; }
+
+/* Your camp, on a player's Today (js/todayCamp.js) */
+.tcamp-off{ display:none !important; }
+.tcamp{ display:flex; align-items:center; gap:14px; }
+.tcamp-main{ flex:1; min-width:0; }
+.tcamp-main h2{ margin:5px 0 4px; font:800 24px/1 var(--font-display); text-transform:uppercase; letter-spacing:.01em; }
+.tcamp-main p{ margin:0; color:var(--text-secondary); font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+.tcamp-k{ font:600 11px var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
+.tcamp .sb-btn{ flex:0 0 auto; min-height:46px; }
+.today-col > .tcamp-off{ display:none !important; }
+/* The phone layout strips today cards bare; this one keeps its card. */
+html body #todayCamp:not(.tcamp-off){ padding:16px 18px !important; margin:0 0 18px !important; border-radius:var(--sb-r-lg,18px) !important; }
