@@ -1,4 +1,7 @@
 {
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
   "permissions": {
     "allow": [
       "Bash(git checkout main)",
@@ -16,7 +19,7 @@
     }
   },
   "enabledPlugins": {
-    "auto-model@southbound-tools": true,
+    "auto-model@southbound-tools": false,
     "prompt-coach@southbound-tools": true,
     "brainstorm@southbound-tools": true
   },
