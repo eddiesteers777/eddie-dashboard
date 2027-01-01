@@ -1169,3 +1169,7 @@ Step 5 of the coach audit: emergency info, session count for pay, a parent's ema
 ## 2027-01-01: a soccer player's page opens on the next session (on the branch, waits for "push it", no rules change)
 
 Eddie picked mock-up B. Client Hub for soccer-only players: next session, last session, homework; Sessions and Homework in the tab row. Also fixed: today's session showed as "To log" before it started, and an open homework row closed by itself when the drill list arrived. Checked in a browser with fake data (phone light and night, empty, computer, a player who also runs, axe). Not checked: a real iPhone, the live database.
+
+## 2027-01-01: soccer-only players start with kid habits (on the branch, waits for "push it", no rules change)
+
+Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved lists and accounts with old check-offs keep what they have. Checked in the fake browser at 390px; static tests 1842 pass. Not run: rules tests, smoke, a11y, real iPhone.

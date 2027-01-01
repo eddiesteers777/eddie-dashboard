@@ -10,11 +10,10 @@
 import { icon } from "./icons.js";
 import { storedIcon, habitIconId } from "./habitIconSet.js";
 import { habitIconHtml, attachIconSuggestions, iconForNewHabit, pickHabitIcon, useLineIcons } from "./habitIconPicker.js";
-import { showsPersonalPlan } from "./role.js";
+import { myHabits } from "./role.js";
 import { faithKind } from "./faithSheets.js";
 import { celebrateHabit, weekDots } from "./celebrate.js";
 import { dayComplete as dayCompleteOn } from "./todayCues.js";
-import { COACH_HABITS, CLIENT_HABITS } from "./habitDefaults.js";
 import { habitStreak, streakAtRisk, weekBar, recentCompletionPct as completionPct, ringValues } from "./habitProgress.js";
 
 // The Habits page draws line icons, like the rest of the app (Today and 75-Day keep the drawn tiles).
@@ -35,11 +34,6 @@ function habitLabel(h) {
 function habitIcon(h, options) {
     return habitIconHtml(h, options);
 }
-
-// The starting lists live in js/habitDefaults.js (shared with Today's
-// habit row). Copies: the page edits habits in place (rename, icon) and
-// the shared lists are frozen.
-const DEFAULT_HABITS = (showsPersonalPlan() ? COACH_HABITS : CLIENT_HABITS).map(h => ({ ...h }));
 
 let habits = [];
 let entries = {};
@@ -102,12 +96,9 @@ function escapeHtml(value) {
 ========================================== */
 
 function loadData() {
-    try {
-        const h = localStorage.getItem("habits");
-        habits = h ? JSON.parse(h) : DEFAULT_HABITS.map(x => ({ ...x }));
-    } catch {
-        habits = DEFAULT_HABITS.map(x => ({ ...x }));
-    }
+    // Saved, else the account's starting list (js/role.js). A fresh copy each
+    // time: the page edits habits in place.
+    habits = myHabits();
 
     try {
         const e = localStorage.getItem("entries");
@@ -681,3 +672,7 @@ import("./cloudSync.js").then(({ initCloudSync }) => {
         renderAll();
     });
 }).catch(() => {});
+
+// The profile can arrive after the first draw (a player just approved): the
+// starting list depends on it.
+window.addEventListener("sb:access", () => { loadData(); renderAll(); });

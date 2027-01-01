@@ -309,6 +309,7 @@ fetch("components/header.html")
                 const { getNavAccess, applyNavAccess, pageAllowed, homeInstead, meets } = await import("./navAccess.js");
                 const access = await getNavAccess();
                 applyNavAccess(document, access);
+                window.dispatchEvent(new CustomEvent("sb:access"));
                 if (access.source !== "fallback") import("./account.js").then(m => m.paintRole(access.isCoach ? "coach" : "client")).catch(() => {});
                 // Coaches: open each client's next week of their plan when it's due
                 // (clients see this week and next; js/planRelease.js, once a day).

@@ -12,13 +12,13 @@
 ========================================== */
 
 import { readWater, addWater, undoLast, paceOz, nextTip, nutritionKey, minutesOf, clock, DAY_START, DAY_END } from "./waterModel.js";
-import { habitList, dayKey, doneOn } from "./habitDefaults.js";
+import { dayKey, doneOn, PLAYER_WATER_OZ } from "./habitDefaults.js";
 import { habitStreak, dayComplete } from "./todayCues.js";
 import { tideY, layoutFor, countCaption, paceMessage, finaleSummary, paceTag } from "./waterTide.js";
 import { createSea } from "./waterSea.js";
 import { PRESETS_KEY, allPresets, addCustom, removeCustom } from "./waterPresets.js";
 import { soundOn, setSoundOn, primeSound, playPour, playChime } from "./waterSound.js";
-import { showsPersonalPlan } from "./role.js";
+import { myHabits, onPlayerHabits } from "./role.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const read = (key, fallback) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
@@ -40,6 +40,7 @@ export async function waterGoal() {
             const { profileFromPlans } = await import("./workoutFuel.js");
             bodyWeightLb = Number(profileFromPlans(Array.isArray(plans) ? plans : [], profile).bodyWeight) || null;
         }
+        if (onPlayerHabits() && !read("nutrition-goals", null)) return PLAYER_WATER_OZ;
         return goals.resolveGoals(read("nutrition-goals", null), { isCoach, bodyWeightLb }).goals.water || 100;
     } catch { return 100; }
 }
@@ -231,7 +232,7 @@ export async function openWaterSheet({ date = new Date(), habit = null, onChange
         onChange?.();
         if (crossing && habit) {
             // The finale is the celebration here. A finished day gets its Day complete card when this screen closes.
-            const habits = habitList(read("habits", null), showsPersonalPlan());
+            const habits = myHabits();
             crossedAllDone = doneOn(entriesNow(), dkey, habits) === habits.length ? { count: habits.length } : null;
         }
     }
@@ -307,7 +308,7 @@ export async function openWaterSheet({ date = new Date(), habit = null, onChange
         dlg.remove(); opener?.focus?.();
         if (crossedAllDone && habit && readWater(read(key, null) || {}).total >= goal) {
             const mod = await celebrate;
-            mod?.celebrateHabit?.(habit, { allDone: true, count: crossedAllDone.count, streak: habitStreak(entriesNow(), habitList(read("habits", null), showsPersonalPlan()), dkey), days: mod.weekDots(dkey, k => dayComplete(entriesNow(), k, habitList(read("habits", null), showsPersonalPlan()))) });
+            mod?.celebrateHabit?.(habit, { allDone: true, count: crossedAllDone.count, streak: habitStreak(entriesNow(), myHabits(), dkey), days: mod.weekDots(dkey, k => dayComplete(entriesNow(), k, myHabits())) });
         }
     });
 

@@ -13,6 +13,8 @@
    Unknown (never signed in here) counts as "not a coach".
 ========================================== */
 
+import { habitList, startsAsPlayer } from "./habitDefaults.js";
+
 const KEY = "sb-account-role";
 
 export function cachedRole() {
@@ -59,4 +61,18 @@ export function alsoClient() {
 // Whether a client page shows this account its own things.
 export function hasClientSide() {
     return cachedRole() !== "coach" || alsoClient();
+}
+
+const stored = (key, fallback) => {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+};
+
+// Whether this account is on the soccer player's starting habits.
+export function onPlayerHabits() {
+    return !showsPersonalPlan() && startsAsPlayer(stored("sb-nav-access", null), stored("entries", {}));
+}
+
+// This account's habit list, as every page should read it.
+export function myHabits() {
+    return habitList(stored("habits", null), showsPersonalPlan(), onPlayerHabits());
 }

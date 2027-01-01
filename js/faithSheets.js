@@ -10,8 +10,8 @@
    Mock-ups: project files prayer-bible-habits/.
 ========================================== */
 
-import { habitList, dayKey, doneOn } from "./habitDefaults.js";
-import { showsPersonalPlan } from "./role.js";
+import { dayKey, doneOn } from "./habitDefaults.js";
+import { myHabits } from "./role.js";
 import { habitStreak, dayComplete } from "./todayCues.js";
 import * as P from "./prayerModel.js";
 import * as B from "./biblePlan.js";
@@ -52,7 +52,7 @@ function setTick(habit, day, on) {
 }
 
 async function celebrate(habit, day) {
-    const habits = habitList(read("habits", null), showsPersonalPlan());
+    const habits = myHabits();
     const entries = read("entries", {}) || {};
     const done = doneOn(entries, day, habits), allDone = done === habits.length;
     try {
