@@ -1,7 +1,7 @@
 // Unit tests for the shared habit lists and check-offs (js/habitDefaults.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COACH_HABITS, CLIENT_HABITS, habitList, dayKey, toggleEntry, doneOn } from "../js/habitDefaults.js";
+import { COACH_HABITS, CLIENT_HABITS, PLAYER_HABITS, startsAsPlayer, habitList, dayKey, toggleEntry, doneOn } from "../js/habitDefaults.js";
 
 test("starting lists: the coach's h1-h10, clients' c1-c5; a saved list always wins", () => {
     assert.deepEqual(habitList(null, true).map(h => h.id), COACH_HABITS.map(h => h.id));
@@ -33,4 +33,18 @@ test("done count only counts habits still on the list", () => {
     const habits = [{ id: "c1" }, { id: "c2" }];
     assert.equal(doneOn({ "2026-10-14": { c1: true, gone: true } }, "2026-10-14", habits), 1);
     assert.equal(doneOn({}, "2026-10-14", habits), 0);
+});
+
+test("a soccer-only player starts on the player list; used lists never switch", () => {
+    const player = { isCoach: false, hasSoccerAccess: true, hasTrainingAccess: false };
+    assert.equal(startsAsPlayer(player, {}), true);
+    assert.equal(habitList(null, false, true)[0].id, "k1");
+    assert.ok(!PLAYER_HABITS.some(h => /protein|7\+/i.test(h.name)));
+    assert.equal(startsAsPlayer({ ...player, hasTrainingAccess: true }, {}), false, "a runner who plays soccer");
+    assert.equal(startsAsPlayer({ ...player, isCoach: true }, {}), false);
+    assert.equal(startsAsPlayer(null, {}), false);
+    assert.equal(startsAsPlayer(player, { "2026-12-01": { c1: true } }), false, "already ticked the old list");
+    assert.equal(startsAsPlayer({ ...player, hasTrainingAccess: true }, { "2027-01-02": { k1: true } }), true, "keeps the player list");
+    const saved = [{ id: "x", name: "Mine" }];
+    assert.equal(habitList(saved, false, true), saved);
 });

@@ -1,6 +1,6 @@
 /* Shared small helpers for the Prayer and Bible pages (js/prayerPage.js, js/biblePage.js, js/faithCard.js). */
-import { habitList, dayKey } from "./habitDefaults.js";
-import { showsPersonalPlan } from "./role.js";
+import { dayKey } from "./habitDefaults.js";
+import { myHabits } from "./role.js";
 import { findPrayerHabit, findBibleHabit } from "./faithSheets.js";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -16,7 +16,7 @@ export function save(key, value) {
     return true;
 }
 
-export const habits = () => habitList(read("habits", null), showsPersonalPlan());
+export const habits = () => myHabits();
 export const prayerHabit = () => findPrayerHabit(habits());
 export const bibleHabit = () => findBibleHabit(habits());
 

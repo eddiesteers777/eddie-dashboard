@@ -1173,3 +1173,6 @@ Eddie picked mock-up B. Client Hub for soccer-only players: next session, last s
 ## 2027-01-01: camp details for players (on the branch, waits for "push it"; RULES PASTE NEEDED)
 
 Player audit finding #1: a camp kid saw nothing about the camp. Option C built: Today line + Camp page + "What players see" fields on the camp form. New collection `campInfo` (rules). Tested: unit 6, rules emulator 108/108 (new test: player in camp reads, other player/coach/signed-out fail, admin-only writes, limits, fullest document, player removed from camp loses access), static 1841. Browser (faked Firebase): Today line, Camp page, "details on the way" state, no camp, camp form, phone 390 and desktop 1280, no page errors or sideways scroll. Not run: smoke, axe, a real iPhone, real data.
+## 2027-01-01: soccer-only players start with kid habits (on the branch, waits for "push it", no rules change)
+
+Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved lists and accounts with old check-offs keep what they have. Checked in the fake browser at 390px; static tests 1842 pass. Not run: rules tests, smoke, a11y, real iPhone.

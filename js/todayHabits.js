@@ -8,9 +8,9 @@
    Fires "sb:habits-changed" so Today's streak box redraws.
 ========================================== */
 
-import { habitList, dayKey, toggleEntry, doneOn } from "./habitDefaults.js";
+import { dayKey, toggleEntry, doneOn } from "./habitDefaults.js";
 import { habitIconHtml } from "./habitIconPicker.js";
-import { showsPersonalPlan } from "./role.js";
+import { myHabits } from "./role.js";
 import { icon } from "./icons.js";
 import { celebrateHabit, weekDots } from "./celebrate.js";
 import { streakAtRisk, habitStreak, dayComplete } from "./todayCues.js";
@@ -22,7 +22,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const read = (key, fallback) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
 
 function render(el, justOn = null) {
-    const habits = habitList(read("habits", null), showsPersonalPlan());
+    const habits = myHabits();
     const entries = read("entries", {});
     const day = dayKey();
     const done = doneOn(entries, day, habits);
@@ -61,7 +61,7 @@ function init() {
         // keyboard ring (a box around the whole button) after every tap.
         const keepFocus = btn.matches(":focus-visible");
         // The Water goal opens the water sheet; it ticks itself when the goal is reached.
-        const waterHabit = findWaterHabit(habitList(read("habits", null), showsPersonalPlan()));
+        const waterHabit = findWaterHabit(myHabits());
         if (waterHabit && waterHabit.id === btn.dataset.habit) {
             import("./waterSheet.js").then(m => m.openWaterSheet({
                 habit: waterHabit,
@@ -70,9 +70,9 @@ function init() {
             return;
         }
         // Prayer and Bible open their own sheet; the habit ticks itself when everything on it is checked.
-        const faith = faithKind(habitList(read("habits", null), showsPersonalPlan()), btn.dataset.habit);
+        const faith = faithKind(myHabits(), btn.dataset.habit);
         if (faith) {
-            const faithHabit = habitList(read("habits", null), showsPersonalPlan()).find(h => h.id === btn.dataset.habit);
+            const faithHabit = myHabits().find(h => h.id === btn.dataset.habit);
             import("./faithSheets.js").then(m => (faith === "prayer" ? m.openPrayerSheet : m.openBibleSheet)({
                 habit: faithHabit,
                 onChange: () => { render(el); window.dispatchEvent(new CustomEvent("sb:habits-changed")); }
@@ -89,7 +89,7 @@ function init() {
         // Just checked off (not undone): the tick is the reward (css .just-on, a tiny buzz). Only the day's last habit
         // opens the full-screen Day complete moment (js/celebrate.js).
         if (ticked) {
-            const habits = habitList(read("habits", null), showsPersonalPlan());
+            const habits = myHabits();
             const habit = habits.find(h => h.id === btn.dataset.habit);
             if (habit) {
                 const allDone = doneOn(next, dayKey(), habits) === habits.length;
@@ -101,6 +101,8 @@ function init() {
     // Another device's check-offs arrive through cloud sync on the next load;
     // coming back to the page redraws from what's stored now.
     window.addEventListener("pageshow", () => render(el));
+    // The profile can arrive after the first draw (a player just approved).
+    window.addEventListener("sb:access", () => render(el));
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
