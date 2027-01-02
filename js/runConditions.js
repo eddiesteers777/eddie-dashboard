@@ -6,7 +6,8 @@
    (up to three), saved as result.conditions: ["hot", "windy"].
 
    Tags, not an automatic forecast on purpose: Southbound never has a run's
-   location (and never stores GPS), and a lookup would send where they run
+   location (and never stores GPS; the one exception is the device-only
+   start points in js/yearCoords.js), and a lookup would send where they run
    to a weather service. Idea from OpenAthlete's weather on activities
    (AGPL-3.0); original code. No DOM or storage. Unit-tested in
    tests/runConditions.test.mjs.

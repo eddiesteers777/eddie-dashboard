@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>Year in sports | Southbound Coaching</title>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/yearSports.css">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1c2834">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icons/favicon-32.png">
+
+    <!-- The app's look from the first frame (js/appLookBoot.js, css/skin.css). Keep these two lines last in <head>. -->
+    <script src="js/appLookBoot.js"></script>
+    <link rel="stylesheet" href="css/skin.css">
+</head>
+
+<body>
+    <div id="header"></div>
+
+    <main class="container ys-page">
+
+        <section class="eos-today-hero">
+            <div>
+                <div class="eos-today-eyebrow">Your Progress</div>
+                <h1>Year in sports</h1>
+                <p class="eos-today-phase">Every outdoor workout, from the whole planet down to the spot you started.</p>
+            </div>
+        </section>
+
+        <div class="ys-year-tabs" id="ysYears" role="group" aria-label="Year"></div>
+
+        <div class="ys-numbers" id="ysNumbers"></div>
+
+        <div class="ys-hero-actions">
+            <button type="button" class="sb-btn sb-btn-primary" id="ysOpen" hidden>Open the globe</button>
+        </div>
+
+        <div class="ys-state sb-wait" id="ysState" aria-live="polite"></div>
+
+        <section class="ys-keep" id="ysPlacesWrap" hidden>
+            <h2>Where you ran</h2>
+            <div class="ys-placelist" id="ysPlaces"></div>
+        </section>
+
+        <section class="ys-keep" id="ysKeep" hidden>
+            <h2>Kept on this phone</h2>
+            <p>The map is drawn on your phone from data that ships with the app. No map service is asked where you ran. The start point of each outdoor workout (about a city block of precision) stays on this phone only: it is not saved to your account, not shared with a coach, and removed when you sign out.</p>
+            <button type="button" class="sb-btn sb-btn-secondary" id="ysForget">Remove saved places</button>
+        </section>
+
+    </main>
+
+    <!-- The globe: opens over the app (js/yearSports.js). Every class and id starts with ys- on purpose. -->
+    <div id="ys-root" role="dialog" aria-modal="true" aria-label="Year in sports globe" hidden>
+        <div id="ys-stage">
+            <canvas id="ys-stars" aria-hidden="true"></canvas>
+            <div id="ys-map" role="application" aria-label="Map of where you trained this year"></div>
+            <div id="ys-labels" aria-hidden="true"></div>
+        </div>
+
+        <div id="ys-top">
+            <div id="ys-brand">
+                <button class="ys-roundbtn" id="ys-close" type="button" aria-label="Close the globe"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <img src="brand/sb-mark.svg" alt="" width="34" height="22">
+                <b>Year in sports</b>
+            </div>
+            <div class="ys-tools">
+                <button class="ys-roundbtn" id="ys-btnGlobe" type="button" aria-label="Back out to the globe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+                <button class="ys-roundbtn" id="ys-btnTerrain" type="button" aria-label="Terrain shading" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 19l6-10 4 6 2-3 6 7z"/></svg></button>
+            </div>
+        </div>
+
+        <div id="ys-hud" aria-live="polite"><div class="ys-m" id="ys-hudM">Jan</div><div class="ys-s" id="ys-hudS"></div></div>
+
+        <div id="ys-intro">
+            <small>Southbound · Your year</small>
+            <h1>On the<br>map</h1>
+            <p id="ys-introP">Every outdoor workout, from the whole planet down to the spot you started.</p>
+        </div>
+        <button id="ys-skip" type="button">Skip</button>
+
+        <section id="ys-sheet" data-s="peek" aria-label="Year summary">
+            <div id="ys-grab" role="button" tabindex="0" aria-label="Open or close the summary"><i></i></div>
+            <div id="ys-sheetBody">
+                <div class="ys-stats" id="ys-stats"></div>
+                <p class="ys-note" id="ys-statNote"></p>
+                <div class="ys-months" id="ys-months" role="group" aria-label="Filter by month"></div>
+                <div class="ys-row">
+                    <div class="ys-chips" id="ys-chips" role="group" aria-label="Filter by sport"></div>
+                    <button class="ys-play" id="ys-play" type="button"><svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>Play the year</button>
+                </div>
+                <h2>Where you ran</h2>
+                <div class="ys-places" id="ys-places"></div>
+                <h2>The year in a line</h2>
+                <div class="ys-hl" id="ys-hl"></div>
+                <h2>Every day</h2>
+                <p class="ys-note" style="margin-top:6px">Each square is a day. Gold means you trained. Tap one to see where.</p>
+                <div class="ys-cal" id="ys-cal" role="group" aria-label="Days you trained"></div>
+                <div class="ys-calm" id="ys-calm" aria-hidden="true"></div>
+                <h2>When you start</h2>
+                <div class="ys-hours" id="ys-hours" aria-hidden="true"></div>
+                <p class="ys-note" id="ys-hoursNote"></p>
+                <h2>By sport</h2>
+                <div class="ys-sports" id="ys-sports"></div>
+                <div class="ys-priv"><b>Drawn on this device.</b> The globe, borders and shading ship with the app. No map server is asked where you ran, and pins are the start point of each workout (about a city block of precision).</div>
+            </div>
+        </section>
+
+        <aside id="ys-card" aria-live="polite">
+            <header><div class="ys-t"><div class="ys-kick" id="ys-cardK"></div><h3 id="ys-cardT"></h3><div class="ys-sub" id="ys-cardS"></div></div>
+                <button id="ys-cardX" type="button" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15"/></svg></button></header>
+            <div id="ys-runs"></div>
+        </aside>
+    </div>
+
+    <script src="js/loadHeader.js"></script>
+    <script type="module" src="js/yearSports.js"></script>
+    <script src="js/registerSW.js"></script>
+
+</body>
+</html>

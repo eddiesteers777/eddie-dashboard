@@ -49,6 +49,12 @@ export function precacheFiles() {
         ...list("vendor/leaflet/images", ".png"),
         // SortableJS, drag to reorder in Run practice (MIT, vendor/sortable/LICENSE.txt).
         ...list("vendor/sortable", ".js")
+        // Not here on purpose (Year in sports): vendor/maplibre (about 1 MB) and data/yearmap (about 2.4 MB of
+        // bundled map data). Only a few people open that page, so every phone does not download 3.4 MB
+        // up front. sw.js already keeps any other same-origin file the first time it is fetched
+        // (networkFirst into sb-runtime; images staleWhileRevalidate), so after one visit with a
+        // signal the globe works offline too. Its own small files (year-sports.html, js/year*.js,
+        // css/yearSports.css) ARE precached above with every other page, script and stylesheet.
     ].sort();
 }
 

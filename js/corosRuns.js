@@ -14,6 +14,7 @@
 ========================================== */
 
 import { unwrapResult, findRecords, normalizeActivity } from "./corosParse.js";
+import { coordsFromRecords, rememberCoords, stripLocation } from "./yearCoords.js";
 import { HISTORY_KEY, emptyHistory, mergeRuns, markCovered, windowsToFetch, isoDate } from "./corosHistory.js";
 
 const CHECKED_KEY = "sb-coros-runs-checked";
@@ -28,29 +29,41 @@ function formatCorosDate(date) {
     return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
 }
 
+export const RUN_CODES = [100, 101, 102, 103];
+// Year in sports: runs, hike 104, climb 105, cycling 200-204, open-water swim 301, gym/cardio 400,
+// strength 402, walk 900, ball sports 1000-1006. (Code meanings beyond runs are from COROS's docs, unverified live.)
+export const ALL_SPORT_CODES = [100, 101, 102, 103, 104, 105, 200, 201, 202, 203, 204, 300, 301, 400, 402, 900, 1000, 1001, 1002, 1003, 1004, 1005, 1006];
+
 /** querySportRecords' arguments for a date range, only the ones its schema takes. */
-export function buildArgs(toolDefinition, start, end) {
+export function buildArgs(toolDefinition, start, end, sportCodes = RUN_CODES) {
     const schema = toolDefinition?.inputSchema || {};
     const args = {};
     if (supported(schema, "startDate")) args.startDate = formatCorosDate(start);
     if (supported(schema, "endDate")) args.endDate = formatCorosDate(end);
-    // Outdoor, indoor, trail and track runs.
-    if (supported(schema, "sportTypeCodes")) args.sportTypeCodes = [100, 101, 102, 103];
+    // Default: outdoor, indoor, trail and track runs. Year in sports passes ALL_SPORT_CODES.
+    if (supported(schema, "sportTypeCodes")) args.sportTypeCodes = sportCodes;
     if (supported(schema, "timezone")) args.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (supported(schema, "limit")) args.limit = 20;
     return args;
 }
 
 // Every run in one plain shape (meters, seconds, ISO start) for every page.
+// Start coordinates go to the device-only store (js/yearCoords.js) and are taken off the records, so
+// they can't reach the synced history or the synced COROS snapshot.
 export function parseRecords(result) {
-    return findRecords(unwrapResult(result)).map(normalizeActivity);
+    const raw = findRecords(unwrapResult(result));
+    rememberCoords(coordsFromRecords(raw));
+    return raw.map(r => normalizeActivity(stripLocation(r)));
 }
+
+/** Same records, location fields kept: only for the Year in sports refresh (js/yearSportsData.js), which saves them on the device. */
+export const parseRecordsWithLocation = result => findRecords(unwrapResult(result)).map(normalizeActivity);
 
 const dayOf = iso => new Date(`${iso}T12:00:00`);
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch { return fallback; } };
 
 // The run tool's description, remembered for this visit (one tools/list per session).
-async function sportTool(mcpRequest) {
+export async function sportTool(mcpRequest) {
     try { const t = JSON.parse(sessionStorage.getItem(TOOL_KEY) || "null"); if (t?.name) return t; } catch {}
     const tools = (await mcpRequest("tools/list"))?.tools || [];
     const t = tools.find(x => x?.name === "querySportRecords");

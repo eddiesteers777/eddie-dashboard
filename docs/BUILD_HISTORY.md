@@ -1204,3 +1204,8 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 ## 2027-01-02: walkthrough video on Get the App (branch claude/install-video, draft, not merged)
 - A drawn phone plays the install taps beside lit-up steps (iOS 27, iOS 26, Android). The iOS 27 screens were measured from a real iPhone recording; the iOS 26 menu, the Home Screen after Add and the Android screens are simplified.
 - Tested in a browser at 320, 390, 768 and 1280px: each walk played start to finish with every tap on its button, no sideways scroll, no errors, 44px controls, reduced motion stays still, Safari 18 keeps the written guide. `tests/installWalkthrough.test.mjs`. Not tested on a real phone.
+
+## 2027-01-02: Year in sports globe (branch claude/year-in-sports-globe, not merged)
+- A new page, `year-sports.html`: a MapLibre globe of where the year's runs started, clustering pins and zooming to streets, drawn from bundled public-domain map data (`data/yearmap/`, Natural Earth plus AWS terrain hillshade) with no tile server. Start points (about 100 m) are kept only on the device in `coros-run-coords`; this is the single GPS exception, cleared at sign-out and by "Remove saved places".
+- Wiring: `PAGE_REQUIRES` (Running capability), More row, Progress card, search entry, `privacy.html` section, offline notes (page precached; map files cached on first use). `tests/yearSportsPrivacy.test.mjs` checks the key stays out of cloud sync and athlete sharing and that `data/yearmap` holds only the listed map files.
+- Tested: static tests (see the PR). Not yet tested on a real phone.
