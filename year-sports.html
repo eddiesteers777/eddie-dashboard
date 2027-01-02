@@ -43,6 +43,18 @@
 
         <div class="ys-state sb-wait" id="ysState" aria-live="polite"></div>
 
+        <section class="ys-keep" id="ysOlder">
+            <h2>Older years</h2>
+            <p id="ysOlderText"></p>
+            <div class="ys-hero-actions">
+                <button type="button" class="sb-btn sb-btn-secondary" id="ysZip">Choose your Strava .zip</button>
+                <input type="file" id="ysZipInput" accept=".zip,application/zip" hidden>
+            </div>
+            <div class="ys-zipwait" id="ysZipWait" hidden><progress id="ysZipBar" max="1" value="0" aria-label="Reading your Strava download"></progress><span id="ysZipText"></span></div>
+            <p class="ys-zipres" id="ysZipResult" role="status" hidden></p>
+            <p class="ys-ziphow"><a href="analytics.html#stravaImportPanel">How to get your Strava download</a></p>
+        </section>
+
         <section class="ys-keep" id="ysPlacesWrap" hidden>
             <h2>Where you ran</h2>
             <div class="ys-placelist" id="ysPlaces"></div>
@@ -50,7 +62,7 @@
 
         <section class="ys-keep" id="ysKeep" hidden>
             <h2>Kept on this phone</h2>
-            <p>The map is drawn on your phone from data that ships with the app. No map service is asked where you ran. The start point of each outdoor workout (about a city block of precision) stays on this phone only: it is not saved to your account, not shared with a coach, and removed when you sign out.</p>
+            <p>The map is drawn on your phone from data that ships with the app. No map service is asked where you ran. The start point of each outdoor workout (about a city block of precision) stays on this phone only: it is not saved to your account, not shared with a coach, and removed when you sign out. On another phone or computer, get your places there too.</p>
             <button type="button" class="sb-btn sb-btn-secondary" id="ysForget">Remove saved places</button>
         </section>
 

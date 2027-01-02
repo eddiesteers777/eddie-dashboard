@@ -62,3 +62,11 @@ test("other sports, and files that aren't FIT", () => {
     assert.equal(lift.distance, 0);
     assert.throws(() => readFit(new TextEncoder().encode("<gpx></gpx>")), /Not a FIT file/);
 });
+
+test("only the first position is read, to about 100 m: the session's start, else the first record with one", () => {
+    const base = { startSec: Date.UTC(2026, 4, 1, 11) / 1000, km: 2, secPerKm: 300 };
+    assert.deepEqual(readFit(steadyRun({ ...base, at: [40.12345, -100.98765] })).place, { lat: 40.123, lon: -100.988 });
+    assert.deepEqual(readFit(steadyRun({ ...base, at: [40.1, -100.1], sessionAt: [40.2, -100.2] })).place, { lat: 40.2, lon: -100.2 });
+    assert.equal(readFit(steadyRun({ ...base, at: null })).place, null);
+    assert.equal(readFit(steadyRun({ ...base, at: [0, 0] })).place, null);
+});

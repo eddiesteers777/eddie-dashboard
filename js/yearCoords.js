@@ -13,16 +13,20 @@
    - Rounded to 3 decimals (about 100 m) before saving; no route, only a start.
    - stripLocation() takes location fields off a record before it goes
      anywhere else (the synced COROS snapshot, for one).
+   A Strava download (js/stravaArchive.js) adds the start of each activity in
+   it under the same key and the same rules; `stravaAt` notes when this device
+   last read one, so the page knows whether saved Strava activities still need
+   their places here.
    Unit-tested in tests/yearCoords.test.mjs.
 ========================================== */
 
 import { findRecords, normalizeActivity } from "./corosParse.js";
 
 export const COORDS_KEY = "coros-run-coords";
-export const MAX_COORDS = 3000;
-// About ten years, so the Year in sports year picker and "All time" keep previous years (was 400 days).
-// Device-only, rounded to ~100 m, removable with "Remove saved places"; MAX_COORDS still caps the count.
-export const KEEP_DAYS = 3700;
+// A whole career: Strava downloads can go back well over ten years (was 3,000 places and about ten years).
+// Device-only, rounded to ~100 m, removable with "Remove saved places". 10,000 places are about 0.6 MB.
+export const MAX_COORDS = 10000;
+export const KEEP_DAYS = 14600;
 
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00`) - new Date(`${b}T12:00:00`)) / 86400000);
 const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -73,7 +77,7 @@ export function stripLocation(record) {
 
 export const emptyCoords = () => ({ version: 1, items: {} });
 
-/** store + entries -> new store. Drops entries over KEEP_DAYS (about ten years) old, keeps the newest MAX_COORDS. */
+/** store + entries -> new store. Drops entries over KEEP_DAYS (about forty years) old, keeps the newest MAX_COORDS. */
 export function mergeCoords(store, entries, today = isoToday(), { max = MAX_COORDS } = {}) {
     const items = { ...(store?.items || {}) };
     for (const e of entries || []) {
@@ -83,7 +87,7 @@ export function mergeCoords(store, entries, today = isoToday(), { max = MAX_COOR
     }
     let list = Object.entries(items).filter(([, v]) => v?.date && dayDiff(today, v.date) <= KEEP_DAYS);
     if (list.length > max) list = list.sort((a, b) => b[1].date.localeCompare(a[1].date)).slice(0, max);
-    return { version: 1, items: Object.fromEntries(list) };
+    return { version: 1, items: Object.fromEntries(list), ...(store?.stravaAt ? { stravaAt: store.stravaAt } : {}) };
 }
 
 // ---------- device storage (never throws) ----------
@@ -106,6 +110,14 @@ export function rememberCoords(entries) {
     const next = mergeCoords(loadCoords(), entries);
     saveCoords(next);
     return Object.keys(next.items).length;
+}
+
+/**
+ * The start points of a Strava download, saved on this device. `at` = when (ms).
+ * -> true when they fit, false when this device's storage is full.
+ */
+export function rememberStravaPlaces(places, at = Date.now()) {
+    return saveCoords({ ...mergeCoords(loadCoords(), places), stravaAt: at });
 }
 
 export function clearYearCoords() {

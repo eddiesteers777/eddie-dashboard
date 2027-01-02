@@ -32,6 +32,12 @@
 .ys-placerow b{font:800 26px/1 var(--font-display);width:46px;color:var(--gold,var(--primary))}
 .ys-placerow span{flex:1;color:var(--text)}
 .ys-placerow small{font:500 11px var(--font-mono);color:var(--text-secondary);letter-spacing:.04em}
+#ysOlderText{margin:0}
+.ys-keep .ys-hero-actions{margin-top:12px}
+.ys-zipwait{display:grid;gap:8px;margin-top:14px;font-size:14px;color:var(--text-secondary)}
+.ys-zipwait progress{width:100%;height:8px;accent-color:var(--gold,var(--primary))}
+.ys-zipres{margin:14px 0 0;color:var(--text)}
+.ys-ziphow{margin:12px 0 0}
 html.ys-open,html.ys-open body{overflow:hidden}
 
 /* ---- the globe ---- */
@@ -93,6 +99,7 @@ html.ys-open,html.ys-open body{overflow:hidden}
 #ys-root .ys-kick{font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 #ys-root .ys-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px}
 #ys-root .ys-stat b{display:block;font:800 34px/.95 var(--display);color:var(--cream);font-variant-numeric:tabular-nums}
+#ys-root .ys-stats.ys-long b{font-size:28px}
 #ys-root .ys-stat span{display:block;margin-top:5px;font:600 9.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 #ys-root .ys-note{margin:8px 0 0;font-size:12.5px;line-height:1.4;color:var(--muted)}
 #ys-root .ys-months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:64px;margin-top:14px}

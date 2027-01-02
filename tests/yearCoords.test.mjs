@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { parseCoordsText, readCoordinates, mergeCoords, stripLocation, emptyCoords, COORDS_KEY, MAX_COORDS } from "../js/yearCoords.js";
 import { compactRun } from "../js/corosHistory.js";
 import { parseRecords, buildArgs, ALL_SPORT_CODES } from "../js/corosRuns.js";
-import { mergeYearList, yearWindows, splitWindow, joinActivities, emptyYearList, yearsWithData, inYear, YEAR_LIST_KEY } from "../js/yearSportsData.js";
+import { mergeYearList, yearWindows, splitWindow, joinActivities, emptyYearList, yearsWithData, inYear, YEAR_LIST_KEY, splitStrava, stravaRow, stravaNeedsPlaces } from "../js/yearSportsData.js";
 
 const SAMPLE = `1. Outdoor Run — 2026-12-31
    Location: Test Loop
@@ -53,8 +53,8 @@ test("store cap and pruning", () => {
     const s = mergeCoords(emptyCoords(), entries, "2026-12-31");
     assert.equal(Object.keys(s.items).length, MAX_COORDS);
     assert.ok(!s.items.id0, "oldest dropped first");
-    const old = mergeCoords(emptyCoords(), [{ id: "old", lat: 40.1, lon: -100.1, date: "2010-01-01" }, { id: "last", lat: 40.1, lon: -100.1, date: "2025-01-01" }, { id: "new", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
-    assert.deepEqual(Object.keys(old.items).sort(), ["last", "new"], "previous years are kept for the year picker; over ten years old is dropped");
+    const old = mergeCoords(emptyCoords(), [{ id: "old", lat: 40.1, lon: -100.1, date: "1980-01-01" }, { id: "last", lat: 40.1, lon: -100.1, date: "2010-01-01" }, { id: "new", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
+    assert.deepEqual(Object.keys(old.items).sort(), ["last", "new"], "a whole career is kept; over forty years old is dropped");
     const rounded = mergeCoords(emptyCoords(), [{ id: "r", lat: 40.00049, lon: -100.00051, date: "2026-12-01" }], "2026-12-31");
     assert.deepEqual(rounded.items.r, { lat: 40, lon: -100.001, date: "2026-12-01" });
 });
@@ -108,4 +108,50 @@ test("a gym day whose heart rate wraps onto its own line stays one workout with 
     const text = "7. Strength — 2026-07-07\n   Location: Strength\n   Duration: 49:44 | Sets: 1\n | Avg HR: 105 bpm | Calories: 345 kcal\n   LabelId: 111 | SportType: 402\n\n8. Outdoor Run — 2026-07-06\n   Location: Testville Run\n   Duration: 53:48 | Distance: 9.73 km\n   LabelId: 222 | SportType: 100";
     const r = parseRecords({ content: [{ type: "text", text }] });
     assert.deepEqual(r.map(x => [x.labelId, x.sport]), [["111", "Strength"], ["222", "Outdoor Run"]]);
+});
+
+// ---------- older years from a Strava download ----------
+const T0 = Date.UTC(2026, 2, 1, 12) / 1000;
+const corosRun = (id, o = {}) => ({ labelId: id, sportType: 100, sport: "Outdoor Run", startTimestamp: T0, date: "2026-03-01", distance: 8000, duration: 2400, ...o });
+const act = (k, o = {}) => ({ k, src: "csv", d: "2026-03-01", t: T0, y: "run", m: 8010, s: 2405, e: 2500, h: 140, n: "Morning Run", ...o });
+const store = (...l) => ({ version: 1, updatedAt: 5, acts: Object.fromEntries(l.map(a => [a.k, a])) });
+
+test("a workout in both COROS and Strava counts once, and older Strava years show", () => {
+    const list = mergeYearList(emptyYearList(), [corosRun("c1")], "2027-01-02");
+    const strava = store(act("f1"), act("f2", { d: "2016-11-12", t: Date.UTC(2016, 10, 12, 13) / 1000, m: 80467, s: 32400, n: "Made-up 50 miler" }));
+    const coords = { version: 1, items: { f1: { lat: 40.5, lon: -100.5, date: "2026-03-01" }, f2: { lat: 41, lon: -101, date: "2016-11-12" } } };
+    const all = joinActivities({ list, strava, coords }, "all");
+    assert.deepEqual(all.map(a => [a.id, a.source, a.km]), [["f2", "strava", 80.47], ["c1", "coros", 8]]);
+    assert.equal(all[1].lat, 40.5, "the COROS run takes the start point Strava had for it");
+    assert.equal(all[0].sport, "Outdoor Run");
+    assert.deepEqual(yearsWithData({ list, strava }), [2016, 2026]);
+    assert.equal(joinActivities({ list, strava, coords }, 2016).length, 1); assert.equal(joinActivities({ list, strava, coords }, 2026).length, 1);
+    assert.equal(joinActivities({ list, strava: store(), coords }, "all").length, 1);
+});
+test("other sports are matched too, and two short runs close together both stay", () => {
+    const list = mergeYearList(emptyYearList(), [
+        corosRun("gym", { sportType: 402, sport: "Strength", distance: 0, duration: 2700, startTimestamp: T0 + 7200 }),
+        corosRun("s2", { distance: 600, duration: 130, startTimestamp: T0 + 600 })], "2027-01-02");
+    const strava = store(act("f3", { y: "strength", m: 0, s: 2700, t: T0 + 7210 }), act("f4", { m: 605, s: 131, t: T0 }), act("f5", { m: 602, s: 130, t: T0 + 603 }));
+    assert.deepEqual(joinActivities({ list, strava, coords: emptyCoords() }, 2026).map(a => a.id), ["f4", "s2", "gym"]);
+    const copy = splitStrava([{ id: "c", date: "2026-03-01", ts: T0, km: 8, sec: 2400 }], [act("f6"), act("f7", { t: T0 + 20 })]);
+    assert.equal(copy.extra.length, 0, "the same run recorded twice is not added back");
+});
+test("a New Year's Eve run the two sources date differently is one run", () => {
+    const t = Date.UTC(2026, 0, 1, 4, 30) / 1000, list = mergeYearList(emptyYearList(), [corosRun("n", { startTimestamp: t, date: "2025-12-31" })], "2027-01-02");
+    const d = Object.values(list.items)[0].date, other = d === "2025-12-31" ? "2026-01-01" : "2025-12-31", strava = store(act("f8", { t, d: other }));
+    const both = { list, strava, coords: emptyCoords() };
+    assert.equal(joinActivities(both, 2025).length + joinActivities(both, 2026).length, 1); assert.equal(joinActivities(both, "all").length, 1);
+});
+test("Strava sports get the page's names, and a run with no place never claims to be outdoors", () => {
+    assert.equal(stravaRow(act("a")).sport, "Run"); assert.equal(stravaRow(act("a"), true).sport, "Outdoor Run");
+    assert.equal(stravaRow(act("a", { n: "Treadmill" })).sport, "Indoor Run"); assert.equal(stravaRow(act("a", { y: "ride" })).sport, "Cycling");
+    assert.equal(stravaRow(act("a", { y: "zz", m: 0 })).sport, "Other"); assert.equal(stravaRow(act("a", { m: 0 })).km, null);
+});
+test("the page knows when a Strava history still needs its places on this device", () => {
+    assert.equal(stravaNeedsPlaces({ strava: store(act("a")), coords: emptyCoords() }), true);
+    assert.equal(stravaNeedsPlaces({ strava: store(act("a")), coords: { ...emptyCoords(), stravaAt: 5 } }), false);
+    assert.equal(stravaNeedsPlaces({ strava: store(), coords: emptyCoords() }), false);
+    const kept = mergeCoords({ version: 1, items: {}, stravaAt: 7 }, [{ id: "x", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
+    assert.equal(kept.stravaAt, 7, "a COROS refresh keeps the note");
 });

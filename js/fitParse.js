@@ -10,7 +10,9 @@
        manufacturer, product, laps: [{ i, m, s, hr, intensity }],
        best: { mile, k5, k10, half, full } fastest efforts in seconds (runs) }
    Only the messages Southbound uses are kept (file_id, record distance +
-   time, lap, session, activity); GPS positions are read past and never kept.
+   time, lap, session, activity). No route is kept: of the GPS positions only
+   the first one is read, as `place` { lat, lon } rounded to about 100 m, for
+   the device-only Year in sports map (js/yearCoords.js).
    Unit-tested in tests/fitParse.test.mjs.
 ========================================== */
 
@@ -28,9 +30,9 @@ const BASE = {
 // Global messages and the fields kept from each.
 const KEEP = {
     0: [1, 2],                                        // file_id: manufacturer, product
-    18: [2, 5, 6, 7, 8, 9, 11, 16, 17, 22, 253],      // session
+    18: [2, 3, 4, 5, 6, 7, 8, 9, 11, 16, 17, 22, 253], // session (3, 4: start position)
     19: [2, 7, 8, 9, 15, 23, 253],                    // lap
-    20: [5, 253],                                     // record: distance, timestamp
+    20: [0, 1, 5, 253],                               // record: position, distance, timestamp
     34: [5, 253]                                      // activity: local_timestamp, timestamp
 };
 
@@ -145,15 +147,26 @@ export function bestEfforts(points, targets = EFFORTS) {
     return out;
 }
 
+const DEG = 180 / 2 ** 31;                     // FIT stores positions in semicircles
+/** Two FIT position fields -> { lat, lon } to 3 decimals (about 100 m), or null. */
+function placeOf(lat, lon) {
+    if (lat == null || lon == null || (lat === 0 && lon === 0)) return null;
+    const la = Math.round(lat * DEG * 1000) / 1000, lo = Math.round(lon * DEG * 1000) / 1000;
+    return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? { lat: la, lon: lo } : null;
+}
+
 /** FIT bytes (Uint8Array) -> the activity, or throws when it isn't a readable FIT file. */
 export function readFit(bytes) {
-    let fileId = null, activity = null;
+    let fileId = null, activity = null, firstPlace = null;
     const sessions = [], laps = [], points = [];
     walk(bytes, (global, m) => {
         if (global === 0 && !fileId) fileId = m;
         else if (global === 18) sessions.push(m);
         else if (global === 19) laps.push(m);
-        else if (global === 20) { if (m[5] != null && m[253] != null) points.push({ t: m[253], d: m[5] / 100 }); }
+        else if (global === 20) {
+            if (!firstPlace) firstPlace = placeOf(m[0], m[1]);
+            if (m[5] != null && m[253] != null) points.push({ t: m[253], d: m[5] / 100 });
+        }
         else if (global === 34) activity = m;
     });
     if (!sessions.length && !points.length) throw new Error("No activity in this FIT file");
@@ -184,7 +197,8 @@ export function readFit(bytes) {
             hr: l[15] ?? null,
             intensity: l[23] ?? null
         })).filter(l => l.s > 0),
-        best: sport === 1 ? bestEfforts(points) : null
+        best: sport === 1 ? bestEfforts(points) : null,
+        place: placeOf(s[3], s[4]) || firstPlace
     };
 }
 

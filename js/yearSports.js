@@ -14,7 +14,10 @@ import { loadYearActivities, loadYearsWithData, refreshYearActivities, hasCoros 
 import { clearYearCoords } from "./yearCoords.js";
 import { LN_START, gcArc, citiesReached, totalRunMiles } from "./yearLine.js";
 import { recapFor, hasRecap, openDeck, wireDeck, deckOpen, closeDeck } from "./yearDeck.js";
-import { isGlitchRun, stateAt, whereYouRan, tallyText, pickMoments, placeName } from "./yearScenes.js";
+import { isGlitchRun, stateAt, whereYouRan, tallyText, pickMoments, placeOf } from "./yearScenes.js";
+import { T, planReel, pickCities } from "./yearReel.js";
+import { loadStrava, syncStrava, STRAVA_EVENT } from "./stravaStore.js";
+import { stravaSummary } from "./stravaHistory.js";
 import { toast, sbConfirm, friendlyError } from "./ui.js";
 
 
@@ -29,6 +32,7 @@ const grpOf = s => /run/i.test(s) ? 'run' : /hike|walk/i.test(s) ? 'walk' : 'oth
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const $ = id => document.getElementById('ys-' + id);
 const fmtMi = km => { const m = km / MI; return m >= 100 ? Math.round(m).toLocaleString() : m.toFixed(1); };
+const fmtHours = s => s >= 36000 ? Math.round(s/3600).toLocaleString() : (s/3600).toFixed(1);
 const fmtDur = s => { const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? h+'h '+String(m).padStart(2,'0')+'m' : m+' min'; };
 const paceMi = (km, sec) => { if(!km||!sec||km<0.3) return ''; const p = Math.round(sec/(km/MI)); return Math.floor(p/60)+':'+String(p%60).padStart(2,'0'); };
 const hms = s => { s = Math.max(0, Math.round(s)); return `${s/3600|0}:${String((s%3600)/60|0).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
@@ -36,7 +40,7 @@ const isRun = a => a.g === 'run';
 const dayOf = d => new Date(d+'T12:00:00');
 const hav = (a,b,c,d) => { const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r; const h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
 
-let ACT = [], SPOTS = [], GEO = {}, HOME = null;
+let NAMED = [], ACT = [], SPOTS = [], GEO = {}, HOME = null;
 const state = { sport:'all', month:null, selected:null, playing:false, terrain:true };
 
 /* ---------- geo data (bundled in data/yearmap, public domain) ---------- */
@@ -84,6 +88,8 @@ function buildSpots() {
     for (const f of pl) { const [x,y] = f.geometry.coordinates; if (Math.abs(y-s.lat)>1.6||Math.abs(x-s.lon)>2) continue; const d = hav(s.lat,s.lon,y,x); if (d<bd) { bd=d; best=f; } }
     s.near = best && bd < 60 ? best.properties : null; s.nearKm = bd; s.where = whereIs(s.lon, s.lat);
   }
+  // places the watch named, for workouts whose own name is a title ("6x400m")
+  NAMED = []; for (const a of ACT) { const n = a.pin && placeOf(a); if (n) NAMED.push({ n, lat:a.lat, lon:a.lon }); }
   // home = the busiest spot's town
   HOME = SPOTS.slice().sort((a,b)=>b.acts.length-a.acts.length)[0];
 }
@@ -341,8 +347,9 @@ function refresh(fit) {
   document.querySelectorAll('.ys-mo').forEach(b => { const i = +b.dataset.m; b.querySelector('i').style.height = Math.max(3, byM[i]/mx*46)+'px'; b.setAttribute('aria-pressed', state.month===i); b.classList.toggle('ys-dim', state.month!=null && state.month!==i); });
   // stats
   const km = list.reduce((t,a)=>t+(a.km||0),0), sec = list.reduce((t,a)=>t+(a.sec||0),0), days = new Set(list.map(a=>a.date)).size, pins = list.filter(a=>a.pin).length;
-  $('stats').innerHTML = [[list.length,'Workouts'],[fmtMi(km),'Miles'],[(sec/3600).toFixed(sec>=36000?0:1),'Hours'],[days,'Days active']].map(s=>`<div class="ys-stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
-  $('statNote').textContent = `${pins} on the map. ${list.length-pins} had no GPS start (gym, strength, treadmill, indoor bike).` + (state.month!=null ? ` Showing ${MONTHS[state.month]} only.` : '');
+  $('stats').classList.toggle('ys-long', km/MI >= 9999.5);
+  $('stats').innerHTML = [[list.length.toLocaleString(),'Workouts'],[fmtMi(km),'Miles'],[fmtHours(sec),'Hours'],[days.toLocaleString(),'Days active']].map(s=>`<div class="ys-stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  $('statNote').textContent = `${pins.toLocaleString()} on the map. ` + ((YEARS[year]||{}).needsPlaces ? `${(list.length-pins).toLocaleString()} aren't: some were indoors, and some from Strava still need their places.` : `${(list.length-pins).toLocaleString()} had no GPS start (gym, strength, treadmill, indoor bike).`) + (state.month!=null ? ` Showing ${MONTHS[state.month]} only.` : '');
   // sports
   const tot = {}; ACT.forEach(a => tot[a.sport] = (tot[a.sport]||0)+1);
   const top = Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,6), mxn = top[0][1];
@@ -398,9 +405,8 @@ function dragSheet() {
 }
 
 /* ---------- play the year: the reel ---------- */
-// Routes and marquee moments come from private per-run files in the preview; the app has neither, so both stay
-// empty and those branches never run. Nothing here invents data.
-const ROUTES = {}; let MOMENTS = new Map();   // special runs: activity -> { kind, tag }, chosen in playYear
+// What it stops on and how long each part takes: js/yearReel.js (under a minute for a year or a whole career).
+// The map stays north up the whole way. No route is drawn: the app doesn't keep one.
 let SPEED = 1;                                // replay speed: 1, 2 or 4
 let playToken = 0;
 const ease = x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
@@ -411,7 +417,7 @@ function arcCoords(p, q) {
   return out;
 }
 const EMPTY_FC = () => ({type:'FeatureCollection',features:[]});
-const REEL_SRC = ['reelArc','reelRt','reelPulse','reelDone'];
+const REEL_SRC = ['reelArc','reelPulse','reelDone'];
 function ensureReel() {
   if (map.getSource('reelArc')) return;
   REEL_SRC.forEach(id => map.addSource(id,{type:'geojson',data:EMPTY_FC()}));
@@ -419,8 +425,6 @@ function ensureReel() {
   map.addLayer({id:'reel-done',type:'line',source:'reelDone',layout:lp,paint:{'line-color':'#D2AD62','line-width':1.2,'line-opacity':.35}});
   map.addLayer({id:'reel-arc-glow',type:'line',source:'reelArc',layout:lp,paint:{'line-color':'#D2AD62','line-width':9,'line-blur':7,'line-opacity':.55}});
   map.addLayer({id:'reel-arc',type:'line',source:'reelArc',layout:lp,paint:{'line-color':'#FFE9B0','line-width':2.2}});
-  map.addLayer({id:'reel-rt-glow',type:'line',source:'reelRt',layout:lp,paint:{'line-color':'#D2AD62','line-width':14,'line-blur':8,'line-opacity':.6}});
-  map.addLayer({id:'reel-rt',type:'line',source:'reelRt',layout:lp,paint:{'line-color':'#FFF3CF','line-width':3.4}});
   map.addLayer({id:'reel-pulse',type:'circle',source:'reelPulse',paint:{'circle-radius':['get','r'],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#F1D48A','circle-stroke-width':['get','w'],'circle-stroke-opacity':['get','o'],'circle-pitch-alignment':'map'}});
   map.addLayer({id:'reel-dot',type:'circle',source:'reelPulse',filter:['==',['get','dot'],1],paint:{'circle-radius':6,'circle-color':'#FFF3CF','circle-stroke-color':'#D2AD62','circle-stroke-width':3}});
 }
@@ -429,14 +433,14 @@ function clearReel() {
   if (!map || !map.getSource('reelArc')) return;
   REEL_SRC.forEach(id => map.getSource(id).setData(EMPTY_FC()));
 }
-/** The few workouts of a month the reel stops on: every far-from-home one, then the longest near home. */
-function pickBeats(m) {
-  const pts = ACT.filter(a => a.ym===m && a.pin).sort((a,b)=>a.ts-b.ts);
-  const far = a => hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60;
-  const keep = new Set(pts.filter(a => far(a) || MOMENTS.has(a)));
-  pts.filter(a=>!far(a)).sort((a,b)=>(ROUTES[b.ts]?1e3:0)+(b.km||0)-((ROUTES[a.ts]?1e3:0)+(a.km||0))).slice(0, Math.max(0,(year==='all'?2:3)-keep.size)).forEach(a=>keep.add(a));
-  return pts.filter(a=>keep.has(a));
+/** The town an activity started in: its own name, the closest place the watch named, or the closest listed town. */
+function townOf(a) {
+  const own = placeOf(a); if (own) return own;
+  let best = null, bd = 25; for (const p of NAMED) { const d = hav(p.lat,p.lon,a.lat,a.lon); if (d < bd) { bd = d; best = p.n; } }
+  const s = best ? null : SPOTS.find(x => x.key === a.spot);
+  return best || (s && s.near && s.nearKm < 30 ? s.near.name : null);
 }
+const regionOf = a => ((SPOTS.find(x => x.key === a.spot) || {}).where || {}).name || '';
 function setSpeed(v) { SPEED = v; $('reelSpd').textContent = v + '×'; $('reelSpd').setAttribute('aria-label', `Replay speed ${v} times. Change speed`); }
 const playLabel = () => year === 'all' ? 'Play all time' : 'Play the year';
 const PLAY_ICON = '<svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>';
@@ -453,29 +457,30 @@ async function oneLine(live, tween, sleep) {
   const mk = (ll, cls, txt) => { const el = document.createElement('div'); if (cls==='dot') el.className = 'ys-lnDot'; else { const i = document.createElement('div'); i.className = 'ys-lnLbl ' + cls; i.textContent = txt; el.appendChild(i); } const m = new maplibregl.Marker({element:el, anchor: cls==='dot'?'center':'bottom'}).setLngLat(ll).addTo(map); lnMarkers.push(m); return m; };
   ['glow','clusters','pins','sel'].forEach(l => map.setLayoutProperty(l,'visibility','none'));
   map.setLayoutProperty('reel-done','visibility','none');
-  map.flyTo({center:[ -95, 34 ], zoom: 3.0, pitch: 25, bearing: 0, duration: reduce?0:2800, essential:true}); await sleep(2600);
+  map.flyTo({center:[ -95, 34 ], zoom: 3.0, pitch: 20, bearing: 0, duration: reduce?0:T.lineFly-100, essential:true}); await sleep(T.lineFly);
   if (!live()) return;
   mk(start,'dot'); mk(start,'ys-home',LN_START.name);
   const done = [];
-  const draw = async (c, bright) => { const arc = gcArc(start,[c.lon,c.lat],80);
-    await tween(bright ? 1700 : 900, k => map.getSource('reelArc').setData(lineF(arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length))))));
+  const draw = async (c, ms) => { const arc = gcArc(start,[c.lon,c.lat],80);
+    await tween(ms, k => map.getSource('reelArc').setData(lineF(arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length))))));
     if (!live()) return; done.push(arc); map.getSource('reelDone').setData({type:'FeatureCollection',features:done.map(a=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:a}}))}); };
   map.setLayoutProperty('reel-done','visibility','visible'); map.setPaintProperty('reel-done','line-width',2.2); map.setPaintProperty('reel-done','line-opacity',.75);
-  for (const c of reach) {
+  for (const c of pickCities(reach)) {
     if (!live()) return;
     const last = c === far;
-    if (last) map.easeTo({center:[(start[0]+c.lon)/2 + 7,(start[1]+c.lat)/2], zoom:2.9, pitch:30, duration:reduce?0:1800, essential:true});
-    await draw(c, last); if (!live()) return;
+    // the last one pulls back far enough to see both ends of the line
+    if (last) { const mid = gcArc(start,[c.lon,c.lat],2)[1]; map.easeTo({center:mid, zoom: c.d > 5500 ? .9 : c.d > 3000 ? 1.9 : 2.8, pitch: c.d > 3000 ? 0 : 20, duration:reduce?0:T.lineFar-150, essential:true}); }
+    await draw(c, (last ? T.lineFar : T.lineCity) - 100); if (!live()) return;
     mk([c.lon,c.lat],'dot'); mk([c.lon,c.lat],'', c.n);
     const row = document.createElement('div'); if (last) row.className = 'ys-top';
     const a = document.createElement('span'); a.textContent = c.n; const b = document.createElement('b'); b.textContent = Math.round(c.d).toLocaleString() + ' mi'; row.append(a, b); $('lnList').prepend(row);
     $('lnMi').textContent = Math.round(c.d).toLocaleString() + ' mi';
-    await sleep(last ? 1200 : 350);
+    await sleep(100);
   }
   $('lnMi').textContent = Math.round(totalMi).toLocaleString() + ' mi';
   if (next) { const row = document.createElement('div'); row.className = 'ys-next';
     const a = document.createElement('span'); a.textContent = `${Math.round(next.d-totalMi).toLocaleString()} mi short of ${next.n}`; const b = document.createElement('b'); b.textContent = Math.round(next.d).toLocaleString() + ' mi'; row.append(a, b); $('lnList').prepend(row); }
-  await sleep(5200);
+  await sleep(T.lineEnd);
 }
 /* ---------- where you ran: countries, then states and provinces, then places, lit in gold ---------- */
 const NONE = ['in',['get','name'],['literal',['~']]];
@@ -506,23 +511,23 @@ async function whereScene(live, tween, sleep) {
   const b = new maplibregl.LngLatBounds(), names = new Set(w.states.map(o => o.name));
   for (const f of GEO.fill.features) if (names.has(f.properties.name)) { const g = f.geometry; (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).forEach(p => p[0].forEach(c => b.extend(c))); }
   const short = innerHeight < 640;
-  map.fitBounds(b, {padding:{top:short?140:170, bottom:short?270:330, left:30, right:30}, maxZoom:3.4, pitch:0, bearing:0, duration:reduce?0:2400, essential:true}); await sleep(2300); if (!live()) return;
+  map.fitBounds(b, {padding:{top:short?140:170, bottom:short?270:330, left:30, right:30}, maxZoom:3.4, pitch:0, bearing:0, duration:reduce?0:T.goldFly-100, essential:true}); await sleep(T.goldFly); if (!live()) return;
   map.setFilter('vis-country',['in',['get','country'],['literal',w.countries]]);
-  await tween(1400, k => map.setPaintProperty('vis-country','fill-opacity',.22*ease(k))); if (!live()) return;
-  for (let i = 0; i < w.countries.length; i++) { row(CN[w.countries[i]] || w.countries[i], 'country', true); $('lnMi').textContent = tallyText(i+1, []); await sleep(500); if (!live()) return; }
+  tween(900, k => map.setPaintProperty('vis-country','fill-opacity',.22*ease(k)), true); if (!live()) return;
+  for (let i = 0; i < w.countries.length; i++) { row(CN[w.countries[i]] || w.countries[i], 'country', true); $('lnMi').textContent = tallyText(i+1, []); await sleep(T.goldCountry); if (!live()) return; }
+  const each = Math.min(450, T.goldStates / w.states.length);
   for (let i = 0; i < w.states.length; i++) {
     const o = w.states[i], lit = w.states.slice(0, i+1);
     litStates(lit.map(x => x.name)); map.setFilter('vis-new',['==',['get','name'],o.name]);
     $('lnMi').textContent = tallyText(w.countries.length, lit); row(o.name, `${o.n} ${o.n===1?'run':'runs'}`);
-    await tween(520, k => map.setPaintProperty('vis-new','fill-opacity', reduce ? 0 : .75*Math.sin(Math.PI*k))); await sleep(w.states.length > 14 ? 90 : 220); if (!live()) return;
+    await tween(each*.7, k => map.setPaintProperty('vis-new','fill-opacity', reduce ? 0 : .75*Math.sin(Math.PI*k))); await sleep(each*.3); if (!live()) return;
   }
   if (w.places.length) {
     map.getSource('visPlaces').setData({type:'FeatureCollection',features:w.places.map(o => ({type:'Feature',properties:{r:Math.min(26, 9+Math.sqrt(o.n)*2.4)},geometry:{type:'Point',coordinates:[o.lon,o.lat]}}))});
-    $('lnMi').textContent = tallyText(w.countries.length, w.states, w.places.length); row('Towns and counties you ran in', String(w.places.length), true);
-    await tween(1200, k => { map.setPaintProperty('vis-place-glow','circle-opacity',.85*ease(k)); map.setPaintProperty('vis-place','circle-opacity',ease(k)); }); if (!live()) return;
+    $('lnMi').textContent = tallyText(w.countries.length, w.states, w.places.length); row(w.places.every(o => o.name) ? 'Towns and counties you ran in' : 'Places you ran in', String(w.places.length), true);
+    await tween(T.goldPlaces, k => { map.setPaintProperty('vis-place-glow','circle-opacity',.85*ease(k)); map.setPaintProperty('vis-place','circle-opacity',ease(k)); }); if (!live()) return;
   }
-  await sleep(900); if (!live()) return;
-  map.easeTo({center:[HOME.lon,HOME.lat], zoom:5.4, pitch:30, duration:reduce?0:3800, essential:true}); await sleep(5400);
+  await sleep(T.goldEnd);
 }
 
 /* ---------- special runs: a longer scene of their own (js/yearScenes.js picks them) ----------
@@ -535,42 +540,32 @@ function dimLand(on) {
   ['hsS','hsB'].forEach(l => map.getLayer(l) && map.setLayoutProperty(l,'visibility', !on && state.terrain ? 'visible' : 'none'));
 }
 function endMoment() { dimLand(false); $('root').classList.remove('ys-moment'); $('mo').className = ''; }
-/** A town centre near home: a trip's arc never starts from a saved start point. */
-function homeTown() {
-  let best = null, bd = 60;
-  for (const f of GEO.places.features) { const [x,y] = f.geometry.coordinates, d = hav(HOME.lat,HOME.lon,y,x); if (d < bd) { bd = d; best = [x,y]; } }
-  return best;
-}
 const pulse = (c, k) => map.getSource('reelPulse').setData({type:'FeatureCollection',features:[
   {type:'Feature',properties:{dot:1,r:1,w:0,o:0},geometry:{type:'Point',coordinates:c}},
   {type:'Feature',properties:{r:10+90*ease(k),w:4*(1-k)+.5,o:1-k},geometry:{type:'Point',coordinates:c}},
   {type:'Feature',properties:{r:6+50*ease(Math.min(1,k*1.5)),w:3*(1-k)+.4,o:Math.max(0,1-k*1.5)},geometry:{type:'Point',coordinates:c}}]});
 async function specialRun(a, M, live, tween, sleep) {
-  const mo = $('mo'), here = [a.lon,a.lat], mi = a.km/MI, big = M.kind === 'marathon', from = M.kind === 'trip' ? homeTown() : null;
+  const mo = $('mo'), here = [a.lon,a.lat], mi = a.km/MI, race = M.kind === 'marathon', pace = paceMi(a.km,a.sec);
   map.getSource('reelArc').setData(lineF(null)); map.getSource('reelPulse').setData(EMPTY_FC());
-  $('moK').textContent = M.tag; $('moT').textContent = placeName(a.name) || ((SPOTS.find(x => x.key === a.spot) || {}).near || {}).name || 'The run';
-  $('moD').textContent = dayOf(a.date).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  $('moClock').textContent = '0:00:00'; $('moMi').textContent = '0.0'; $('moPace').textContent = paceMi(a.km,a.sec); $('moBar').style.width = '0';
+  $('moK').textContent = M.tag; $('moT').textContent = townOf(a) || a.name || 'The run';
+  $('moD').textContent = dayOf(a.date).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  $('moClock').textContent = '0:00:00'; $('moMi').textContent = '0.0'; $('moPace').textContent = pace; $('moBar').style.width = '0';
   $('root').classList.add('ys-moment'); mo.className = 'ys-on ys-intro'; dimLand(true);
-  if (from) {
-    map.flyTo({center:[(from[0]+here[0])/2,(from[1]+here[1])/2], zoom:5.2, pitch:40, bearing:-15, duration:reduce?0:2200, essential:true}); await sleep(2600); if (!live()) return;
-    mo.className = 'ys-on'; const arc = gcArc(from, here, 70);
-    await tween(2800, k => { const c = arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length))); map.getSource('reelArc').setData(lineF(c)); });
-  } else { map.flyTo({center:here, zoom:11.6, pitch:60, bearing:-40, duration:reduce?0:(big?3200:2000), essential:true}); await sleep(big?3400:2400); }
+  map.flyTo({center:here, zoom:10.6, pitch:50, bearing:-14, duration:reduce?0:T.sceneFly-100, essential:true}); await sleep(T.sceneFly + T.sceneIn);
   if (!live()) return;
-  // the clock and the miles run together while the camera circles the start
+  // the clock and the miles run together while the camera leans a little round the start
   mo.className = 'ys-on ys-run';
-  const z0 = map.getZoom(), z1 = from ? 8 : 11.1, c0 = map.getCenter();
-  await tween(big ? 9000 : 5000, k => { const e = ease(Math.min(1, k*2));
+  await tween(T.sceneRun, k => {
     $('moClock').textContent = hms(a.sec*k); $('moMi').textContent = (mi*k).toFixed(1); $('moBar').style.width = (k*100)+'%';
-    map.jumpTo({center:[c0.lng+(here[0]-c0.lng)*e, c0.lat+(here[1]-c0.lat)*e], zoom:z0+(z1-z0)*ease(k), pitch:from?40+12*k:60, bearing:(from?-15:-40)+(big?140:80)*k});
-    pulse(here, (k*(big?6:4))%1); });
+    map.jumpTo({center:here, zoom:10.6, pitch:50, bearing:-14+28*ease(k)});
+    pulse(here, (k*3)%1); });
   if (!live()) return;
-  $('moFk').textContent = big ? 'Finished' : 'Done'; $('moFin').textContent = big ? hms(a.sec) : mi.toFixed(1) + ' mi';
-  $('moSub').textContent = big ? `${mi.toFixed(1)} mi · ${paceMi(a.km,a.sec)} /mi average` : `${hms(a.sec)} · ${paceMi(a.km,a.sec)} /mi`; $('moBadge').textContent = M.tag;
-  mo.className = 'ys-on ys-done'; tween(2400, k => pulse(here, k));
-  await sleep(big?4600:3200); if (!live()) return;
-  endMoment(); map.getSource('reelArc').setData(lineF(null)); map.getSource('reelPulse').setData(EMPTY_FC());
+  // a marathon ends on its time, the longest run on its miles
+  $('moFk').textContent = race ? 'Finished' : 'Done'; $('moFin').textContent = race ? hms(a.sec) : mi.toFixed(1) + ' mi';
+  $('moSub').textContent = race ? `${mi.toFixed(1)} mi · ${pace} /mi average` : `${hms(a.sec)} · ${pace} /mi`; $('moBadge').textContent = M.tag;
+  mo.className = 'ys-on ys-done'; tween(T.sceneEnd, k => pulse(here, k), true);
+  await sleep(T.sceneEnd); if (!live()) return;
+  endMoment(); map.getSource('reelPulse').setData(EMPTY_FC());
 }
 function endLine() {
   if (!map) return; clearVis();
@@ -587,68 +582,65 @@ async function playYear() {
   document.querySelectorAll('.ys-mo').forEach(b => b.setAttribute('aria-pressed', false));
   setPlayButton(true);
   setSheet('peek'); $('sheet').classList.add('ys-hidden'); $('hud').classList.add('ys-on'); $('reelStop').classList.add('ys-on'); setSpeed(1); $('reelSpd').classList.add('ys-on'); $('root').classList.add('ys-reeling');
-  ensureReel(); clearReel(); ensureVis(); clearVis(); MOMENTS = pickMoments(ACT, HOME, isRun);
+  ensureReel(); clearReel(); ensureVis(); clearVis();
+  // a career goes year by year, one year month by month
+  const career = year === 'all' && new Set(ACT.map(a => a.y)).size > 1, moments = pickMoments(ACT, HOME, isRun);
+  const plan = planReel({ acts:ACT, home:HOME, moments, isRun, key: a => career ? a.y : a.ym });
   // states turn gold as the first run there lands
   const litSet = new Set(), lightUp = list => { const n = litSet.size; for (const a of list) if (isRun(a) && a.pin) { const w = (SPOTS.find(x => x.key === a.spot) || {}).where; if (w) litSet.add(w.name); } if (litSet.size > n) litStates([...litSet]); };
-  const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms / SPEED));
-  const tween = (ms, fn) => new Promise(res => { if (reduce) { fn(1); return res(); } let last = performance.now(), gone = 0;
-    const f = now => { if (!live()) return res(); gone += Math.max(0, now-last)*SPEED; last = now; const k = Math.min(1,gone/ms); fn(k); k<1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
-  let bearing = -18;
+  // The plan is under a minute; a slow phone that falls behind catches up by cutting the next waits short.
+  let due = 0, clock = 0, mark = performance.now();
+  const keepTime = () => { const n = performance.now(); clock += (n-mark)*SPEED; mark = n; };
+  const span = ms => { keepTime(); due += ms; return Math.min(ms, Math.max(ms*.3, due-clock)); };
+  const sleep = ms => { const w = span(ms); return new Promise(r => setTimeout(r, reduce ? 0 : w / SPEED)); };
+  // `beside` = runs next to something that is already being waited for, so it isn't counted
+  const tween = (ms, fn, beside) => new Promise(res => { if (reduce) { fn(1); return res(); } const len = beside ? ms : span(ms); let last = performance.now(), gone = 0;
+    const f = now => { if (!live()) return res(); keepTime(); gone += Math.max(0, now-last)*SPEED; last = now; const k = Math.min(1,gone/len); fn(k); k<1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
   map.jumpTo({pitch:0,bearing:0});
-  map.flyTo({center:[HOME.lon,HOME.lat],zoom:2.6,pitch:0,duration:reduce?0:1600,essential:true}); await sleep(1500);
+  map.flyTo({center:[HOME.lon,HOME.lat],zoom:2.6,pitch:0,bearing:0,duration:reduce?0:T.open-100,essential:true}); await sleep(T.open);
+  if (!live()) return;
   map.getSource('spots').setData(spotFeatures([]));
-  let cum = 0, prev = null, done = [], shown = [];
-  const setMiles = v => { $('hudS').textContent = `${Math.round(v).toLocaleString()} mi so far`; };
-  const yms = [...new Set(ACT.map(a => a.ym))].sort((x,y)=>x-y);
-  for (const m of yms) { if (!live()) break;
-    const inM = ACT.filter(a => a.ym === m);
-    $('hudM').textContent = MONTHS[m%12] + (year==='all' ? ' ’' + String(YBASE+(m/12|0)).slice(2) : '');
-    const beats = pickBeats(m);
-    const monthKm = inM.reduce((t,a)=>t+(a.km||0),0);
-    if (!beats.length) { cum += monthKm; setMiles(cum/MI); shown = shown.concat(inM); lightUp(inM); map.getSource('spots').setData(spotFeatures(shown)); await sleep(500); continue; }
-    for (const a of beats) {
-      if (!live()) break;
-      const here = [a.lon,a.lat], dist = prev ? hav(prev[1],prev[0],a.lat,a.lon) : 0, trip = hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60;
-      if (MOMENTS.has(a)) { $('cap').classList.remove('ys-on'); await specialRun(a, MOMENTS.get(a), live, tween, sleep); if (!live()) break; cum += a.km||0; setMiles(cum/MI); lightUp([a]); prev = here; continue; }
-      // caption card: the date and town, the run's name, and its distance and pace
-      const d = dayOf(a.date), pc = paceMi(a.km,a.sec), place = (SPOTS.find(s=>s.acts.includes(a))||{}).near;
-      $('capK').textContent = d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) + (place ? ' · ' + place.name : '');
+  let cum = 0, prev = null, shown = [];
+  const setMiles = v => { $('hudS').textContent = `${Math.round(v/MI).toLocaleString()} mi so far`; };
+  for (const p of plan.periods) {
+    if (!live()) return;
+    const total = p.acts.reduce((t,a)=>t+(a.km||0),0), base = cum;
+    $('hudM').textContent = career ? String(p.key) : MONTHS[p.key%12];
+    for (let i = 0; i < p.stops.length; i++) {
+      const a = p.stops[i], here = [a.lon,a.lat], m = moments.get(a), tag = isRun(a) && a.km >= 42 && a.km <= 43.6 ? 'Marathon distance' : m && m.kind === 'long' ? m.tag : '';
+      const share = base + total*(i+1)/p.stops.length, from = cum; cum = share;   // the count climbs by the whole month, not only the stop
+      if (plan.scenes.has(a)) {
+        $('cap').classList.remove('ys-on'); await specialRun(a, plan.scenes.get(a), live, tween, sleep); if (!live()) return;
+        setMiles(cum); lightUp([a]); prev = here; continue;
+      }
+      const dist = prev ? hav(prev[1],prev[0],a.lat,a.lon) : 0, trip = hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60, far = dist > 400, hop = far ? T.farHop : T.hop;
+      // caption card: what it was, when and where, its name, its distance and pace
+      const d = dayOf(a.date), pc = paceMi(a.km,a.sec), town = townOf(a), named = placeOf(a) || (town && String(a.name||'').includes(town));
+      $('capK').textContent = [tag, d.toLocaleDateString('en-US', career ? {month:'short',day:'numeric',year:'numeric'} : {weekday:'short',month:'short',day:'numeric'}), named ? regionOf(a) : town || regionOf(a)].filter(Boolean).join(' · ');
       $('capT').textContent = a.name || a.sport;
       $('capM').innerHTML = `${a.km?fmtMi(a.km):'—'}<small>MI</small>` + (pc?`<em>${pc} /mi</em>`:'');
       $('cap').classList.remove('ys-on'); void $('cap').offsetWidth; $('cap').classList.add('ys-on');
-      // camera: trips pull way out, home runs sit closer and tilt
-      bearing += 22;
-      const rt = ROUTES[a.ts];
-      const tz = dist > 400 ? 4.2 : dist > 60 || trip ? 6.2 : 10.4;
-      map.easeTo({center:here, zoom: rt ? 12.4 : tz, pitch: trip ? 25 : 58, bearing, duration: reduce?0:1300, essential:true});
-      // arc from where the last one began
-      if (prev && dist > 1.5) { const arc = arcCoords(prev, here); await tween(700, k => map.getSource('reelArc').setData(lineF(arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length)))))); }
-      else await sleep(700);
-      if (!live()) break;
-      // the beat itself: pulse rings, and the miles count up
-      const ring = tween(1100, k => map.getSource('reelPulse').setData({type:'FeatureCollection',features:[
-        {type:'Feature',properties:{dot:1,r:1,w:0,o:0},geometry:{type:'Point',coordinates:here}},
-        {type:'Feature',properties:{r:8+70*ease(k),w:3*(1-k)+.5,o:1-k},geometry:{type:'Point',coordinates:here}},
-        {type:'Feature',properties:{r:4+38*ease(Math.min(1,k*1.4)),w:2*(1-k)+.4,o:Math.max(0,1-k*1.4)},geometry:{type:'Point',coordinates:here}}]}));
-      const km0 = cum; cum += a.km||0;
-      const count = tween(1100, k => setMiles((km0 + (a.km||0)*ease(k))/MI));
-      let draw = Promise.resolve();
-      if (rt) draw = tween(1800, k => map.getSource('reelRt').setData(lineF(rt.slice(0, Math.max(2, Math.round(ease(k)*rt.length))))));
-      await Promise.all([ring, count, draw]); if (!live()) break;
-      if (rt) { done.push(rt); map.getSource('reelDone').setData({type:'FeatureCollection',features:done.map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}); map.getSource('reelRt').setData(lineF(null)); }
-      lightUp([a]); prev = here; await sleep(250);
+      // north stays up; trips pull way out, home sits closer and tilts
+      map.easeTo({center:here, zoom: far ? 4.2 : trip || dist > 60 ? 6.2 : 9.8, pitch: trip ? 20 : 45, bearing:0, duration: reduce?0:hop, essential:true});
+      if (prev && dist > 1.5) { const arc = arcCoords(prev, here); await tween(hop, k => map.getSource('reelArc').setData(lineF(arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length)))))); }
+      else await sleep(hop);
+      if (!live()) return;
+      lightUp([a]); tween(T.pulse, k => pulse(here, k), true);
+      await tween(T.pulse, k => setMiles(from + (share-from)*ease(k))); if (!live()) return;
+      prev = here; await sleep(T.hold);
     }
-    if (!live()) break;
-    // month ends: the rest of its workouts land together, and the month's whole total counts
-    const rest = inM.filter(a => !beats.includes(a)); cum += rest.reduce((t,a)=>t+(a.km||0),0);
-    shown = shown.concat(inM); lightUp(inM); map.getSource('spots').setData(spotFeatures(shown)); setMiles(cum/MI);
+    if (!live()) return;
+    // the period ends: everything else in it lands together
+    cum = base + total; shown = shown.concat(p.acts); lightUp(p.acts); map.getSource('spots').setData(spotFeatures(shown)); setMiles(cum);
     map.getSource('reelArc').setData(lineF(null));
+    if (!p.stops.length) await sleep(T.skip);
   }
   if (!live()) return;
   // finale part 1: the whole year at once
   $('cap').classList.remove('ys-on'); clearReel();
-  $('hudM').textContent = yearLabel(); $('hudS').textContent = `${Math.round(cum/MI).toLocaleString()} mi · ${ACT.length} workouts`;
-  fitTo(ACT, {duration:reduce?0:2600, pitch:0, bearing:0, padding:{top:190,bottom:190,left:30,right:30}, maxZoom:4.2}); await sleep(3200);
+  $('hudM').textContent = yearLabel(); $('hudS').textContent = `${Math.round(cum/MI).toLocaleString()} mi · ${ACT.length.toLocaleString()} workouts`;
+  map.getSource('reelPulse').setData(EMPTY_FC());
+  fitTo(ACT, {duration:reduce?0:1100, pitch:0, bearing:0, padding:{top:190,bottom:190,left:30,right:30}, maxZoom:4.2}); await sleep(T.whole);
   if (!live()) return;
   // finale part 2: all the run miles as one line from a general city centre
   clearReel(); await oneLine(live, tween, sleep);
@@ -748,7 +740,7 @@ function drawYrs() {
   const hasPin = y => YEARS[y] && YEARS[y].activities.some(a => a.lat != null && a.lon != null);
   const page = YEAR_LIST.map(y => btn(y, y, String(year) === String(y))).concat(some ? [btn('all', 'All time', year === 'all')] : []).join('');
   const globe = YEAR_LIST.filter(y => hasPin(y) || y === year).map(y => btn(y, y, String(year) === String(y))).concat(hasPin('all') ? [btn('all', 'All time', year === 'all')] : []).join('');
-  const g = P('ys-yrs'); if (g) g.innerHTML = globe;
+  const g = P('ys-yrs'); if (g) { g.innerHTML = globe; const on = g.querySelector('[aria-pressed=true]'); if (on) g.scrollLeft = on.offsetLeft - g.clientWidth/2 + on.offsetWidth/2; }
   return page;
 }
 function setYear(y) {
@@ -779,25 +771,44 @@ function renderPage() {
   P('ysYears').innerHTML = drawYrs().replace(/<button type="button"/g, '<button type="button" class="ys-year-tab"');
   P('ysYears').onclick = e => { const b = e.target.closest('.ys-year-tab'); if (b) setYear(b.dataset.y); };
   const yi = P('ys-yr'); if (yi) yi.textContent = yearLabel();
-  P('ysNumbers').innerHTML = list.length ? [[list.length, 'Workouts'], [fmtMi(km), 'Miles'], [(sec / 3600).toFixed(sec >= 36000 ? 0 : 1), 'Hours'], [days, 'Days active']]
+  P('ysNumbers').innerHTML = list.length ? [[list.length.toLocaleString(), 'Workouts'], [fmtMi(km), 'Miles'], [fmtHours(sec), 'Hours'], [days.toLocaleString(), 'Days active']]
     .map(s => `<div><b>${s[0]}</b><span>${s[1]}</span></div>`).join('') : '';
   const st = P('ysState'), open = P('ysOpen'), data = YEARS[year] || {};
-  let html = '', primary = false;
-  if (!hasCoros()) {
-    html = '<strong>COROS isn\'t connected.</strong> Connect it and your year shows up here, with a pin for every outdoor workout.<div class="ys-hero-actions"><a class="sb-btn sb-btn-primary" href="settings.html#coros">Connect COROS</a></div>';
+  let html = '';
+  const coros = hasCoros(), thisY = new Date().getFullYear(), fromCoros = list.some(a => a.source === 'coros');
+  // COROS can only add to a year it has workouts in, or this year and last
+  const askCoros = coros && (year === 'all' || fromCoros || year >= thisY - 1);
+  const n = (k, one, many) => `${k.toLocaleString()} ${k === 1 ? one : many}`;
+  if (!coros && !list.length) {
+    html = '<strong>COROS isn\'t connected.</strong> Connect it and your year shows up here, with a pin for every outdoor workout. Or choose your Strava download below.<div class="ys-hero-actions"><a class="sb-btn sb-btn-primary" href="settings.html#coros">Connect COROS</a></div>';
   } else if (!list.length) {
-    html = `<strong>No ${year === 'all' ? '' : year + ' '}workouts on this phone yet.</strong> Ask COROS for your year. It sends date ranges only and takes about a minute.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my ${year === 'all' ? new Date().getFullYear() : year}</button></div>`;
-  } else if (!pins) {
-    html = '<strong>Your workouts are here, but not where they started.</strong> COROS tells us each start point once. Ask for them and they stay on this phone only.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my places</button></div>';
+    html = `<strong>No ${year === 'all' ? '' : year + ' '}workouts on this phone yet.</strong> Ask COROS for your year. It sends date ranges only and takes about a minute.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my ${year === 'all' ? thisY : year}</button></div>`;
   } else {
-    html = `${pins} of ${list.length} workouts have a start point. The rest were indoors or had no GPS.` + (data.partial ? ' A very busy day was cut off by COROS, so a few workouts may be missing.' : '') +
-      `<div class="ys-more"><button type="button" class="sb-btn sb-btn-tertiary" id="ysGet">Refresh from COROS</button></div>`;
-    primary = true;
+    const say = [];
+    if (pins) say.push(`${pins.toLocaleString()} of ${n(list.length, 'workout has', 'workouts have')} a start point.` + (data.needsPlaces || data.unfetched ? '' : ' The rest were indoors or had no GPS.'));
+    else if (fromCoros) say.push('<strong>Your workouts are here, but not where they started.</strong> COROS tells us each start point once. Ask for them and they stay on this phone only.');
+    if (data.needsPlaces) say.push(`${n(data.needsPlaces, 'workout', 'workouts')} from Strava ${data.needsPlaces === 1 ? 'isn\'t' : 'aren\'t'} on the map yet: choose your Strava download below and ${data.needsPlaces === 1 ? 'it gets its pin' : 'they get their pins'}.`);
+    if (data.unfetched && coros) say.push('COROS may have more for this year: refresh to get all of it.');
+    if (data.partial) say.push('A very busy day was cut off by COROS, so a few workouts may be missing.');
+    html = say.join(' ') + (!askCoros ? '' : pins
+      ? '<div class="ys-more"><button type="button" class="sb-btn sb-btn-tertiary" id="ysGet">Refresh from COROS</button></div>'
+      : '<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my places</button></div>');
   }
   st.innerHTML = html;
   open.hidden = !pins; open.disabled = !pins;
   const g = P('ysGet'); if (g) g.onclick = getFromCoros;
   P('ysKeep').hidden = !pins && !(ACT.length && hasCoros());
+  renderOlder();
+}
+
+/** The Strava card: what's already here, and what choosing the download does. */
+function renderOlder() {
+  const store = loadStrava(), sm = stravaSummary(store), when = d => d.slice(0, 4), all = YEARS.all || {};
+  P('ysOlderText').textContent = !sm.count
+    ? 'COROS only goes back to when you got the watch. Your Strava download fills in the years before it, places included.'
+    : `${sm.count.toLocaleString()} Strava ${sm.count === 1 ? 'activity is' : 'activities are'} here, ${when(sm.from) === when(sm.to) ? 'from ' + when(sm.from) : when(sm.from) + ' to ' + when(sm.to)}. ` +
+      (all.needsPlaces ? 'Choose the same download once on this phone to put them on the map. Nothing counts twice.' : 'Got a newer download? Choose it and only the new ones are added.');
+  P('ysZip').textContent = sm.count && !all.needsPlaces ? 'Choose a newer .zip' : 'Choose your Strava .zip';
 }
 
 function renderPagePlaces() {
@@ -806,6 +817,27 @@ function renderPagePlaces() {
   const rows = [...groups.values()].sort((a, b) => b.n - a.n).slice(0, 8);
   P('ysPlacesWrap').hidden = !rows.length;
   host.innerHTML = rows.map(g => `<div class="ys-placerow"><b>${g.n}</b><span>${esc2(g.name)}<br><small>${fmtMi(g.km)} mi · ${g.spots} start point${g.spots > 1 ? 's' : ''}</small></span></div>`).join('');
+}
+
+async function addStrava(file) {
+  if (busy || !file) return; busy = true;
+  const btn = P('ysZip'), wait = P('ysZipWait'), res = P('ysZipResult'), bar = P('ysZipBar');
+  btn.disabled = true; res.hidden = true; wait.hidden = false; bar.removeAttribute('value'); P('ysZipText').textContent = 'Opening your download…';
+  let text;
+  try {
+    const { ingestStrava } = await import('./stravaIngest.js');
+    const got = await ingestStrava([file], { onProgress: ({ done, total }) => { bar.max = Math.max(1, total); bar.value = done; P('ysZipText').textContent = total ? `Reading ${done.toLocaleString()} of ${total.toLocaleString()} workouts` : 'Reading your download…'; } });
+    if (!got.activities.length) text = 'There were no activities in that file. Choose the .zip that Strava emails you, without opening it first.';
+    else {
+      await loadAll(); applyYear();
+      const s = stravaSummary({ acts: Object.fromEntries(got.activities.map(a => [a.k, a])) });
+      text = `${s.count.toLocaleString()} ${s.count === 1 ? 'activity' : 'activities'} read, ${s.from.slice(0, 4)} to ${s.to.slice(0, 4)}. ` +
+        (got.placesSaved ? `${got.stats.placed.toLocaleString()} ${got.stats.placed === 1 ? 'has' : 'have'} a start point, kept on this phone only.` : 'This phone is out of space, so their places weren\'t saved.') +
+        ' Anything COROS already had is counted once.' + (got.stats.unreadable ? ` ${got.stats.unreadable} ${got.stats.unreadable === 1 ? 'file' : 'files'} couldn't be read.` : '');
+      toast('Your older years are in.', { type: 'success' });
+    }
+  } catch (e) { text = /zip/i.test(e?.message || '') ? e.message : friendlyError(e, 'read that download'); }
+  finally { busy = false; btn.disabled = false; wait.hidden = true; res.textContent = text || ''; res.hidden = !text; renderOlder(); }
 }
 
 async function getFromCoros() {
@@ -853,4 +885,10 @@ P('ysForget').onclick = async () => {
   await loadAll(); applyYear(); toast('Saved places removed from this phone.');
 };
 
-loadAll().then(applyYear).catch(e => { P('ysState').textContent = 'Couldn\'t read your year on this phone.'; console.warn(e); });
+P('ysZip').onclick = () => P('ysZipInput').click();
+P('ysZipInput').onchange = async e => { const f = e.target.files[0]; await addStrava(f); e.target.value = ''; };
+// the account's copy of the Strava history may be newer than this phone's (imported somewhere else)
+const redraw = async () => { if (busy || state.playing) return; await loadAll(); applyYear(); };
+addEventListener(STRAVA_EVENT, redraw);
+
+loadAll().then(applyYear).then(syncStrava).catch(e => { P('ysState').textContent = 'Couldn\'t read your year on this phone.'; console.warn(e); });

@@ -12,7 +12,7 @@ export const LN_START = { name: "Birmingham", lat: 33.52, lon: -86.8 };
 export const LN_CITIES = [["Atlanta", 33.75, -84.39], ["Nashville", 36.16, -86.78], ["New Orleans", 29.95, -90.07], ["Memphis", 35.15, -90.05],
     ["Chicago", 41.88, -87.63], ["Washington, D.C.", 38.91, -77.04], ["New York", 40.71, -74.0], ["Denver", 39.74, -104.99], ["Mexico City", 19.43, -99.13],
     ["Los Angeles", 34.05, -118.24], ["Seattle", 47.61, -122.33], ["Anchorage", 61.22, -149.9], ["Reykjavik", 64.15, -21.94], ["London", 51.5, -0.12],
-    ["Honolulu", 21.31, -157.86], ["Paris", 48.86, 2.35], ["Rome", 41.9, 12.5]];
+    ["Honolulu", 21.31, -157.86], ["Paris", 48.86, 2.35], ["Rome", 41.9, 12.5], ["Tokyo", 35.68, 139.69], ["Cape Town", -33.92, 18.42], ["Sydney", -33.87, 151.21]];
 
 /** Great-circle distance in km. */
 export const haversineKm = (lat1, lon1, lat2, lon2) => {
