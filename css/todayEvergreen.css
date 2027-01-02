@@ -48,3 +48,29 @@ html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .wk-detail{co
 html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .sb-btn-primary{background:#173A2B!important;color:#F4EDE0!important;border-color:#173A2B!important}
 html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) :is(.sb-btn-secondary,.wk-done,.is-secondary){
   background:transparent!important;color:#173A2B!important;border:1px solid rgba(19,43,30,.5)!important}
+
+/* The top of the page (Eddie, 2027-01-02: "change up the top logo look, it doesn't match"). The greeting no longer
+   rides the wavy logo line in an SVG (js/greetingTrail.js still draws it; it is just hidden here). The real <h1>
+   shows instead, flat, in the display face, with the logo's own four lines (brand/sb-mark.svg, unaltered) as a small
+   accent under it. The brand tile at the right of the header is hidden: the mark is there once, not twice. */
+html[data-sb-force] .eos-today-hero{overflow:visible}
+html[data-sb-force] .eos-today-hero::after{display:none!important}
+html[data-sb-force] .eos-today-hero .gr-line{display:none!important}
+html[data-sb-force] .eos-today-hero h1.gr-hidden{
+  position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;
+  overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important;
+  font:800 clamp(40px,11.5vw,56px)/.92 var(--font-display);letter-spacing:.01em;text-transform:uppercase;color:#F4EDE0;
+  text-wrap:balance}
+html[data-sb-force] .eos-today-hero h1.gr-hidden::after{
+  content:"";display:block;width:104px;height:34px;margin-top:14px;
+  background:url(../brand/sb-mark.svg) left center/contain no-repeat}
+html[data-sb-force] .eos-today-hero .eos-today-hero-date{margin-top:14px}
+/* The check-in box: the header clipped its shadow into a hard rectangle; now it is a flat glass pill with the
+   gold action button (the logo's gold, dark ink on it). */
+html[data-sb-force] .ci-strip{
+  box-shadow:none!important;border-radius:var(--sb-r-lg,18px)!important;
+  background:linear-gradient(180deg,rgba(42,82,63,.6),rgba(24,48,36,.52))!important;
+  border:1px solid rgba(238,247,242,.2)!important}
+html[data-sb-force] .ci-strip .ci-strip-btn{
+  background:#D2AD62!important;border-color:#D2AD62!important;color:#132B1E!important;font-weight:700}
+html[data-sb-force] .ci-strip .ci-strip-btn:hover{background:#DDBB7C!important;border-color:#DDBB7C!important}
