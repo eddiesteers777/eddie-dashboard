@@ -20,6 +20,7 @@
 ========================================== */
 
 import { clockText } from "./workoutExecution.js";
+import { drawRunGraphic, graphicCaption } from "./runGraphic.js";
 
 const MILE = 1609.344;
 export const CARD_W = 1080;
@@ -362,6 +363,7 @@ export function splitsCardModel(entry, meta = {}) {
 /** Plain words of a card, to paste under the photo (Strava's description, a message). */
 export function captionText(model) {
     if (!model) return "";
+    if (model.kind === "graphic") return graphicCaption(model);
     const lines = [[model.name, model.title].filter(Boolean).join(": ")];
     if (model.stats.length) lines.push(model.stats.map(s => `${s.label}: ${s.value}`).join(" · "));
     if (model.summary) lines.push(model.summary);
@@ -438,6 +440,7 @@ async function fontsReady() {
 
 /** Draws the card on `canvas` (resized to fit). Resolves when done. */
 export async function drawShareCard(canvas, model) {
+    if (model.kind === "graphic") return drawRunGraphic(canvas, model);   // a run's ⋮ menu (js/runShare.js)
     await fontsReady();
     const mark = await markImage();
     const H = cardHeight(model);

@@ -264,6 +264,8 @@
     color:var(--text); text-align:left; cursor:pointer;
 }
 .wc-menu-row:hover{ border-color:var(--primary); }
+.wc-menu-row:disabled{ cursor:default; border-color:var(--border); }
+.wc-menu-row:disabled :is(.wc-menu-icon, strong, .ui-icon){ opacity:.5; }
 .wc-menu-row > .ui-icon{ color:var(--muted); width:16px; height:16px; flex-shrink:0; }
 .wc-menu-icon{ display:flex; color:var(--primary); flex-shrink:0; }
 .wc-menu-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
