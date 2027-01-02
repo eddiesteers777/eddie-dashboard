@@ -1176,3 +1176,9 @@ Player audit finding #1: a camp kid saw nothing about the camp. Option C built: 
 ## 2027-01-01: soccer-only players start with kid habits (on the branch, waits for "push it", no rules change)
 
 Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved lists and accounts with old check-offs keep what they have. Checked in the fake browser at 390px; static tests 1842 pass. Not run: rules tests, smoke, a11y, real iPhone.
+
+## 2027-01-02: public pages, interactive parts (branch claude/public-pages-interactive, draft, not merged)
+- Home on phones (`css/home.css`, `js/homeSky.js`): the step paragraph is hidden, the two chat bubbles sit in a row above the phone instead of over its screen, and the phone gets the room (170px to about 200px wide at 390x844). Desktop is unchanged.
+- Soccer (`js/soccerFocus.js`, `js/soccerPage.js`): tap First touch, Finishing, Speed or Decisions for a drill drawn on a small pitch, an example note and example homework, labelled "Example only". `tests/soccerFocus.test.mjs`.
+- Packages (`js/packageModel.js`, `js/packagePicker.js`): up to three taps highlight and scroll to the matching card. No prices in the picker; the cards keep theirs. `tests/packagePicker.test.mjs`.
+- Tested in a phone-size browser (390px): every tap, no sideways scroll, no script errors. Not tested on a real phone. `fitWorkout`, `properties` and `routeSafety` tests fail here only because `@garmin/fitsdk` is not installed in this container; they fail the same without these changes.
