@@ -15,10 +15,10 @@ export const T = {
     skip: 220,                                                    // a month (or year) with no stop
     sceneFly: 1500, sceneIn: 200, sceneRun: 2900, sceneEnd: 1700, // the marathon, or the longest run
     whole: 1900,                                                  // the whole year at once
-    lineFly: 1500, lineCity: 560, lineFar: 1250, lineEnd: 2000,   // all the miles as one line
-    goldFly: 1500, goldCountry: 450, goldStates: 2200, goldPlaces: 800, goldEnd: 1700
+    lineFly: 1500, lineCity: 560, lineFar: 1250, lineEnd: 1800,   // all the miles as one line
+    goldFly: 1500, goldCountry: 450, goldStates: 2200, goldPlaces: 800, goldEnd: 1500
 };
-export const MAX_STOPS = 13;
+export const MAX_STOPS = 12;
 export const MAX_CITIES = 5;
 const FAR_KM = 60;
 const MARATHON_KM = 43.6;

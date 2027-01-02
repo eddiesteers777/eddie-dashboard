@@ -8,7 +8,8 @@
    on this device for Year in sports. The trends redraw (sb:strava-updated).
 ========================================== */
 
-import { ingestStrava } from "./stravaIngest.js";
+import { ingestStrava, FULL_MESSAGE } from "./stravaIngest.js";
+import { forgetStravaPlaces } from "./yearCoords.js";
 import { combineRuns, stravaSummary } from "./stravaHistory.js";
 import { loadStrava, clearStrava, STRAVA_EVENT } from "./stravaStore.js";
 import { runsBetween, emptyHistory, HISTORY_KEY } from "./corosHistory.js";
@@ -76,7 +77,7 @@ async function importFiles(files) {
             if (el) el.textContent = ok ? "Saved to your account." : "Saved on this device; it goes to your account the next time you open Analytics online.";
         });
     } catch (error) {
-        result.textContent = /zip/i.test(error?.message || "") ? error.message : friendlyError(error, "read that archive");
+        result.textContent = /zip/i.test(error?.message || "") || error?.message === FULL_MESSAGE ? error.message : friendlyError(error, "read that archive");
         result.classList.add("is-error");
         result.hidden = false;
     } finally {
@@ -98,7 +99,7 @@ function init() {
     if (!("webkitdirectory" in $("stravaFolderInput")) || matchMedia("(pointer: coarse)").matches) $("stravaFolderBtn").hidden = true;
     $("stravaRemoveBtn").addEventListener("click", async () => {
         if (!(await sbConfirm("Your Strava activities come off the charts on every device. Your COROS runs stay. You can import the archive again any time.", { title: "Remove your Strava history?", confirmLabel: "Remove", danger: true }))) return;
-        try { await clearStrava(); toast("Strava history removed"); }
+        try { const gone = clearStrava(); forgetStravaPlaces(); await gone; toast("Strava history removed"); }
         catch (error) { toast(friendlyError(error, "remove it"), { type: "error" }); }
         $("stravaResult").hidden = true;
         renderStatus();

@@ -10,8 +10,8 @@
    Ideas for the recap (totals, days, hours, biggest day) come from how
    free "year in sport" tools present a year; no code was copied.
 ========================================== */
-import { loadYearActivities, loadYearsWithData, refreshYearActivities, hasCoros } from "./yearSportsData.js";
-import { clearYearCoords } from "./yearCoords.js";
+import { loadYears, loadYearsWithData, refreshYearActivities, hasCoros } from "./yearSportsData.js";
+import { clearYearCoords, forgetStravaPlaces, loadCoords } from "./yearCoords.js";
 import { LN_START, gcArc, citiesReached, totalRunMiles } from "./yearLine.js";
 import { recapFor, hasRecap, openDeck, wireDeck, deckOpen, closeDeck } from "./yearDeck.js";
 import { isGlitchRun, stateAt, whereYouRan, tallyText, pickMoments, placeOf } from "./yearScenes.js";
@@ -89,7 +89,9 @@ function buildSpots() {
     s.near = best && bd < 60 ? best.properties : null; s.nearKm = bd; s.where = whereIs(s.lon, s.lat);
   }
   // places the watch named, for workouts whose own name is a title ("6x400m")
-  NAMED = []; for (const a of ACT) { const n = a.pin && placeOf(a); if (n) NAMED.push({ n, lat:a.lat, lon:a.lon }); }
+  // a name counts once two workouts carry it: one on its own may be a title too
+  const seen = new Map(); for (const a of ACT) { const n = a.pin && placeOf(a); if (n) { if (!seen.has(n)) seen.set(n, []); seen.get(n).push({ n, lat:a.lat, lon:a.lon }); } }
+  NAMED = [...seen.values()].filter(l => l.length > 1).flat();
   // home = the busiest spot's town
   HOME = SPOTS.slice().sort((a,b)=>b.acts.length-a.acts.length)[0];
 }
@@ -349,7 +351,7 @@ function refresh(fit) {
   const km = list.reduce((t,a)=>t+(a.km||0),0), sec = list.reduce((t,a)=>t+(a.sec||0),0), days = new Set(list.map(a=>a.date)).size, pins = list.filter(a=>a.pin).length;
   $('stats').classList.toggle('ys-long', km/MI >= 9999.5);
   $('stats').innerHTML = [[list.length.toLocaleString(),'Workouts'],[fmtMi(km),'Miles'],[fmtHours(sec),'Hours'],[days.toLocaleString(),'Days active']].map(s=>`<div class="ys-stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
-  $('statNote').textContent = `${pins.toLocaleString()} on the map. ` + ((YEARS[year]||{}).needsPlaces ? `${(list.length-pins).toLocaleString()} aren't: some were indoors, and some from Strava still need their places.` : `${(list.length-pins).toLocaleString()} had no GPS start (gym, strength, treadmill, indoor bike).`) + (state.month!=null ? ` Showing ${MONTHS[state.month]} only.` : '');
+  $('statNote').textContent = `${pins.toLocaleString()} on the map. ` + (YEARS[year] && YEARS[year].needsPlaces ? `${(list.length-pins).toLocaleString()} aren't: some were indoors, and some from Strava still need their places.` : `${(list.length-pins).toLocaleString()} had no GPS start (gym, strength, treadmill, indoor bike).`) + (state.month!=null ? ` Showing ${MONTHS[state.month]} only.` : '');
   // sports
   const tot = {}; ACT.forEach(a => tot[a.sport] = (tot[a.sport]||0)+1);
   const top = Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,6), mxn = top[0][1];
@@ -406,7 +408,7 @@ function dragSheet() {
 
 /* ---------- play the year: the reel ---------- */
 // What it stops on and how long each part takes: js/yearReel.js (under a minute for a year or a whole career).
-// The map stays north up the whole way. No route is drawn: the app doesn't keep one.
+// The map stays north up (the marathon scene only leans a little). No route is drawn: the app doesn't keep one.
 let SPEED = 1;                                // replay speed: 1, 2 or 4
 let playToken = 0;
 const ease = x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
@@ -575,7 +577,9 @@ function endLine() {
 }
 
 async function playYear() {
-  if (state.playing) return; state.playing = true; const tok = ++playToken;
+  if (state.playing) return;
+  if (reduce && hasRecap(recap())) { showDeck($('play')); return; }   // no motion: straight to the cards
+  state.playing = true; const tok = ++playToken;
   const live = () => tok === playToken;
   closeCard(); state.month = null; state.sport = 'all';
   document.querySelectorAll('.ys-chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.g==='all'));
@@ -709,7 +713,7 @@ function renderYear() {
    The page around the globe
 ========================================== */
 const P = id => document.getElementById(id);
-let YEARS = {}, year = null, busy = false, opener = null;
+let YEARS = {}, year = null, picked = false, busy = false, stale = false, opener = null;
 // y = calendar year, m = month 0-11, ym = months since the first year on screen (the reel walks ym in order).
 let YBASE = new Date().getFullYear();
 const prep = raw => {
@@ -725,10 +729,11 @@ let YEAR_LIST = [];
 async function loadAll() {
   const thisY = new Date().getFullYear();
   YEAR_LIST = [...new Set([...loadYearsWithData(), thisY - 1, thisY])].sort((x, y) => x - y);
-  const got = await Promise.all([...YEAR_LIST, 'all'].map(y => loadYearActivities(y)));
-  YEARS = {}; [...YEAR_LIST, 'all'].forEach((y, i) => { YEARS[y] = got[i]; });
-  const a = YEARS[thisY], b = YEARS[thisY - 1];
-  if (year == null || !YEARS[year]) year = (a.activities.length >= 10 || !b.activities.length) ? thisY : thisY - 1;
+  YEARS = await loadYears(YEAR_LIST);
+  const size = y => YEARS[y] ? YEARS[y].activities.length : 0;
+  if (year == null || !YEARS[year]) year = size(thisY) >= 10 || !size(thisY - 1) ? thisY : thisY - 1;
+  // nothing in this year or last: open on everything there is
+  if (!size(year) && size('all') && !picked) year = 'all';
 }
 
 /** One year (number) or "all". Used by the page's buttons and the globe's picker. */
@@ -744,7 +749,7 @@ function drawYrs() {
   return page;
 }
 function setYear(y) {
-  y = y === 'all' ? 'all' : +y;
+  y = y === 'all' ? 'all' : +y; picked = true;
   if (y === year) return;
   if (state.playing) stopPlay(true);
   year = y; applyYear();
@@ -779,25 +784,30 @@ function renderPage() {
   // COROS can only add to a year it has workouts in, or this year and last
   const askCoros = coros && (year === 'all' || fromCoros || year >= thisY - 1);
   const n = (k, one, many) => `${k.toLocaleString()} ${k === 1 ? one : many}`;
-  if (!coros && !list.length) {
-    html = '<strong>COROS isn\'t connected.</strong> Connect it and your year shows up here, with a pin for every outdoor workout. Or choose your Strava download below.<div class="ys-hero-actions"><a class="sb-btn sb-btn-primary" href="settings.html#coros">Connect COROS</a></div>';
+  const others = YEARS.all && YEARS.all.activities.length, get = (label, cls) => `<button type="button" class="sb-btn ${cls}" id="ysGet">${label}</button>`;
+  const connect = '<div class="ys-hero-actions"><a class="sb-btn sb-btn-primary" href="settings.html#coros">Connect COROS</a></div>';
+  if (!list.length && others && !askCoros) {
+    html = `<strong>No ${year} workouts here.</strong> Pick another year above.` + (coros ? '' : ' Connect COROS to add new ones as you go.' + connect);
+  } else if (!list.length && !coros) {
+    html = '<strong>COROS isn\'t connected.</strong> Connect it and your year shows up here, with a pin for every outdoor workout. Or choose your Strava download below.' + connect;
   } else if (!list.length) {
-    html = `<strong>No ${year === 'all' ? '' : year + ' '}workouts on this phone yet.</strong> Ask COROS for your year. It sends date ranges only and takes about a minute.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my ${year === 'all' ? thisY : year}</button></div>`;
+    html = `<strong>No ${year === 'all' ? '' : year + ' '}workouts on this phone yet.</strong> Ask COROS for your year. It sends date ranges only and takes about a minute.<div class="ys-hero-actions">${get('Get my ' + (year === 'all' ? thisY : year), 'sb-btn-primary')}</div>`;
   } else {
-    const say = [];
-    if (pins) say.push(`${pins.toLocaleString()} of ${n(list.length, 'workout has', 'workouts have')} a start point.` + (data.needsPlaces || data.unfetched ? '' : ' The rest were indoors or had no GPS.'));
-    else if (fromCoros) say.push('<strong>Your workouts are here, but not where they started.</strong> COROS tells us each start point once. Ask for them and they stay on this phone only.');
-    if (data.needsPlaces) say.push(`${n(data.needsPlaces, 'workout', 'workouts')} from Strava ${data.needsPlaces === 1 ? 'isn\'t' : 'aren\'t'} on the map yet: choose your Strava download below and ${data.needsPlaces === 1 ? 'it gets its pin' : 'they get their pins'}.`);
-    if (data.unfetched && coros) say.push('COROS may have more for this year: refresh to get all of it.');
+    const say = [], rest = list.length - pins, left = (data.unfetched || []).filter(y => y >= thisY - 1 || year !== 'all');
+    const needFromCoros = list.some(a => a.source === 'coros' && !a.pin && a.km && !/indoor|treadmill/i.test(a.sport || ''));
+    if (pins) say.push(`${pins.toLocaleString()} of ${n(list.length, 'workout has', 'workouts have')} a start point.` + (!rest || data.needsPlaces || left.length ? '' : rest === 1 ? ' The other one was indoors or had no GPS.' : ' The rest were indoors or had no GPS.'));
+    else if (needFromCoros && coros) say.push('<strong>Your workouts are here, but not where they started.</strong> COROS tells us each start point once. Ask for them and they stay on this phone only.');
+    else if (needFromCoros) say.push('<strong>Your workouts are here, but not where they started.</strong> Connect COROS again to get each start point.' + connect);
+    else if (!data.needsPlaces) say.push('These workouts were indoors or had no GPS, so there\'s nothing to put on the map.');
+    if (data.needsPlaces) say.push(`${n(data.needsPlaces, 'workout', 'workouts')} from Strava ${data.needsPlaces === 1 ? 'isn\'t' : 'aren\'t'} on the map yet. Choose your Strava download below to add ${data.needsPlaces === 1 ? 'it' : 'them'}.`);
+    if (left.length && coros && pins) say.push(year === 'all' ? `COROS may have more for ${left.join(' and ')}: pick ${left.length === 1 ? 'that year' : 'each year'} above and refresh it.` : `COROS may have more for ${year}: refresh to get all of it.`);
     if (data.partial) say.push('A very busy day was cut off by COROS, so a few workouts may be missing.');
-    html = say.join(' ') + (!askCoros ? '' : pins
-      ? '<div class="ys-more"><button type="button" class="sb-btn sb-btn-tertiary" id="ysGet">Refresh from COROS</button></div>'
-      : '<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my places</button></div>');
+    html = say.join(' ') + (!askCoros ? '' : pins || !needFromCoros ? `<div class="ys-more">${get('Refresh from COROS', 'sb-btn-tertiary')}</div>` : `<div class="ys-hero-actions">${get('Get my places', 'sb-btn-primary')}</div>`);
   }
   st.innerHTML = html;
   open.hidden = !pins; open.disabled = !pins;
   const g = P('ysGet'); if (g) g.onclick = getFromCoros;
-  P('ysKeep').hidden = !pins && !(ACT.length && hasCoros());
+  P('ysKeep').hidden = !Object.keys(loadCoords().items).length;
   renderOlder();
 }
 
@@ -805,8 +815,8 @@ function renderPage() {
 function renderOlder() {
   const store = loadStrava(), sm = stravaSummary(store), when = d => d.slice(0, 4), all = YEARS.all || {};
   P('ysOlderText').textContent = !sm.count
-    ? 'COROS only goes back to when you got the watch. Your Strava download fills in the years before it, places included.'
-    : `${sm.count.toLocaleString()} Strava ${sm.count === 1 ? 'activity is' : 'activities are'} here, ${when(sm.from) === when(sm.to) ? 'from ' + when(sm.from) : when(sm.from) + ' to ' + when(sm.to)}. ` +
+    ? 'COROS only goes back to when you got the watch. Your Strava download fills in the years before it, places included. The workouts save to your private account; where they started stays on this phone.'
+    : `${sm.count.toLocaleString()} Strava ${sm.count === 1 ? 'activity is' : 'activities are'} here, ${when(sm.from) === when(sm.to) ? 'from ' + when(sm.from) : 'from ' + when(sm.from) + ' to ' + when(sm.to)}. ` +
       (all.needsPlaces ? 'Choose the same download once on this phone to put them on the map. Nothing counts twice.' : 'Got a newer download? Choose it and only the new ones are added.');
   P('ysZip').textContent = sm.count && !all.needsPlaces ? 'Choose a newer .zip' : 'Choose your Strava .zip';
 }
@@ -820,7 +830,9 @@ function renderPagePlaces() {
 }
 
 async function addStrava(file) {
-  if (busy || !file) return; busy = true;
+  if (!file) return;
+  if (busy) { toast('COROS is still sending your year. Choose your download once it finishes.'); return; }
+  busy = true;
   const btn = P('ysZip'), wait = P('ysZipWait'), res = P('ysZipResult'), bar = P('ysZipBar');
   btn.disabled = true; res.hidden = true; wait.hidden = false; bar.removeAttribute('value'); P('ysZipText').textContent = 'Opening your download…';
   let text;
@@ -829,15 +841,15 @@ async function addStrava(file) {
     const got = await ingestStrava([file], { onProgress: ({ done, total }) => { bar.max = Math.max(1, total); bar.value = done; P('ysZipText').textContent = total ? `Reading ${done.toLocaleString()} of ${total.toLocaleString()} workouts` : 'Reading your download…'; } });
     if (!got.activities.length) text = 'There were no activities in that file. Choose the .zip that Strava emails you, without opening it first.';
     else {
-      await loadAll(); applyYear();
-      const s = stravaSummary({ acts: Object.fromEntries(got.activities.map(a => [a.k, a])) });
-      text = `${s.count.toLocaleString()} ${s.count === 1 ? 'activity' : 'activities'} read, ${s.from.slice(0, 4)} to ${s.to.slice(0, 4)}. ` +
-        (got.placesSaved ? `${got.stats.placed.toLocaleString()} ${got.stats.placed === 1 ? 'has' : 'have'} a start point, kept on this phone only.` : 'This phone is out of space, so their places weren\'t saved.') +
-        ' Anything COROS already had is counted once.' + (got.stats.unreadable ? ` ${got.stats.unreadable} ${got.stats.unreadable === 1 ? 'file' : 'files'} couldn't be read.` : '');
-      toast('Your older years are in.', { type: 'success' });
+      year = 'all'; await loadAll(); applyYear();   // show the whole career right away
+      const s = stravaSummary({ acts: Object.fromEntries(got.activities.map(a => [a.k, a])) }), y0 = s.from.slice(0, 4), y1 = s.to.slice(0, 4), k = got.stats.placed;
+      text = `${s.count.toLocaleString()} ${s.count === 1 ? 'activity' : 'activities'} read, ${y0 === y1 ? 'from ' + y0 : 'from ' + y0 + ' to ' + y1}. ` +
+        (!k ? 'None of them had a start point.' : got.placesSaved ? `${k.toLocaleString()} ${k === 1 ? 'has' : 'have'} a start point, kept on this phone only.` : 'This phone is out of space, so their places weren\'t saved.') +
+        (ACT.some(a => a.source === 'coros') ? ' Anything COROS already had is counted once.' : '') + (got.stats.unreadable ? ` ${got.stats.unreadable} ${got.stats.unreadable === 1 ? 'file' : 'files'} couldn't be read.` : '');
+      toast('Your Strava years are in.', { type: 'success' });
     }
-  } catch (e) { text = /zip/i.test(e?.message || '') ? e.message : friendlyError(e, 'read that download'); }
-  finally { busy = false; btn.disabled = false; wait.hidden = true; res.textContent = text || ''; res.hidden = !text; renderOlder(); }
+  } catch (e) { text = /zip|out of space/i.test(e?.message || '') ? e.message : friendlyError(e, 'read that download'); }
+  finally { busy = false; btn.disabled = false; wait.hidden = true; res.textContent = text || ''; res.hidden = !text; renderOlder(); btn.focus({ preventScroll: true }); catchUp(); }
 }
 
 async function getFromCoros() {
@@ -852,7 +864,7 @@ async function getFromCoros() {
   } catch (e) {
     toast(friendlyError(e, 'get your year from COROS'), { type: 'error' });
     const b = P('ysGet'); if (b) { b.disabled = false; b.textContent = 'Try again'; }
-  } finally { busy = false; }
+  } finally { busy = false; catchUp(); }
 }
 
 /* ---------- open and close the globe ---------- */
@@ -873,13 +885,14 @@ function closeGlobe() {
   closeDeck(); root.hidden = true; document.documentElement.classList.remove('ys-open');
   idleStop(); if (map) { closeCard(); if (state.playing) stopPlay(true); }
   if (opener && opener.focus) opener.focus({ preventScroll: true });
+  catchUp();
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && !P('ys-root').hidden && !deckOpen()) closeGlobe(); });
 addEventListener('resize', () => { if (!P('ys-root').hidden) { drawStars(); if (map) map.resize(); } });
 
 P('ysOpen').onclick = openGlobe;
 P('ysForget').onclick = async () => {
-  const ok = await sbConfirm('Remove the start points saved on this phone? Your workouts stay. The map stays empty until you get places from COROS again.', { title: 'Remove saved places', confirmLabel: 'Remove', danger: true });
+  const ok = await sbConfirm('Remove the start points saved on this phone? Your workouts stay. The map stays empty until you get places from COROS, or choose your Strava download, again.', { title: 'Remove saved places', confirmLabel: 'Remove', danger: true });
   if (!ok) return;
   clearYearCoords(); closeGlobe();
   await loadAll(); applyYear(); toast('Saved places removed from this phone.');
@@ -887,8 +900,13 @@ P('ysForget').onclick = async () => {
 
 P('ysZip').onclick = () => P('ysZipInput').click();
 P('ysZipInput').onchange = async e => { const f = e.target.files[0]; await addStrava(f); e.target.value = ''; };
-// the account's copy of the Strava history may be newer than this phone's (imported somewhere else)
-const redraw = async () => { if (busy || state.playing) return; await loadAll(); applyYear(); };
+// The account's copy of the Strava history may be newer than this phone's (imported or removed somewhere else).
+// It waits while the globe is open or something is loading, so nobody's view changes under them.
+async function catchUp() {
+  if (!stale || busy || !P('ys-root').hidden) return;
+  stale = false; forgetStravaPlaces(loadStrava().acts); await loadAll(); applyYear();
+}
+const redraw = () => { stale = true; catchUp(); };
 addEventListener(STRAVA_EVENT, redraw);
 
 loadAll().then(applyYear).then(syncStrava).catch(e => { P('ysState').textContent = 'Couldn\'t read your year on this phone.'; console.warn(e); });

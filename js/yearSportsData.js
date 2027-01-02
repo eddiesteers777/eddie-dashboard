@@ -93,6 +93,17 @@ export function stravaRow(a, placed = false) {
         km: a.m > 0 ? Math.round(a.m / 10) / 100 : null, sec: a.s ?? a.e ?? null, hr: a.h ?? null };
 }
 
+const SAME_START = 10;   // seconds: one recording, whatever later edits did to its distance
+const family = s => (/run/i.test(s || "") ? "run" : /walk|hike/i.test(s || "") ? "walk" : /rid|cycl|bik/i.test(s || "") ? "ride" : "any");
+/** Is this Strava activity the workout in this COROS row? Close starts also need the same kind of sport and a similar time. */
+function isTwin(r, a) {
+    if (r.ts && a.t && Math.abs(r.ts - a.t) <= SAME_START) return true;
+    const fr = family(r.sport), fa = family(a.y);
+    if (fr !== fa && fr !== "any" && fa !== "any") return false;
+    if (r.sec && (a.s || a.e) && ![a.s, a.e].some(v => v && Math.abs(v - r.sec) <= Math.max(60, .25 * Math.max(v, r.sec)))) return false;
+    return sameRun({ distance: (r.km || 0) * 1000, startTime: r.ts ? new Date(r.ts * 1000).toISOString() : null, duration: r.sec, date: r.date }, a);
+}
+
 /**
  * COROS rows + Strava activities -> { extra: activities COROS doesn't have, twin: Map(COROS row id -> Strava key) }.
  * Any sport. Each COROS workout stands for one Strava activity: the one that started with it first, then the closest
@@ -103,7 +114,7 @@ export function splitStrava(rows, acts) {
     for (const r of rows) { if (!byDate.has(r.date)) byDate.set(r.date, []); byDate.get(r.date).push(r); }
     const gap = (r, a) => (r.ts && a.t ? Math.abs(r.ts - a.t) : Infinity);
     const hits = a => [-1, 0, 1].flatMap(n => byDate.get(addDays(a.d, n)) || [])
-        .filter(r => sameRun({ distance: (r.km || 0) * 1000, startTime: r.ts ? new Date(r.ts * 1000).toISOString() : null, duration: r.sec, date: r.date }, a))
+        .filter(r => isTwin(r, a))
         .sort((x, y) => gap(x, a) - gap(y, a));
     for (const a of acts) {
         const h = hits(a);
@@ -118,9 +129,11 @@ export function splitStrava(rows, acts) {
     return { extra, twin };
 }
 
-/** Do saved Strava activities still need their places on this device? (Imported before places were read, or on another device.) */
-export const stravaNeedsPlaces = ({ strava, coords }) =>
-    Object.keys(strava?.acts || {}).length > 0 && (strava.updatedAt || 0) > (coords?.stravaAt || 0);
+/** Strava activities on the page whose start this device hasn't looked for yet (imported before places were read, or on another device). */
+export function needPlaces(activities, coords) {
+    const none = new Set(coords?.none || []);
+    return activities.filter(a => a.source === "strava" && a.lat == null && a.km && !none.has(a.id)).length;
+}
 
 /** The calendar years that have at least one workout on this device, oldest first (numbers). */
 export function yearsWithData({ list, history, strava }) {
@@ -158,18 +171,17 @@ export function joinActivities({ list, history, coords, strava }, year) {
 // ---------- the page's interface ----------
 
 /**
- * partial: COROS cut off a very busy day in this year. unfetched: COROS has workouts here but was never asked
- * for the whole year. needsPlaces: Strava activities here whose start this device hasn't read yet.
+ * partial: COROS cut off a very busy day in this year. unfetched: years COROS has workouts in here but was never
+ * asked for whole. needsPlaces: Strava activities here whose start this device hasn't looked for yet.
  */
-const shape = (stores, year) => {
-    const { list } = stores, activities = joinActivities(stores, year), fromCoros = activities.some(a => a.source === "coros");
-    const years = year === "all" ? [...new Set(activities.filter(a => a.source === "coros").map(a => a.date.slice(0, 4)))] : fromCoros ? [year] : [];
+const shape = (stores, year, activities = joinActivities(stores, year)) => {
+    const { list } = stores, years = [...new Set(activities.filter(a => a.source === "coros").map(a => Number(a.date.slice(0, 4))))];
     return {
         activities,
         fetchedAt: (year === "all" ? null : list?.years?.[year]?.fetchedAt) ?? list?.fetchedAt ?? null,
         partial: years.some(y => list?.years?.[y]?.complete === false),
-        unfetched: years.some(y => !list?.years?.[y]),
-        needsPlaces: stravaNeedsPlaces(stores) ? activities.filter(a => a.source === "strava" && a.lat == null && a.km).length : 0
+        unfetched: years.filter(y => !list?.years?.[y]),
+        needsPlaces: needPlaces(activities, stores.coords)
     };
 };
 const stores = () => ({ list: readJSON(YEAR_LIST_KEY, emptyYearList()), history: readJSON(HISTORY_KEY, null), coords: loadCoords(), strava: readJSON(STRAVA_KEY, emptyStrava()) });
@@ -182,6 +194,14 @@ export function loadYearsWithData() {
 /** Reads what is already on this device (a year, or "all"). Never touches the network. */
 export async function loadYearActivities(year = new Date().getFullYear()) {
     return shape(stores(), year);
+}
+
+/** Everything already on this device, matched once: { all, [year]: … } for each of `years`. Never touches the network. */
+export async function loadYears(years) {
+    const st = stores(), all = shape(st, "all"), out = { all }, by = new Map(years.map(y => [y, []]));
+    for (const a of all.activities) by.get(Number(a.date.slice(0, 4)))?.push(a);
+    for (const y of years) out[y] = shape(st, y, by.get(y));
+    return out;
 }
 
 /** Is a COROS connection present on this device? */

@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { parseCoordsText, readCoordinates, mergeCoords, stripLocation, emptyCoords, COORDS_KEY, MAX_COORDS } from "../js/yearCoords.js";
+import { parseCoordsText, readCoordinates, mergeCoords, stripLocation, emptyCoords, COORDS_KEY, MAX_COORDS, loadCoords, rememberStravaPlaces, forgetStravaPlaces } from "../js/yearCoords.js";
 import { compactRun } from "../js/corosHistory.js";
 import { parseRecords, buildArgs, ALL_SPORT_CODES } from "../js/corosRuns.js";
-import { mergeYearList, yearWindows, splitWindow, joinActivities, emptyYearList, yearsWithData, inYear, YEAR_LIST_KEY, splitStrava, stravaRow, stravaNeedsPlaces } from "../js/yearSportsData.js";
+import { mergeYearList, yearWindows, splitWindow, joinActivities, emptyYearList, yearsWithData, inYear, YEAR_LIST_KEY, splitStrava, stravaRow, needPlaces } from "../js/yearSportsData.js";
 
 const SAMPLE = `1. Outdoor Run — 2026-12-31
    Location: Test Loop
@@ -148,10 +148,22 @@ test("Strava sports get the page's names, and a run with no place never claims t
     assert.equal(stravaRow(act("a", { n: "Treadmill" })).sport, "Indoor Run"); assert.equal(stravaRow(act("a", { y: "ride" })).sport, "Cycling");
     assert.equal(stravaRow(act("a", { y: "zz", m: 0 })).sport, "Other"); assert.equal(stravaRow(act("a", { m: 0 })).km, null);
 });
-test("the page knows when a Strava history still needs its places on this device", () => {
-    assert.equal(stravaNeedsPlaces({ strava: store(act("a")), coords: emptyCoords() }), true);
-    assert.equal(stravaNeedsPlaces({ strava: store(act("a")), coords: { ...emptyCoords(), stravaAt: 5 } }), false);
-    assert.equal(stravaNeedsPlaces({ strava: store(), coords: emptyCoords() }), false);
-    const kept = mergeCoords({ version: 1, items: {}, stravaAt: 7 }, [{ id: "x", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
-    assert.equal(kept.stravaAt, 7, "a COROS refresh keeps the note");
+test("close starts only merge when the sport and the time agree; one recording always does", () => {
+    const list = mergeYearList(emptyYearList(), [corosRun("lift", { sportType: 402, sport: "Strength", distance: 0, duration: 600 }), corosRun("r", { startTimestamp: T0 + 36000, distance: 8000 })], "2027-01-02");
+    const strava = store(act("f1", { y: "workout", m: 0, s: 1800, e: 1800, t: T0 + 720 }), act("f2", { y: "walk", m: 7900, s: 2400, t: T0 + 36000 + 300 }), act("f3", { m: 9000, t: T0 + 36002 }));
+    assert.deepEqual(joinActivities({ list, strava, coords: emptyCoords() }, 2026).map(a => a.id), ["lift", "f1", "r", "f2"], "yoga after lifting and a walk after a run stay; the corrected run does not double");
+});
+test("the page asks for the download only for activities nobody has looked at", () => {
+    const acts = joinActivities({ strava: store(act("f1"), act("f2"), act("f3", { m: 0 }), act("f4")), coords: { version: 1, items: { f1: { lat: 40.1, lon: -100.1, date: "2026-03-01" } } } }, "all");
+    assert.equal(needPlaces(acts, emptyCoords()), 2); assert.equal(needPlaces(acts, { none: ["f2"] }), 1); assert.equal(needPlaces(acts, { none: ["f2", "f4"] }), 0);
+    const kept = mergeCoords({ version: 1, items: {}, none: ["f2"] }, [{ id: "x", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
+    assert.deepEqual(kept.none, ["f2"], "a COROS refresh keeps the list");
+});
+test("places go when their Strava history goes; COROS places stay", () => {
+    const m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) };
+    assert.equal(rememberStravaPlaces([{ id: "f1", lat: 40.1, lon: -100.1, date: "2018-05-01" }, { id: "482843544826970114", lat: 40.2, lon: -100.2, date: "2026-05-01" }], ["f9", "f1"]), true);
+    assert.deepEqual(loadCoords().none, ["f9"]);
+    forgetStravaPlaces({ f1: {} }); assert.deepEqual([Object.keys(loadCoords().items).length, loadCoords().none], [2, []]);
+    forgetStravaPlaces(); assert.deepEqual(Object.keys(loadCoords().items), ["482843544826970114"]);
+    delete globalThis.localStorage;
 });

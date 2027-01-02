@@ -11,7 +11,7 @@ import { haversineKm } from "./yearLine.js";
 /** "Springfield Run" -> "Springfield"; a workout title, a treadmill run or a bare "Run" -> null. */
 export function placeName(name) {
     const m = /^(.+?)(?: Track)? Run$/.exec(String(name || "").trim());
-    return !m || /^(long|indoor|treadmill|track|morning|afternoon|evening|lunch|night|easy|tempo|recovery)$/i.test(m[1]) || /\d/.test(m[1]) ? null : m[1];
+    return !m || /^(long|indoor|treadmill|track|morning|afternoon|evening|lunch|night|easy|tempo|recovery|fartlek|trail|hills?|progression|base|group|race|speed|intervals?|strides?|shakeout|warm.?up|cool.?down|threshold|steady|aerobic|social|workout|outdoor)$/i.test(m[1]) || /\d/.test(m[1]) ? null : m[1];
 }
 
 /**
@@ -89,7 +89,7 @@ export function pickMoments(acts, home, isRun) {
     if (mar) out.set(mar, { kind: "marathon", tag: "Marathon distance" });
     const byKm = (a, b) => b.km - a.km;
     const long = free(runs).filter(a => a.km >= 16.09).sort(byKm)[0];
-    if (long) out.set(long, { kind: "long", tag: mar && mar.km > long.km ? "Longest other run" : "Longest run" });
+    if (long) out.set(long, { kind: "long", tag: mar && mar.km > long.km ? "Longest other run" : acts.some(a => isRun(a) && a.km > long.km) ? "Longest run on the map" : "Longest run" });
     const trip = free(runs).filter(a => a.km >= 9.65 && haversineKm(home.lat, home.lon, a.lat, a.lon) > 100).sort(byKm)[0];
     if (trip) out.set(trip, { kind: "trip", tag: "Road trip" });
     return out;

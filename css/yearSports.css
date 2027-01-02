@@ -37,7 +37,11 @@
 .ys-zipwait{display:grid;gap:8px;margin-top:14px;font-size:14px;color:var(--text-secondary)}
 .ys-zipwait progress{width:100%;height:8px;accent-color:var(--gold,var(--primary))}
 .ys-zipres{margin:14px 0 0;color:var(--text)}
-.ys-ziphow{margin:12px 0 0}
+.ys-ziphow{margin:6px 0 0}
+.ys-ziphow summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--text);font-weight:600}
+.ys-ziphow summary::before{content:'+';width:20px;font:700 16px/1 var(--font-mono)}
+.ys-ziphow[open] summary::before{content:'\2212'}
+.ys-ziphow ol{margin:4px 0 0;padding-left:20px;display:grid;gap:8px}
 html.ys-open,html.ys-open body{overflow:hidden}
 
 /* ---- the globe ---- */

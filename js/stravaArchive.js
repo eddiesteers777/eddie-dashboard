@@ -285,7 +285,8 @@ export function csvShift(pairs) {
  * the Strava .zip, activities.csv, .fit / .fit.gz files, or any mix.
  * -> { activities: [compact], stats: { rows, fitRead, fromCsv, unreadable, skipped, shiftSec,
  *      notFit: .gpx / .tcx files, which are read from their csv rows, placed: how many have a start point },
- *      places: [{ id: activity key, lat, lon, date }] for this device only }
+ *      places: [{ id: activity key, lat, lon, date }] for this device only,
+ *      noPlace: [activity key] looked at and has none (a treadmill, or typed in by hand) }
  */
 export async function readArchive(files, { onProgress = () => {} } = {}) {
     // Gather the pieces: csv text and activity files, from zips or loose files.
@@ -311,9 +312,11 @@ export async function readArchive(files, { onProgress = () => {} } = {}) {
     const stats = { rows: rows.length, fitRead: 0, fromCsv: 0, unreadable: 0, skipped: 0, shiftSec: 0, notFit };
     const fits = [];                                    // [row|null, fit, name]
     const starts = new Map();                           // activity key -> { lat, lon }
+    const looked = new Set();                           // activity keys whose own file was opened
     for (let i = 0; i < sources.length; i++) {
         const src = sources[i];
         if (i % 20 === 0) { onProgress({ done: i, total: sources.length }); await breather(); }
+        looked.add(activityKey({ file: src.name }));
         try {
             let bytes = await src.read();
             if (/\.gz$/i.test(src.name)) bytes = await gunzip(bytes);
@@ -339,5 +342,7 @@ export async function readArchive(files, { onProgress = () => {} } = {}) {
     if (!rows.length && !fits.length) stats.skipped = files.length;
     const places = [...starts].filter(([k]) => byKey.has(k)).map(([k, at]) => ({ id: k, lat: at.lat, lon: at.lon, date: byKey.get(k).d }));
     stats.placed = places.length;
-    return { activities: [...byKey.values()], stats, places };
+    for (const row of rows) if (!row.file) looked.add(activityKey({ activityId: row.activityId, startSec: row.csvSec - stats.shiftSec }));
+    const noPlace = [...looked].filter(k => byKey.has(k) && !starts.has(k));
+    return { activities: [...byKey.values()], stats, places, noPlace };
 }

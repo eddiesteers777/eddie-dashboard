@@ -107,7 +107,8 @@ test("where an activity started: .fit, .gpx and .tcx, to about 100 m, and never 
     const fit = at => zlib.gzipSync(steadyRun({ startSec: Date.UTC(2018, 4, 1, 11) / 1000, km: 5, secPerKm: 360, at }));
     const zip = buildZip({ "activities.csv": csv, "activities/11.gpx": '<gpx><trkpt lat="40.1" lon="-100.1"/></gpx>', "activities/12.tcx.gz": zlib.gzipSync("   <Position><LatitudeDegrees>40.2</LatitudeDegrees><LongitudeDegrees>-100.2</LongitudeDegrees></Position>"),
         "activities/13.fit.gz": fit([40.30049, -100.3]), "activities/14.fit.gz": fit(null), "activities/15.gpx": "broken", "activities/99.gpx": '<trkpt lat="10" lon="10"/>' });
-    const { activities, stats, places } = await readArchive([new File([zip], "x.zip")]);
+    const { activities, stats, places, noPlace } = await readArchive([new File([zip], "x.zip")]);
+    assert.deepEqual(noPlace.sort(), ["f14", "f15"]);
     assert.deepEqual(places.map(p => [p.id, p.lat, p.lon, p.date]).sort(), [["f11", 40.1, -100.1, "2018-05-01"], ["f12", 40.2, -100.2, "2018-05-01"], ["f13", 40.3, -100.3, "2018-05-01"]]);
     assert.equal(stats.placed, 3); assert.equal(stats.unreadable, 0); assert.equal(activities.length, 5, "a stray file with no row is not an activity");
     assert.ok(!/lat|lon|place|40\.1|-100/i.test(JSON.stringify(activities)), "what syncs to the account holds no place");

@@ -14,9 +14,8 @@
    - stripLocation() takes location fields off a record before it goes
      anywhere else (the synced COROS snapshot, for one).
    A Strava download (js/stravaArchive.js) adds the start of each activity in
-   it under the same key and the same rules; `stravaAt` notes when this device
-   last read one, so the page knows whether saved Strava activities still need
-   their places here.
+   it under the same key and the same rules; `none` lists the ones it looked at
+   that have no start, so the page knows which still need their places here.
    Unit-tested in tests/yearCoords.test.mjs.
 ========================================== */
 
@@ -87,7 +86,7 @@ export function mergeCoords(store, entries, today = isoToday(), { max = MAX_COOR
     }
     let list = Object.entries(items).filter(([, v]) => v?.date && dayDiff(today, v.date) <= KEEP_DAYS);
     if (list.length > max) list = list.sort((a, b) => b[1].date.localeCompare(a[1].date)).slice(0, max);
-    return { version: 1, items: Object.fromEntries(list), ...(store?.stravaAt ? { stravaAt: store.stravaAt } : {}) };
+    return { version: 1, items: Object.fromEntries(list), ...(store?.none ? { none: store.none } : {}) };
 }
 
 // ---------- device storage (never throws) ----------
@@ -112,12 +111,24 @@ export function rememberCoords(entries) {
     return Object.keys(next.items).length;
 }
 
+// Strava activity keys (js/stravaArchive.js activityKey); COROS ids are plain numbers.
+const isStravaKey = k => /^[fat]\d/.test(k);
+
 /**
- * The start points of a Strava download, saved on this device. `at` = when (ms).
+ * The start points of a Strava download, saved on this device, and which of its activities have none (`noPlace`),
+ * so the page asks for the download again only when that would help.
  * -> true when they fit, false when this device's storage is full.
  */
-export function rememberStravaPlaces(places, at = Date.now()) {
-    return saveCoords({ ...mergeCoords(loadCoords(), places), stravaAt: at });
+export function rememberStravaPlaces(places, noPlace = []) {
+    const next = mergeCoords(loadCoords(), places), none = new Set([...(next.none || []), ...noPlace].filter(k => !next.items[k]));
+    return saveCoords({ ...next, none: [...none] });
+}
+
+/** Strava history removed (here or on another device): its start points go too. */
+export function forgetStravaPlaces(acts = {}) {
+    const c = loadCoords(), gone = k => isStravaKey(k) && !(k in acts);
+    if (!Object.keys(c.items).some(gone) && !(c.none || []).some(gone)) return;
+    saveCoords({ ...c, items: Object.fromEntries(Object.entries(c.items).filter(([k]) => !gone(k))), none: (c.none || []).filter(k => !gone(k)) });
 }
 
 export function clearYearCoords() {
