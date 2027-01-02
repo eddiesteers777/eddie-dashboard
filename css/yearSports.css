@@ -78,7 +78,7 @@ html.ys-open,html.ys-open body{overflow:hidden}
 #ys-root #ys-intro{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;justify-content:flex-end;padding:0 24px calc(var(--sab) + 64px);pointer-events:none;background:linear-gradient(180deg,rgba(8,17,13,0) 45%,rgba(8,17,13,.88) 100%);transition:opacity .8s ease}
 #ys-root #ys-intro.ys-gone{opacity:0}
 #ys-root #ys-intro small{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-#ys-root #ys-intro h1{margin:10px 0 0;font:800 64px/.88 var(--display);text-transform:uppercase;letter-spacing:.005em}
+#ys-root #ys-intro h1{margin:10px 0 0;color:var(--cream)!important;font:800 64px/.88 var(--display);text-transform:uppercase;letter-spacing:.005em}
 #ys-root #ys-intro p{margin:14px 0 0;max-width:30ch;color:var(--cream2);font-size:16px;line-height:1.45}
 #ys-root #ys-skip{position:absolute;right:16px;top:calc(var(--sat) + 70px);pointer-events:auto;font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cream2);padding:14px 12px}
 
