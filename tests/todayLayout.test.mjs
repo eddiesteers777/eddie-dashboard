@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLIENT_TODAY, clientTodaySections, clientHeroLine } from "../js/todayLayout.js";
+import { CLIENT_TODAY, clientTodaySections, clientHeroLine, isFillerHeroLine } from "../js/todayLayout.js";
 import { accessFromProfile, fallbackAccess } from "../js/navAccess.js";
 
 const who = (services, status = "active", hasCoachPlan = false) => accessFromProfile({ status, services }, { hasCoachPlan });
@@ -38,4 +38,15 @@ test("the hero line says what's here", () => {
 test("every section id exists on Today", () => {
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     for (const { id } of CLIENT_TODAY) assert.match(html, new RegExp(`id="${id}"`), id);
+});
+
+test("the evergreen Today hides only the filler hero lines, never a line with news", () => {
+    const a = who(["running"]);
+    assert.ok(isFillerHeroLine(clientHeroLine(a)), "the plain line is filler");
+    assert.ok(isFillerHeroLine(clientHeroLine(who(["soccer_1on1"]))));
+    assert.ok(!isFillerHeroLine(clientHeroLine(a, ["Winter 10K"])), "a plan name is news");
+    assert.ok(!isFillerHeroLine(clientHeroLine(a, [], "5K in 15 days")), "a race countdown is news");
+    assert.ok(!isFillerHeroLine(clientHeroLine(who(["running"], "pending"))), "a pending account message is news");
+    assert.ok(!isFillerHeroLine(clientHeroLine(who(["running"], "archived"))), "an archived account message is news");
+    assert.ok(!isFillerHeroLine(""));
 });

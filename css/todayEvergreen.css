@@ -71,3 +71,6 @@ html[data-sb-force] .ci-strip .ci-strip-btn{
   background:#D2AD62!important;border-color:#D2AD62!important;color:#132B1E!important;font-weight:700}
 html[data-sb-force] .ci-strip .ci-strip-btn:hover{background:#DDBB7C!important;border-color:#DDBB7C!important}
 html[data-sb-force] #welcomeHeading br{display:none}
+/* "Here's your day. Your plan, sessions and check-ins all live here." is filler (js/todayLayout.js isFillerHeroLine):
+   hidden here. A line with news (plan name, race countdown, a pending or archived account) still shows. */
+html[data-sb-force] .eos-today-phase.is-filler{display:none}

@@ -44,6 +44,19 @@ export function clientHeroLine(access, planNames = [], raceText = "") {
     return `${line.replace(/\.$/, "")} · ${raceText}`;
 }
 
+// The "Here's your day..." lines say nothing the page doesn't already show. The evergreen Today hides them
+// (css/todayEvergreen.css, .is-filler) and keeps every line that carries news: a plan name, a race, a pending or
+// archived account.
+const FILLER = new Set([
+    "Here's your day. Your plan, sessions and check-ins all live here.",
+    "Here's your day. Your sessions and notes from your coach live here.",
+    "Here's your day. Your plan and check-ins all live here.",
+    "Here's your day."
+]);
+export function isFillerHeroLine(text) {
+    return FILLER.has(String(text || "").trim());
+}
+
 function clientHeroBase(access, planNames) {
     if (access?.status === "archived") return "Your account isn't active right now. If that's a mistake, get in touch with your coach through the Contact page.";
     if (access?.status === "pending") return "Your account is waiting for your coach's approval. Your plan and sessions show up here once you're in.";

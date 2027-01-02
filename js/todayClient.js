@@ -75,6 +75,7 @@ export function renderClientToday() {
     // plan on today's date (ctx), so they always agree. No race ahead: that plan's end date, as "Plan ends".
     if (strip) { strip.hidden = !model; strip.innerHTML = raceStripHtml(model); }
     if (phase && ctx) {
+        phase.classList.remove("is-filler");
         phase.textContent = model
             ? [ctx.planName, ctx.phase].filter(Boolean).join(" · ")
             : [`Week ${ctx.weekNumber} of ${ctx.totalWeeks}`, ctx.planName, ctx.phase, ctx.endDate ? `Plan ends ${raceDayText(ctx.endDate)}` : ""].filter(Boolean).join(" · ");
