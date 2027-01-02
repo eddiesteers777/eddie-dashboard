@@ -27,6 +27,7 @@ function reveals(page) {
     const add = (el, cls, delay) => { if (el && !el.dataset.pm) { el.dataset.pm = cls; if (delay) el.style.setProperty("--pm-d", delay + "ms"); jobs.push(el); } };
 
     document.querySelectorAll("main h2:not(.sr-only)").forEach((h) => {
+        if (h.closest(".pub-cta-band, .sp-pb-card, .pub-package, [data-pm-cards] .pub-card")) return; // its card already opens: one move, not two
         const inner = document.createElement("span");
         inner.className = "pm-h-in";
         while (h.firstChild) inner.appendChild(h.firstChild);

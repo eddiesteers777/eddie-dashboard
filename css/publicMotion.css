@@ -45,10 +45,9 @@ html.pm-on .sp-steps li.pm-reached::before{ color:var(--on-primary); }
 .pm-steps .pm-seg{ left:17px; top:42px; bottom:6px; }
 .pm-steps .pm-node:last-child > .pm-seg{ display:none; }
 
-/* Coaching: Sam's example week. The label stays in view while the week fills in. */
+/* Coaching: Sam's example week fills in along a line. */
 html.pm-on .ex-week{ display:block; }
 html.pm-on .ex-week > * + *{ margin-top:18px; }
-html.pm-on .ex-badge{ position:sticky; top:78px; z-index:3; background:linear-gradient(color-mix(in srgb, var(--amber, var(--primary)) 16%, transparent), color-mix(in srgb, var(--amber, var(--primary)) 16%, transparent)), var(--bg); }
 .pm-week{ position:relative; padding-left:18px !important; }
 .pm-week > .ex-day{ position:relative; isolation:isolate; }
 .pm-week > .ex-day::before{ content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none; background:color-mix(in srgb, var(--pm-gold) 8%, transparent); opacity:0; transition:opacity .6s var(--pm-ease); }
