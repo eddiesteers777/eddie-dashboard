@@ -27,6 +27,8 @@
     <link rel="stylesheet" href="css/publicFog.css">
     <link rel="stylesheet" href="css/public-example.css">
 
+    <link rel="stylesheet" href="css/publicMotion.css">
+    <script>(function(){var d=document.documentElement;if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))return;d.classList.add("pm-on");setTimeout(function(){if(!window.__pmReady)d.classList.remove("pm-on")},3500)})()</script>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1c2834">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -57,7 +59,7 @@
 
         <section class="pub-section">
             <h2 class="sr-only">Coaching options</h2>
-            <div class="pub-grid">
+            <div class="pub-grid" data-pm-cards>
                 <div class="pub-card">
                     <div class="pub-card-icon" data-icon="target"></div>
                     <h3>Online Coaching</h3>
@@ -161,7 +163,7 @@
                 <h2>How a week works</h2>
                 <p>The same three steps every week.</p>
             </div>
-            <div class="pub-grid">
+            <div class="pub-grid" data-pm-loop>
                 <div class="pub-card">
                     <h3>You check in</h3>
                     <p>What you completed, how it felt, and anything going on that affects training.</p>
@@ -227,6 +229,7 @@
     <script type="module" src="js/loadPublicHeader.js"></script>
 
     <script type="module" src="js/publicLook.js"></script>
+    <script type="module" src="js/publicMotion.js"></script>
 </body>
 
 </html>
