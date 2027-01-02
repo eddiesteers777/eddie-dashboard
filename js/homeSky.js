@@ -95,7 +95,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             const xy = (k) => P(playerPos(k));
             // The ball moves twice: one pass (left back to the right wing, behind the phone) and the run into the goal.
             passXY = [];
-            const legs = ["LB", "RW", "GOAL"];
+            const legs = [portrait ? "GK" : "LB", "RW", "GOAL"]; // on a phone the left back stands behind the step title
             for (let i = 0; i < 2; i++) {
                 const [x0, y0] = xy(legs[i]), [x1, y1] = xy(legs[i + 1]), dx = x1 - x0, dy = y1 - y0;
                 passXY.push([x0, y0, (x0 + x1) / 2 - dy * 0.12, (y0 + y1) / 2 + dx * 0.12, x1, y1]);

@@ -53,11 +53,10 @@ html.pm-on .ex-week > * + *{ margin-top:18px; }
 .pm-week > .ex-day::before{ content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none; background:color-mix(in srgb, var(--pm-gold) 8%, transparent); opacity:0; transition:opacity .6s var(--pm-ease); }
 .pm-week > .ex-day.is-key::before{ background:color-mix(in srgb, var(--pm-gold) 14%, transparent); }
 .pm-week > .ex-day.pm-reached::before{ opacity:1; }
-.pm-week > .ex-day.is-key{ border-left-color:transparent; transform:translateX(8px); transition:transform .6s var(--pm-ease); }
-.pm-week > .ex-day.is-key.pm-reached{ transform:none; }
+.pm-week > .ex-day.is-key{ border-left-color:transparent; }
 .pm-week > .ex-day.is-key::after{ content:""; position:absolute; left:-3px; top:-1px; bottom:-1px; width:3px; border-radius:12px 0 0 12px; background:var(--pm-gold); transform-origin:top; transform:scaleY(0); transition:transform .6s var(--pm-ease) .1s; }
 .pm-week > .ex-day.is-key.pm-reached::after{ transform:scaleY(1); }
-.pm-week .pm-seg{ left:-12px; top:50%; height:calc(100% + 6px); }
+.pm-week .pm-seg{ left:-12px; top:24px; height:calc(100% + 1px); }
 .pm-week .pm-node:last-child > .pm-seg{ height:0; }
 .pm-week .pm-seg::before, .pm-week .pm-seg::after{ content:""; position:absolute; left:-3.5px; top:-4px; width:9px; height:9px; border-radius:50%; }
 .pm-week .pm-seg::before{ border:1.5px solid var(--pm-line); }

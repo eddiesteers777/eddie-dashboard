@@ -21,6 +21,7 @@
 
 /* The small label above: swaps when the scene turns */
 .sbh-story.is-scene .sbh-story-lab { display: grid; overflow: hidden; padding-block: 3px; }
+.sbh-story.is-scene .sbh-story-lab::before { content: none; }
 .sbh-lab { grid-area: 1 / 1; display: block; transition: transform .6s cubic-bezier(.2, .7, .2, 1), opacity .4s ease; }
 .sbh-lab-b { transform: translateY(70%); opacity: 0; }
 .sbh-stick[data-b="feat"] .sbh-lab-a { transform: translateY(-70%); opacity: 0; }
@@ -85,7 +86,7 @@ html.sbh-ent .sbh-close.is-in .sbh-close-end > :nth-child(3) { transition-delay:
     .sbh-dev { margin-top: var(--ptop, 112px); }
     .sbh-chips { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; max-width: calc(100vw - 24px); }
     .sbh-chips button { min-width: 44px; white-space: nowrap; padding: 0 9px; font-size: 12px; }
-    .sbh-pex { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; }
+    .sbh-pex { position: absolute; left: auto; right: 20px; top: 49px; bottom: auto; margin: 0; text-align: right; color: var(--text-dim, var(--text)); opacity: .8; }
     .sbh-chat { position: absolute; left: 50%; right: auto; top: auto; bottom: var(--cb, 80px); translate: -50% 0; width: min(92vw, 380px); gap: 6px; }
     .sbh-msg { font-size: 12.5px; padding: 8px 15px 10px; max-width: 72%; }
     html.sbh-ride-on .sbh-story.is-live.is-scene .sbh-bar { top: 16px; left: 20px; right: 20px; }
