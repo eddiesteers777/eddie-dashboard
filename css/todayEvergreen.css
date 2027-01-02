@@ -9,3 +9,42 @@ html[data-sb-force] .al-bg::before,html[data-sb-force] .al-bg::after{display:non
 @media (min-width:900px){
   html[data-sb-force] body>.al-bg{background-image:url(../images/today/pines-d.svg)!important}
 }
+
+/* The day line (mockup "one line running south"): when today has workouts or sessions, the Today card drops its
+   box and the day runs down a thin rail. The first thing still to do is the one big cream card; what comes after
+   it, and "Next", are stops on the same line. Only when .wk-today-cards exists (a rest day keeps its glass card).
+   Markup is js/weekView.js workoutCardHtml + js/todayClient.js; only the look changes here. */
+html[data-sb-force] #todayCard:has(.wk-today-cards){
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding-left:0;padding-right:0}
+html[data-sb-force] #todayCard:has(.wk-today-cards)::before,html[data-sb-force] #todayCard:has(.wk-today-cards)::after{display:none!important}
+html[data-sb-force] #todayItems:has(.wk-today-cards){position:relative;padding-left:26px}
+html[data-sb-force] #todayItems:has(.wk-today-cards)::before{
+  content:"";position:absolute;left:7px;top:10px;bottom:14px;width:2px;border-radius:1px;
+  background:linear-gradient(180deg,rgba(238,247,242,.7),rgba(238,247,242,.22))}
+html[data-sb-force] #todayItems .wk-today-cards{gap:14px}
+html[data-sb-force] #todayItems .wk-card,html[data-sb-force] #todayItems .wk-next{position:relative}
+html[data-sb-force] #todayItems .wk-card::before,html[data-sb-force] #todayItems .wk-next::before{
+  content:"";position:absolute;left:-26px;top:17px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;
+  background:#0F2019;border:2px solid rgba(238,247,242,.75)}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done)::before{background:#EEF7F2;border-color:#EEF7F2;box-shadow:0 0 0 4px rgba(238,247,242,.18)}
+html[data-sb-force] #todayItems .wk-card.is-done::before{background:#8FD0B2;border-color:#8FD0B2}
+html[data-sb-force] #todayItems .wk-next::before{top:18px}
+/* Later stops: a glass row, a hairline on top. */
+html[data-sb-force] #todayItems .wk-card{
+  padding:12px 14px;border:1px solid rgba(238,247,242,.16);border-radius:var(--sb-r-md,14px);
+  background:linear-gradient(180deg,rgba(42,82,63,.55),rgba(24,48,36,.5))}
+html[data-sb-force] #todayItems .wk-next{padding:12px 14px;border:0;margin-top:10px}
+/* The next thing: one big cream card, dark ink, gold-brown accents (contrast measured in the PR notes). */
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done){
+  padding:16px 16px 14px;background:#F4EDE0;border:0;box-shadow:0 14px 30px rgba(0,0,0,.4);color:#132B1E;
+  --text:#132B1E;--text-secondary:#3A5446;--muted:#4A6354;--border:rgba(19,43,30,.22)}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) :is(strong,a.wk-card-open){color:#132B1E!important}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .wk-kicker{color:#7A5A22!important}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .wk-kicker .ui-icon{color:#7A5A22}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .wk-big{color:#7A5A22!important}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .wk-big small,
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .wk-detail{color:#3A5446}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) .sb-btn-primary{background:#173A2B!important;color:#F4EDE0!important;border-color:#173A2B!important}
+html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) :is(.sb-btn-secondary,.wk-done,.is-secondary){
+  background:transparent!important;color:#173A2B!important;border:1px solid rgba(19,43,30,.5)!important}
