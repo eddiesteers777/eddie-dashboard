@@ -9,9 +9,10 @@
 
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/yearSports.css">
+    <link rel="stylesheet" href="css/yearPanel.css">
 
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1c2834">
+    <meta name="theme-color" content="#0F2019">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" href="icons/favicon-32.png">
 
@@ -20,79 +21,30 @@
     <link rel="stylesheet" href="css/skin.css">
 </head>
 
-<body>
-    <div id="header"></div>
+<body class="ys-body">
+    <!-- The app's header still loads (sign-in, search); the globe covers it, and its own Back goes to the app. -->
+    <div id="header" inert></div>
 
-    <main class="container ys-page">
-
-        <section class="eos-today-hero">
-            <div>
-                <div class="eos-today-eyebrow">Your Progress</div>
-                <h1>Year in sports</h1>
-                <p class="eos-today-phase">Every outdoor workout, from the whole planet down to the spot you started.</p>
-            </div>
-        </section>
-
-        <div class="ys-year-tabs" id="ysYears" role="group" aria-label="Year"></div>
-
-        <div class="ys-numbers" id="ysNumbers"></div>
-
-        <div class="ys-hero-actions">
-            <button type="button" class="sb-btn sb-btn-primary" id="ysOpen" hidden>Open the globe</button>
-        </div>
-
-        <div class="ys-state sb-wait" id="ysState" aria-live="polite"></div>
-
-        <section class="ys-keep" id="ysOlder">
-            <h2>Older years</h2>
-            <p id="ysOlderText"></p>
-            <div class="ys-hero-actions">
-                <button type="button" class="sb-btn sb-btn-secondary" id="ysZip">Choose your Strava .zip</button>
-                <input type="file" id="ysZipInput" accept=".zip,application/zip" hidden>
-            </div>
-            <div class="ys-zipwait" id="ysZipWait" hidden><progress id="ysZipBar" max="1" value="0" aria-label="Reading your Strava download"></progress><span id="ysZipText"></span></div>
-            <p class="ys-zipres" id="ysZipResult" role="status" hidden></p>
-            <details class="ys-ziphow">
-                <summary>How to get your Strava download</summary>
-                <ol>
-                    <li>On a computer, go to strava.com and sign in.</li>
-                    <li>Click your picture (top right), then <strong>Settings</strong>, then <strong>My Account</strong>.</li>
-                    <li>Under "Download or Delete Your Account", click <strong>Get Started</strong>.</li>
-                    <li>Under "Download Request", click <strong>Request Your Archive</strong>. Strava emails you a link (it can take a few hours).</li>
-                    <li>Download the .zip from that email, then come back here and choose it. Don't unzip it.</li>
-                </ol>
-            </details>
-        </section>
-
-        <section class="ys-keep" id="ysPlacesWrap" hidden>
-            <h2>Where you ran</h2>
-            <div class="ys-placelist" id="ysPlaces"></div>
-        </section>
-
-        <section class="ys-keep" id="ysKeep" hidden>
-            <h2>Kept on this phone</h2>
-            <p>The map is drawn on your phone from data that ships with the app. No map service is asked where you ran. The start point of each outdoor workout (about a city block of precision) stays on this phone only: it is not saved to your account, not shared with a coach, and removed when you sign out. On another phone or computer, get your places there too.</p>
-            <button type="button" class="sb-btn sb-btn-secondary" id="ysForget">Remove saved places</button>
-        </section>
-
-    </main>
-
-    <!-- The globe: opens over the app (js/yearSports.js). Every class and id starts with ys- on purpose. -->
-    <div id="ys-root" role="dialog" aria-modal="true" aria-label="Year in sports globe" hidden>
+    <!-- The globe is the page (js/yearSports.js, css/yearSports.css, css/yearPanel.css).
+         Every class and id in it starts with ys- on purpose: style.css has generic names that must not collide. -->
+    <main id="ys-root" aria-label="Year in sports">
+        <h1 class="ys-sr">Year in sports</h1>
         <div id="ys-stage">
             <canvas id="ys-stars" aria-hidden="true"></canvas>
-            <div id="ys-map" role="application" aria-label="Map of where you trained this year"></div>
+            <div id="ys-map" role="application" aria-label="Globe with every place you trained"></div>
             <div id="ys-labels" aria-hidden="true"></div>
+            <div id="ys-tip" aria-hidden="true"></div>
+            <p id="ys-nogl" hidden></p>
         </div>
 
         <div id="ys-top">
             <div id="ys-brand">
-                <button class="ys-roundbtn" id="ys-close" type="button" aria-label="Close the globe"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <a class="ys-roundbtn" id="ys-back" href="progress.html" aria-label="Back to Progress"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
                 <img src="brand/sb-mark.svg" alt="" width="34" height="22">
                 <b>Year in sports <i id="ys-yr"></i></b>
             </div>
             <div class="ys-tools">
-                <button class="ys-roundbtn" id="ys-btnGlobe" type="button" aria-label="Back out to the globe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+                <button class="ys-roundbtn" id="ys-btnGlobe" type="button" aria-label="Back out to the whole globe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
                 <button class="ys-roundbtn" id="ys-btnTerrain" type="button" aria-label="Terrain shading" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 19l6-10 4 6 2-3 6 7z"/></svg></button>
             </div>
         </div>
@@ -106,47 +58,86 @@
         <button id="ys-reelStop" type="button" aria-label="Stop the replay">Stop</button>
         <div id="ys-hud" aria-live="polite"><div class="ys-m" id="ys-hudM">Jan</div><div class="ys-s" id="ys-hudS"></div></div>
 
-        <div id="ys-intro">
-            <small>Southbound · Your year</small>
-            <h1>On the<br>map</h1>
-            <p id="ys-introP">Every outdoor workout, from the whole planet down to the spot you started.</p>
-        </div>
-        <button id="ys-skip" type="button">Skip</button>
-
-        <section id="ys-sheet" data-s="peek" aria-label="Year summary">
-            <div id="ys-grab" role="button" tabindex="0" aria-label="Open or close the summary"><i></i></div>
-            <div id="ys-sheetBody">
-                <div class="ys-yrs" id="ys-yrs" role="group" aria-label="Choose a year"></div>
-                <div class="ys-stats" id="ys-stats"></div>
-                <p class="ys-note" id="ys-statNote"></p>
-                <div class="ys-months" id="ys-months" role="group" aria-label="Filter by month"></div>
-                <div class="ys-row">
-                    <div class="ys-chips" id="ys-chips" role="group" aria-label="Filter by sport"></div>
-                    <button class="ys-play" id="ys-play" type="button"><svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>Play the year</button>
+        <!-- The side panel (a sheet under the globe on a phone): pick a year or all time, the numbers, then every run. -->
+        <section id="ys-sheet" data-s="half" aria-label="Your numbers and runs">
+            <div id="ys-head">
+                <button id="ys-grab" type="button" aria-expanded="true" aria-controls="ys-sheetBody" aria-label="Make the panel smaller"><i></i></button>
+                <div id="ys-pick">
+                    <span class="ys-sel"><select id="ys-year" aria-label="Pick a year"></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
+                    <button id="ys-allTime" type="button" aria-pressed="true">All time</button>
                 </div>
-                <button class="ys-deckBtn" id="ys-deckOpen" type="button" hidden>See your recap cards</button>
-                <h2>Where you ran</h2>
-                <div class="ys-places" id="ys-places"></div>
-                <h2>The year in a line</h2>
-                <div class="ys-hl" id="ys-hl"></div>
-                <h2>Every day</h2>
-                <p class="ys-note" id="ys-calNote" style="margin-top:6px">Each square is a day. Gold means you trained. Tap one to see where.</p>
-                <div class="ys-cal" id="ys-cal" role="group" aria-label="Days you trained"></div>
-                <div class="ys-calm" id="ys-calm" aria-hidden="true"></div>
-                <h2>When you start</h2>
-                <div class="ys-hours" id="ys-hours" aria-hidden="true"></div>
-                <p class="ys-note" id="ys-hoursNote"></p>
-                <h2>By sport</h2>
-                <div class="ys-sports" id="ys-sports"></div>
-                <div class="ys-priv"><b>Drawn on this device.</b> The globe, borders and shading ship with the app. No map server is asked where you ran, and pins are the start point of each workout (about a city block of precision).</div>
+                <div class="ys-stats" id="ys-stats" aria-live="polite"></div>
+            </div>
+            <div id="ys-tabs" role="tablist" aria-label="Panel">
+                <button type="button" role="tab" id="ys-tab-stats" data-v="stats" aria-controls="ys-v-stats" aria-selected="true">Stats</button>
+                <button type="button" role="tab" id="ys-tab-runs" data-v="runs" aria-controls="ys-v-runs" aria-selected="false" tabindex="-1">All runs</button>
+            </div>
+            <div id="ys-sheetBody">
+                <div id="ys-need"></div>
+                <div class="ys-zipwait" id="ysZipWait" hidden><progress id="ysZipBar" max="1" value="0" aria-label="Reading your Strava download"></progress><span id="ysZipText"></span></div>
+                <p class="ys-zipres" id="ysZipResult" role="status" hidden></p>
+                <div class="ys-chips" id="ys-chips" role="group" aria-label="Filter by sport"></div>
+
+                <div id="ys-v-stats" role="tabpanel" aria-labelledby="ys-tab-stats">
+                    <div id="ys-has">
+                        <div class="ys-acts">
+                            <button class="ys-play" id="ys-play" type="button"></button>
+                            <button class="ys-deckBtn" id="ys-deckOpen" type="button" hidden>Recap cards</button>
+                        </div>
+                        <div class="ys-months" id="ys-months" role="group" aria-label="Filter by month"></div>
+                        <p class="ys-note" id="ys-statNote"></p>
+                        <h2>Where you ran</h2>
+                        <div class="ys-places" id="ys-places"></div>
+                        <h2 id="ys-hlT">The year in a line</h2>
+                        <div class="ys-hl" id="ys-hl"></div>
+                        <h2>Every day</h2>
+                        <p class="ys-note" id="ys-calNote"></p>
+                        <div class="ys-cal" id="ys-cal" role="group" aria-label="Days you trained"></div>
+                        <div class="ys-calm" id="ys-calm" aria-hidden="true"></div>
+                        <h2>When you start</h2>
+                        <div class="ys-hours" id="ys-hours" aria-hidden="true"></div>
+                        <p class="ys-note" id="ys-hoursNote"></p>
+                        <h2>By sport</h2>
+                        <div class="ys-sports" id="ys-sports"></div>
+                    </div>
+
+                    <div class="ys-data" id="ys-data">
+                        <h2>Your data</h2>
+                        <div id="ys-stateHome"><div id="ysState" aria-live="polite"></div></div>
+                        <h3>Older years</h3>
+                        <p id="ysOlderText"></p>
+                        <button type="button" class="ys-btn" id="ysZip">Choose your Strava .zip</button>
+                        <input type="file" id="ysZipInput" accept=".zip,application/zip" hidden>
+                        <details class="ys-how">
+                            <summary>How to get your Strava download</summary>
+                            <ol>
+                                <li>On a computer, go to strava.com and sign in.</li>
+                                <li>Click your picture (top right), then <strong>Settings</strong>, then <strong>My Account</strong>.</li>
+                                <li>Under "Download or Delete Your Account", click <strong>Get Started</strong>.</li>
+                                <li>Under "Download Request", click <strong>Request Your Archive</strong>. Strava emails you a link (it can take a few hours).</li>
+                                <li>Download the .zip from that email, then come back here and choose it. Don't unzip it.</li>
+                            </ol>
+                        </details>
+                        <div id="ysKeep" hidden>
+                            <h3>Kept on this device</h3>
+                            <p>The start point of each outdoor workout (about a city block of precision) stays on this device only: it is not saved to your account, not shared with a coach, and removed when you sign out. On another phone or computer, get your places there too.</p>
+                            <button type="button" class="ys-btn" id="ysForget">Remove saved places</button>
+                        </div>
+                        <p class="ys-priv"><b>Drawn on this device.</b> The globe, borders and shading ship with the app. No map service is asked where you ran.</p>
+                    </div>
+                </div>
+
+                <div id="ys-v-runs" role="tabpanel" aria-labelledby="ys-tab-runs" hidden>
+                    <div id="ys-find">
+                        <input type="search" id="ys-q" placeholder="Name, town or month" aria-label="Search your runs" autocomplete="off" enterkeyhint="search">
+                        <span class="ys-sel"><select id="ys-sort" aria-label="Order"><option value="new">Newest</option><option value="old">Oldest</option><option value="long">Longest</option></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
+                    </div>
+                    <div id="ys-only"></div>
+                    <div id="ys-runs"></div>
+                    <div id="ys-more" aria-hidden="true"></div>
+                </div>
             </div>
         </section>
-
-        <aside id="ys-card" aria-live="polite">
-            <header><div class="ys-t"><div class="ys-kick" id="ys-cardK"></div><h3 id="ys-cardT"></h3><div class="ys-sub" id="ys-cardS"></div></div>
-                <button id="ys-cardX" type="button" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15"/></svg></button></header>
-            <div id="ys-runs"></div>
-        </aside>
 
         <!-- The recap cards (js/yearDeck.js): a swipeable row over the globe. -->
         <div id="ys-dk" role="dialog" aria-modal="true" aria-label="Recap cards" hidden>
@@ -155,7 +146,7 @@
             <div id="ys-dkRow"></div>
             <div id="ys-dkNav"><button id="ys-dkPrev" type="button" aria-label="Previous card"><svg viewBox="0 0 16 16"><path d="M10 3l-5 5 5 5"/></svg></button><span id="ys-dkStatus" class="ys-sr" role="status"></span><button id="ys-dkNext" type="button" aria-label="Next card"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
         </div>
-    </div>
+    </main>
 
     <script src="js/loadHeader.js"></script>
     <script type="module" src="js/yearSports.js"></script>

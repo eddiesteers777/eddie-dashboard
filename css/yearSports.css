@@ -1,49 +1,12 @@
 /* ==========================================
    Southbound — Year in sports (year-sports.html, js/yearSports.js)
 
-   Two parts: the page (a hero, the year in four numbers, the controls
-   for the places kept on this device) and the immersive globe (#ys-root),
-   which opens over the app like the run-complete moment. The globe has its
-   own forest/cream/gold palette, set once on #ys-root as --ys-* values
-   (they mirror --bg forest, --text cream, tan/gold) so nothing leaks into
-   the rest of the app. Every class and id in the globe starts with ys-:
+   The globe and everything drawn on it: the map, the replay, the recap
+   cards. The side panel, the list of runs and the marks on the globe are in
+   css/yearPanel.css. Forest/cream/gold palette, set once on #ys-root, so
+   nothing leaks into the rest of the app. Every class and id starts with ys-:
    style.css has generic names (.chip, .stat, .row...) that must not collide.
 ========================================== */
-
-/* ---- the page ---- */
-.ys-page{max-width:720px;margin:0 auto;padding:0 16px 120px}
-.ys-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.ys-year-tabs{display:flex;gap:6px;margin:18px 0 0;flex-wrap:wrap}
-.ys-year-tab{min-height:44px;padding:0 16px;background:transparent;border-radius:var(--radius-pill,6px);border:1px solid var(--border);color:var(--text-secondary);font:600 13px/1 var(--font-mono);letter-spacing:.08em}
-.ys-year-tab[aria-pressed=true]{border-color:var(--gold,var(--primary));color:var(--text)}
-.ys-numbers{display:grid;grid-template-columns:repeat(2,1fr);gap:0;margin-top:18px;border-top:1px solid var(--border)}
-.ys-numbers div{padding:16px 0;border-bottom:1px solid var(--border)}
-.ys-numbers div:nth-child(odd){padding-right:12px}
-.ys-numbers b{display:block;font:800 44px/.95 var(--font-display);text-transform:uppercase;color:var(--text);font-variant-numeric:tabular-nums}
-.ys-numbers span{display:block;margin-top:6px;font:600 11px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-secondary)}
-.ys-state{margin:18px 0 0;padding:16px 0 0;border-top:1px solid var(--border);color:var(--text-secondary);font-size:15px;line-height:1.5}
-.ys-state strong{color:var(--text)}
-.ys-state .ys-hero-actions{margin-top:12px}
-.ys-state .ys-more{display:block;margin-top:12px}
-.ys-keep{margin-top:28px;padding-top:18px;border-top:1px solid var(--border);font-size:14px;line-height:1.55;color:var(--text-secondary)}
-.ys-keep h2{margin:0 0 6px;font:800 22px/1 var(--font-display);text-transform:uppercase;color:var(--text)}
-.ys-placelist{margin-top:10px}
-.ys-placerow{display:flex;gap:14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--border)}
-.ys-placerow b{font:800 26px/1 var(--font-display);width:46px;color:var(--gold,var(--primary))}
-.ys-placerow span{flex:1;color:var(--text)}
-.ys-placerow small{font:500 11px var(--font-mono);color:var(--text-secondary);letter-spacing:.04em}
-#ysOlderText{margin:0}
-.ys-keep .ys-hero-actions{margin-top:12px}
-.ys-zipwait{display:grid;gap:8px;margin-top:14px;font-size:14px;color:var(--text-secondary)}
-.ys-zipwait progress{width:100%;height:8px;accent-color:var(--gold,var(--primary))}
-.ys-zipres{margin:14px 0 0;color:var(--text)}
-.ys-ziphow{margin:6px 0 0}
-.ys-ziphow summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--text);font-weight:600}
-.ys-ziphow summary::before{content:'+';width:20px;font:700 16px/1 var(--font-mono)}
-.ys-ziphow[open] summary::before{content:'\2212'}
-.ys-ziphow ol{margin:4px 0 0;padding-left:20px;display:grid;gap:8px}
-html.ys-open,html.ys-open body{overflow:hidden}
-
 /* ---- the globe ---- */
 #ys-root{--bg:#0F2019;--bg2:#0A1712;--surface:#162D24;--surface2:#1C372C;--line:rgba(239,231,214,.14);--cream:#EFE7D6;--cream2:#CFC6B1;--muted:#9AA595;--gold:#D2AD62;--onGold:#1A140A;--display:var(--font-display);--body:var(--font-body);--mono:var(--font-mono);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
   position:fixed;inset:0;z-index:4600;background:var(--bg2);color:var(--cream);font-family:var(--body);overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -74,14 +37,6 @@ html.ys-open,html.ys-open body{overflow:hidden}
 #ys-root .ys-roundbtn[aria-pressed=true]{border-color:var(--gold)}
 #ys-root .ys-roundbtn[aria-pressed=true] svg{stroke:var(--gold)}
 
-/* intro */
-#ys-root #ys-intro{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;justify-content:flex-end;padding:0 24px calc(var(--sab) + 64px);pointer-events:none;background:linear-gradient(180deg,rgba(8,17,13,0) 45%,rgba(8,17,13,.88) 100%);transition:opacity .8s ease}
-#ys-root #ys-intro.ys-gone{opacity:0}
-#ys-root #ys-intro small{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-#ys-root #ys-intro h1{margin:10px 0 0;color:var(--cream)!important;font:800 64px/.88 var(--display);text-transform:uppercase;letter-spacing:.005em}
-#ys-root #ys-intro p{margin:14px 0 0;max-width:30ch;color:var(--cream2);font-size:16px;line-height:1.45}
-#ys-root #ys-skip{position:absolute;right:16px;top:calc(var(--sat) + 70px);pointer-events:auto;font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cream2);padding:14px 12px}
-
 /* play HUD */
 #ys-root #ys-hud{position:absolute;left:0;right:0;top:calc(var(--sat) + 70px);z-index:6;display:flex;flex-direction:column;align-items:center;pointer-events:none;opacity:0;transform:translateY(-6px);transition:.3s}
 #ys-root #ys-hud.ys-on{opacity:1;transform:none}
@@ -90,17 +45,6 @@ html.ys-open,html.ys-open body{overflow:hidden}
 #ys-root #ys-hud .ys-s{margin-top:8px;font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);text-shadow:0 1px 10px rgba(8,17,13,.9)}
 #ys-root #ys-hudStop{position:absolute;right:14px;top:0;pointer-events:auto}
 
-/* sheet */
-#ys-root #ys-sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:linear-gradient(180deg,#1A342A,#0F2019);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(5,12,9,.55);
-  height:min(86dvh,720px);transform:translateY(calc(100% - var(--peek)));transition:transform .42s cubic-bezier(.2,.8,.2,1);touch-action:none;display:flex;flex-direction:column;--peek:320px;}
-#ys-root #ys-sheet.ys-dragging{transition:none}
-#ys-root #ys-sheet.ys-hidden{transform:translateY(110%)}
-#ys-root #ys-sheet[data-s=full]{transform:translateY(0)}
-#ys-root #ys-grab{height:28px;flex:none;display:grid;place-items:center;cursor:grab}
-#ys-root #ys-grab i{display:block;width:38px;height:4px;border-radius:2px;background:rgba(239,231,214,.3)}
-#ys-root #ys-sheetBody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 18px calc(var(--sab) + 28px);touch-action:pan-y;-webkit-overflow-scrolling:touch}
-#ys-root #ys-sheet[data-s=peek] #ys-sheetBody{overflow:hidden}
-#ys-root .ys-kick{font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 #ys-root .ys-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px}
 #ys-root .ys-stat b{display:block;font:800 34px/.95 var(--display);color:var(--cream);font-variant-numeric:tabular-nums}
 #ys-root .ys-stats.ys-long b{font-size:28px}
@@ -154,52 +98,21 @@ html.ys-open,html.ys-open body{overflow:hidden}
 #ys-root .ys-hours{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;align-items:end;height:72px;margin-top:14px}
 #ys-root .ys-hours i{display:block;background:rgba(210,173,98,.55);border-radius:2px 2px 0 0;min-height:2px}
 #ys-root .ys-hours i.ys-top{background:var(--gold)}
-/* spot card */
-#ys-root #ys-card{position:absolute;left:10px;right:10px;bottom:calc(var(--sab) + 10px);z-index:9;max-height:56dvh;background:linear-gradient(180deg,#1C372C,#162D24);border:1px solid var(--line);border-radius:var(--sb-r-md,14px);box-shadow:0 20px 50px rgba(5,12,9,.6);display:flex;flex-direction:column;transform:translateY(120%);transition:transform .4s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
-#ys-root #ys-card.ys-on{transform:none}
-#ys-root #ys-card header{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 10px}
-#ys-root #ys-card header .ys-t{flex:1;min-width:0}
-#ys-root #ys-card h3{margin:6px 0 0;font:800 30px/.92 var(--display);text-transform:uppercase}
-#ys-root #ys-card .ys-sub{margin-top:8px;font:500 11.5px/1.35 var(--mono);color:var(--muted);letter-spacing:.03em}
-#ys-root #ys-cardX{width:44px;height:44px;margin:-6px -8px 0 0;display:grid;place-items:center}
-#ys-root #ys-cardX svg{width:18px;height:18px;stroke:var(--cream2);stroke-width:1.8;stroke-linecap:round;fill:none}
-#ys-root #ys-runs{overflow-y:auto;padding:0 16px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-#ys-root .ys-run{display:grid;grid-template-columns:54px 1fr auto;gap:12px;padding:11px 0;border-top:1px solid var(--line);align-items:center}
-#ys-root .ys-run .ys-d{font:600 11px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
-#ys-root .ys-run .ys-d em{display:block;font:800 22px/1 var(--display);font-style:normal;color:var(--cream);letter-spacing:0}
-#ys-root .ys-run .ys-w b{display:block;font-weight:600;font-size:14.5px;line-height:1.25}
-#ys-root .ys-run .ys-w span{font:500 11px/1.4 var(--mono);color:var(--muted);letter-spacing:.03em}
-#ys-root .ys-run .ys-m{text-align:right;font:800 24px/1 var(--display);font-variant-numeric:tabular-nums}
-#ys-root .ys-run .ys-m small{display:block;margin-top:4px;font:500 10.5px var(--mono);color:var(--muted);letter-spacing:.04em}
-
 /* place labels (drawn by hand, no font server) */
 #ys-root .ys-plabel{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:600 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#3A2E1F;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px rgba(239,231,214,.95),0 0 6px rgba(239,231,214,.9);transition:opacity .25s}
 #ys-root .ys-plabel.ys-big{font-size:12px;letter-spacing:.14em}
 #ys-root .ys-plabel.ys-lite{color:var(--cream);text-shadow:0 0 4px rgba(8,17,13,.95),0 0 8px rgba(8,17,13,.8)}
 #ys-root #ys-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 
-#ys-root #ys-nogl{display:none;position:absolute;inset:0;z-index:20;padding:40px 24px;background:var(--bg);align-content:center}
-#ys-root #ys-nogl h1{font:800 44px/.9 var(--display);text-transform:uppercase;margin:0}
-#ys-root #ys-nogl p{color:var(--cream2);line-height:1.5}
-@media (max-width:380px){#ys-root .ys-stat b{font-size:29px}#ys-root #ys-intro h1{font-size:54px}}
-@media (min-width:760px){#ys-root #ys-sheet{left:auto;right:18px;bottom:18px;width:420px;border-radius:var(--sb-r-lg,18px);height:min(86dvh,760px);border:1px solid var(--line)}
-  #ys-root #ys-card{left:18px;right:auto;width:420px;margin:0;bottom:18px}}
-@media (prefers-reduced-motion:reduce){#ys-root #ys-sheet,#ys-root #ys-card,#ys-root #ys-intro,#ys-root #ys-hud{transition:none}}
+@media (max-width:380px){#ys-root .ys-stat b{font-size:29px}}
+@media (prefers-reduced-motion:reduce){#ys-root #ys-hud{transition:none}}
 
 #ys-root h2,#ys-root h3{color:var(--cream)}
 #ys-root .ys-chip,#ys-root .ys-play,#ys-root .ys-roundbtn{min-width:0}
 
-.ys-page [hidden]{display:none!important}
 #ys-root [hidden]{display:none!important}
 #ys-root #ys-brand b{white-space:nowrap}
 @media (max-width:360px){#ys-root #ys-brand img{display:none}#ys-root #ys-brand b{font-size:10px;letter-spacing:.1em}}
-
-/* ---- the year picker (page buttons use .ys-year-tab; this is the globe's copy) ---- */
-#ys-root .ys-yrs{display:flex;gap:8px;margin:2px 0 14px;overflow-x:auto;scrollbar-width:none}
-#ys-root .ys-yrs::-webkit-scrollbar{display:none}
-#ys-root .ys-yrs:empty{display:none}
-#ys-root .ys-yrs button{flex:1 0 auto;min-width:64px;height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font:700 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cream2);background:rgba(241,230,207,.04)}
-#ys-root .ys-yrs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#0F2019}
 
 /* ---- the reel: caption card, Stop, and the finale line ---- */
 #ys-root #ys-cap{position:absolute;left:14px;right:14px;bottom:calc(var(--sab) + 44px);z-index:7;display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:end;padding:16px 18px;border-radius:var(--sb-r-md,14px);background:linear-gradient(180deg,rgba(28,55,44,.94),rgba(18,38,30,.96));border:1px solid var(--line);box-shadow:0 18px 44px rgba(5,12,9,.55);opacity:0;transform:translateY(16px);pointer-events:none;max-width:560px;margin:0 auto}

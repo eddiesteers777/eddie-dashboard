@@ -1205,6 +1205,13 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 - A drawn phone plays the install taps beside lit-up steps (iOS 27, iOS 26, Android). The iOS 27 screens were measured from a real iPhone recording; the iOS 26 menu, the Home Screen after Add and the Android screens are simplified.
 - Tested in a browser at 320, 390, 768 and 1280px: each walk played start to finish with every tap on its button, no sideways scroll, no errors, 44px controls, reduced motion stays still, Safari 18 keeps the written guide. `tests/installWalkthrough.test.mjs`. Not tested on a real phone.
 
+## 2027-01-02: Year in sports, the globe is the page (branch claude/year-in-sports-side-panel, on top of claude/year-in-sports-career, not merged, no rules change)
+- **The globe is on screen from the start and never leaves.** No stats page first, no "Open the globe". A panel stands beside it (the lower 56% of a phone, and it folds to its top row). It opens on All time.
+- **Pick a year, or All time, and the places light up:** a dropdown with each year's run count, an All time button, gold states and a light for each place, spreading out from home. The numbers beside it open on runs only; "All sports" counts everything.
+- **All runs:** the same panel lists every run (search, newest / oldest / longest, 80 rows at a time). Pointing at one marks its spot and turns the globe if it is out of sight; picking one flies there. A pin or a calendar day narrows the same list.
+- **Nothing to show yet** still shows the globe, with one button on top of the panel for what's missing. "Get my places" on All time now asks COROS for last year as well as this one, so it works in January.
+- To go back to the page before this: branch `claude/year-in-sports-career` (0539380).
+
 ## 2027-01-02: Year in sports for a whole career (branch claude/year-in-sports-career, not merged, no rules change)
 - **Replay under a minute, north up.** It ran about 4 minutes on a full year and the map kept turning. `js/yearReel.js` plans at most 13 stops and holds the timing; a test proves one year and 30 years stay under 60 s.
 - **Older years from Strava.** The page now reads the Strava history already on the account, and an "Older years" card takes the download itself. Start points are read from .fit, .gpx and .tcx on the device and stay there. Workouts in both COROS and Strava count once, any sport.
