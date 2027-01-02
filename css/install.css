@@ -501,7 +501,15 @@ body[data-device="android"] .install-qr-card{display:none;}
 /* Safari: page, address, toolbar */
 .art-safari{display:flex;flex-direction:column;gap:10px;}
 .art-safari .art-lines{margin-bottom:auto;}
-.art-toolbar{display:flex;justify-content:space-around;align-items:center;}
+/* The address never widens the step card on a narrow phone. */
+.install-guide-step{min-width:0;}
+.install-guide.is-stepper .install-guide-steps{grid-template-columns:minmax(0,1fr);}
+.art-safari-bars{justify-content:center;gap:6px;}
+.art-bar{display:flex;align-items:center;gap:8px;}
+.art-bar .art-address{flex:1;min-width:0;}
+.art-bar .art-glyph{flex-shrink:0;}
+.art-bar-label{font:600 11px var(--font-mono);letter-spacing:.1em;color:var(--muted);}
+.art-bar-label:not(:first-child){margin-top:10px;}
 
 /* Share sheet */
 .art-sheet{display:flex;flex-direction:column;gap:9px;padding:12px 14px;}

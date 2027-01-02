@@ -1182,3 +1182,7 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 - Soccer (`js/soccerFocus.js`, `js/soccerPage.js`): tap First touch, Finishing, Speed or Decisions for a drill drawn on a small pitch, an example note and example homework, labelled "Example only". `tests/soccerFocus.test.mjs`.
 - Packages (`js/packageModel.js`, `js/packagePicker.js`): up to three taps highlight and scroll to the matching card. No prices in the picker; the cards keep theirs. `tests/packagePicker.test.mjs`.
 - Tested in a phone-size browser (390px): every tap, no sideways scroll, no script errors. Not tested on a real phone. `fitWorkout`, `properties` and `routeSafety` tests fail here only because `@garmin/fitsdk` is not installed in this container; they fail the same without these changes.
+
+## 2027-01-02: current iPhone steps on Get the App (branch claude/install-iphone-steps, draft, not merged)
+- `install.html`: the iPhone guide taught Share in Safari's bottom toolbar first. iOS 27 puts Share behind the three lines left of the address, iOS 26 behind ••• on the right; then View More, Add to Home Screen, Add. Still three steps; step 1 draws both address bars. A visible Share button (other Safari layouts, older iOS, iPad) is covered in the tip.
+- Sources: addtohome.com (tested on iOS 27 and 26.5) and written reports from other web apps. Not checked on a real iPhone; Apple's own guide couldn't be read from here.
