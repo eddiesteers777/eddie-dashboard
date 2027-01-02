@@ -18,7 +18,8 @@ const fold = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "
  */
 export function findRuns(acts, { q = "", sort = "new", where = () => "" } = {}) {
     const words = fold(q).split(/[\s,]+/).filter(Boolean);
-    const hit = !words.length ? [...acts] : acts.filter(a => { const hay = fold(`${a.name} ${a.sport} ${where(a)} ${monthName(a.date)} ${a.date}`); return words.every(w => hay.includes(w)); });
+    const hit = !words.length ? [...acts] : acts.filter(a => { const hay = fold(`${a.name} ${a.sport} ${where(a)} ${monthName(a.date)} ${Number(a.date.slice(8))} ${a.date}`), whole = hay.split(/[^a-z0-9]+/);
+        return words.every(w => /^\d{1,2}$/.test(w) ? whole.includes(w) : hay.includes(w)); });   // "jul 4" is the 4th, not every year with a 4 in it
     const at = a => a.ts || Date.parse(a.date + "T12:00:00Z") / 1000;
     return hit.sort(sort === "long" ? (a, b) => (b.km || 0) - (a.km || 0) || at(b) - at(a) : sort === "old" ? (a, b) => at(a) - at(b) : (a, b) => at(b) - at(a));
 }

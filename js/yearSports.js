@@ -203,7 +203,7 @@ function makeImage(id) {
 
 /* ---------- once the map is ready ---------- */
 function onLoad() {
-  ready = true; ensureVis(); ensureLights();
+  ready = true; $('nogl').hidden = true; ensureVis(); ensureLights();
   const over = (layer, on, off) => { map.on('mousemove', layer, on); map.on('mouseleave', layer, off); };
   for (const n of ['clusters','pins']) over(n, () => map.getCanvas().style.cursor = 'pointer', () => map.getCanvas().style.cursor = '');
   over('light-hit', e => { if (state.playing) return; map.getCanvas().style.cursor = 'pointer'; tip(e.point, LIGHTS[e.features[0].properties.i]); }, () => { map.getCanvas().style.cursor = ''; tip(null); });
@@ -213,15 +213,16 @@ function onLoad() {
     const c = at(['clusters']), p = at(['pins']), l = at(['light-hit']); idleStop(); idleArm(); tip(null);
     if (p) openSpot(p.properties.key, true);
     else if (c) map.getSource('spots').getClusterExpansionZoom(c.id ?? c.properties.cluster_id).then(z => { state.framed = false; map.easeTo({ center:c.geometry.coordinates, zoom:Math.min(z+.15, 15.5), padding:viewPad(), duration:reduce?0:900, essential:true }); });
-    else if (l && LIGHTS[l.properties.i]) { clearPick(); frame(LIGHTS[l.properties.i].acts, { max:10 }); }
-    else if (state.pick || state.spot) { clearPick(); drawRuns(); }
+    else if (l && LIGHTS[l.properties.i]) { clearPick(); frame(LIGHTS[l.properties.i].acts, { max:AREA }); }
+    else { const spot = state.spot; clearPick(); if (spot) { state.spot = null; drawRuns(); } }
   });
   map.on('movestart', e => { if (e.originalEvent) { state.framed = false; idleStop(); idleArm(); } });
   map.on('moveend', updateLabels); map.on('zoom', () => { clearTimeout(lt); lt = setTimeout(updateLabels, 120); });
   $('stage').classList.add('ys-in');
   // the map credit folds to its "i" where the globe has little room
   if (innerWidth < 820) { const c = $('map').querySelector('.maplibregl-ctrl-attrib'); if (c) { c.classList.remove('maplibregl-compact-show'); c.removeAttribute('open'); } }
-  arrive();
+  arrive(); $('play').hidden = !HOME;
+  const a = state.pick != null && ROWS.find(x => x.id === state.pick); if (a) pickRun(a);   // picked before the globe was drawn
 }
 let lt;
 
@@ -237,10 +238,12 @@ function updateLabels() {
   const minPop = z<5 ? 1.5e6 : z<6.5 ? 3e5 : z<8 ? 6e4 : z<10 ? 1.2e4 : 0;
   const cand = GEO.places.features.filter(f => (f.properties.pop||0) >= minPop).sort((a,b)=>(b.properties.pop||0)-(a.properties.pop||0));
   const b = map.getBounds(); let n = 0;
+  const size = f => f.layer.id === 'clusters' ? Math.min(15+Math.sqrt(f.properties.runs)*2.9, 46) : 0;
+  const bubbles = z < BUBBLES || state.playing ? [] : map.queryRenderedFeatures({ layers:['clusters','pins'] }).map(f => { const p = map.project(f.geometry.coordinates), r = size(f); return r ? { x:p.x, y:p.y, r } : { x:p.x, y:p.y-18, r:20 }; });
   for (const f of cand) {
     const [lo,la] = f.geometry.coordinates;
     if (lo<b.getWest()-.1||lo>b.getEast()+.1||la<b.getSouth()-.1||la>b.getNorth()+.1) continue;
-    const p = map.project([lo,la]); if (p.x<R.l+30||p.x>R.r-30||p.y<R.t+30||p.y>R.b-24) continue;
+    const p = map.project([lo,la]), on = bubbles.find(q => Math.hypot(q.x-p.x, q.y-p.y-12) < q.r+12); if (on) { p.x = on.x; p.y = on.y+on.r-2; } if (p.x<R.l+30||p.x>R.r-30||p.y<R.t+30||p.y>R.b-24) continue;
     const name = f.properties.name; const w = name.length*7.4+8, h = 16; const r = [p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];
     if (rects.some(q => r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])) continue;
     rects.push(r);
@@ -293,7 +296,7 @@ function arrive() {
 }
 function goGlobe() {
   if (state.playing) stopPlay(true);
-  clearPick(); state.spot = state.day = state.month = null; state.q = ''; $('q').value = ''; refresh(false);
+  reset(); refresh(false);
   idleStop(); state.framed = true;
   map.flyTo({ center:[HOME ? HOME.lon : -95, 24], zoom:globeZoom(24), padding:viewPad(), pitch:0, bearing:0, duration:reduce?0:1800, essential:true });
   glow(filtered(), true); idleArm();
@@ -351,10 +354,11 @@ function reelMap(on) {
 }
 
 /* ---------- a mark on the globe: thin line, slow ripple, and what it is ---------- */
+const AREA = 6.3;   // how close a tapped place is shown: its counted bubbles, still on the green globe
 const NEAR = 5.9;   // how close a picked run is shown: its town and the ones around it
 /** The counted bubbles step back while one run is marked. */
 const quiet = on => ready && ['clusters','pins'].forEach(l => map.setPaintProperty(l, 'icon-opacity', on ? .38 : 1));
-let hovered = null, hoverPin = null, pickPin = null, revealT = 0;
+let hovered = null, hoverPin = null, pickPin = null, revealT = 0, landsAt = 0;
 function pin(at, title, sub, cls) {
   const el = document.createElement('div'); el.className = 'ys-mark ' + cls;
   el.innerHTML = '<i></i><i></i><u></u><span><b></b><em></em></span>'; el.querySelector('b').textContent = title; el.querySelector('em').textContent = sub;
@@ -362,14 +366,14 @@ function pin(at, title, sub, cls) {
 }
 const dayText = (a, o = { month:'short', day:'numeric', year:'numeric' }) => dayOf(a.date).toLocaleDateString('en-US', o);
 const runPin = (a, cls) => pin(a, a.name || a.sport, [dayText(a), a.km ? fmtMi(a.km)+' mi' : ''].filter(Boolean).join(' · '), cls);
-function unhover() { clearTimeout(revealT); hovered = null; if (hoverPin) { hoverPin.remove(); hoverPin = null; } }
+function unhover() { clearTimeout(revealT); hovered = null; $('root').classList.remove('ys-hovering'); if (hoverPin) { hoverPin.remove(); hoverPin = null; } }
 /** Pointing at a run marks its spot. If the spot is round the back or off the edge, the globe turns to it. */
 function hover(a) {
   if (hovered === a) return; unhover(); if (!a || !a.pin || !ready || state.playing) return;
   hovered = a; idleStop(); if (state.pick === a.id) return;
-  hoverPin = runPin(a, 'ys-soft'); updateLabels();
+  hoverPin = runPin(a, 'ys-soft'); $('root').classList.add('ys-hovering'); updateLabels();
   revealT = setTimeout(() => {
-    if (hovered !== a) return; const c = map.getCenter(), z = map.getZoom(), km = hav(c.lat, c.lng, a.lat, a.lon), p = map.project([a.lon, a.lat]), r = room();
+    if (hovered !== a || performance.now() < landsAt) return; const c = map.getCenter(), z = map.getZoom(), km = hav(c.lat, c.lng, a.lat, a.lon), p = map.project([a.lon, a.lat]), r = room();
     if ((z > 6 || km < 7000) && p.x > r.l+40 && p.x < r.r-40 && p.y > r.t+64 && p.y < r.b-14) return;
     map.easeTo({ center:[a.lon, a.lat], zoom:z > 6 && km > 120 ? globeZoom(a.lat)+1 : z, padding:viewPad(), duration:reduce?0:900, essential:true });
   }, 260);
@@ -383,7 +387,10 @@ function pickRun(a) {
   clearPick(); state.pick = a.id; markRow(a.id); if (!ready || !a.pin) return;
   state.framed = false; idleStop(); pickPin = runPin(a, 'ys-hard');
   quiet(true);
-  map.flyTo({ center:[a.lon, a.lat], zoom:NEAR, padding:viewPad(), pitch:0, bearing:0, curve:1.35, duration:reduce?0:1900, essential:true });
+  // already close to it: stay that close, and just go over
+  const c = map.getCenter(), z = map.getZoom(), zoom = z > NEAR && hav(c.lat, c.lng, a.lat, a.lon) < 80 ? Math.min(z, 13) : NEAR, ms = reduce ? 0 : 1900;
+  landsAt = performance.now()+ms+100;
+  map.flyTo({ center:[a.lon, a.lat], zoom, padding:viewPad(), pitch:0, bearing:0, curve:1.35, duration:ms, essential:true });
 }
 function markRow(id) { const b = [...$('runs').querySelectorAll('.ys-run')].find(x => x.dataset.id === String(id)); if (b) b.setAttribute('aria-current', 'true'); }
 function tip(p, l) {
@@ -412,7 +419,7 @@ let panelBound = false;
 function buildPanel() {
   if (panelBound) return; panelBound = true;
   $('year').onchange = e => { if (e.target.value) setYear(e.target.value); };
-  $('allTime').onclick = () => year === 'all' ? (clearPick(), refresh(true)) : setYear('all');
+  $('allTime').onclick = () => { if (year !== 'all') return setYear('all'); reset(); refresh(true); };
   $('chips').innerHTML = ['run','all','walk','other'].map(k => `<button type="button" class="ys-chip" data-g="${k}">${k === 'all' ? 'All sports' : `<span class="ys-dot" style="background:${GROUPS[k].color}"></span>${k === 'other' ? 'Other' : GROUPS[k].label}`}</button>`).join('');
   $('chips').onclick = e => { const b = e.target.closest('.ys-chip'); if (!b) return; state.sport = b.dataset.g; narrow(); };
   $('months').innerHTML = MONTHS.map((m,i) => `<button type="button" class="ys-mo" data-m="${i}" aria-pressed="false" aria-label="${m}"><i style="height:4px"></i><span>${m[0]}</span></button>`).join('');
@@ -432,14 +439,18 @@ function buildPanel() {
   $('runs').onclick = e => { const a = row(e); if (a) pickRun(a); };
   let qt = 0; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { state.q = $('q').value; clearPick(); drawRuns(); }, 120); };
   $('sort').onchange = () => { state.sort = $('sort').value; drawRuns(); };
-  $('only').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'month') { state.month = null; narrow(); } else { state[b.dataset.k] = null; clearPick(); drawRuns(); if (ready) frame(filtered()); } $('tab-runs').focus({ preventScroll:true }); };
-  new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) moreRuns(); }, { root:$('sheetBody'), rootMargin:'400px' }).observe($('more'));
+  $('only').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'month') { state.month = null; narrow(); } else if (b.dataset.k === 'day') { clearPick(); closeDay(); refresh(true); } else { state.spot = null; clearPick(); drawRuns(); if (ready) frame(filtered()); } $('tab-runs').focus({ preventScroll:true }); };
+  $('sheetBody').addEventListener('scroll', fillRuns, { passive:true });
   dragSheet();
 }
+/** A day on the calendar can switch to all sports to show a rest-from-running day; closing it switches back. */
+function closeDay() { state.day = null; if (state.was) { state.sport = state.was; state.was = null; } }
+/** Back to everything: no month, spot, day, search or marked run. */
+function reset() { clearPick(); closeDay(); state.spot = state.month = null; state.q = ''; $('q').value = ''; }
 /** A filter changed: the numbers, the list and the glow follow it. */
-function narrow() { clearPick(); state.spot = state.day = null; refresh(true); }
+function narrow() { clearPick(); state.spot = state.day = state.was = null; refresh(true); }
 function setView(v) {
-  state.view = v; clearPick();
+  state.view = v; $('root').dataset.view = v; clearPick();
   for (const k of ['stats','runs']) { const on = k === v, t = $('tab-'+k); t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $('v-'+k).hidden = !on; }
   $('sheetBody').scrollTop = 0; if (v === 'runs') drawRuns();
 }
@@ -455,7 +466,12 @@ function drawRuns() {
   const spot = state.spot && SPOT.get(state.spot);
   $('only').innerHTML = (spot ? chip('spot', `${base.length.toLocaleString()} started at this spot, ${placeText(spot).replace(/^Near/, 'near')}`) : '') + (state.day ? chip('day', dayText({ date:state.day }, { month:'long', day:'numeric', year:'numeric' })) : '') + (state.month != null ? chip('month', MONTHS[state.month]) : '');
   $('runs').innerHTML = ROWS.length ? '' : `<p class="ys-note">${state.q ? `Nothing matches "${esc(state.q)}".` : `No ${noun(2)} here.`}</p>`;
-  moreRuns(); if (state.pick != null) markRow(state.pick);
+  moreRuns(); fillRuns(); if (state.pick != null) markRow(state.pick);
+}
+/** Keeps a screenful of rows ready below the ones in view. */
+function fillRuns() {
+  if (state.view !== 'runs') return; const b = $('sheetBody');
+  while (shownRows < ROWS.length && b.scrollHeight - b.scrollTop - b.clientHeight < 700) moreRuns();
 }
 function moreRuns() {
   if (state.view !== 'runs' || shownRows >= ROWS.length) return;
@@ -464,7 +480,7 @@ function moreRuns() {
     const d = dayOf(a.date), pc = a.g === 'run' ? paceMi(a.km, a.sec) : '', head = state.sort === 'long' ? '' : monthName(a.date), yr = state.sort === 'long' ? ` ${a.y}` : '';
     if (head && head !== lastHead) { const t = totals.get(a.date.slice(0,7)); h += `<h3 class="ys-mhead">${head}<span>${t.n} · ${fmtMi(t.km)} mi</span></h3>`; lastHead = head; }
     h += `<button type="button" class="ys-run${a.pin ? '' : ' ys-nopin'}" data-id="${esc(a.id)}"><span class="ys-d">${d.toLocaleDateString('en-US',{weekday:'short'})}<em>${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</em></span>
-      <span class="ys-w"><b>${esc(a.name || a.sport)}${yr ? `<small>${yr}</small>` : ''}</b><span>${[esc(whereText(a)) || 'No place on the map', a.sec ? fmtDur(a.sec) : '', pc ? pc+' /mi' : ''].filter(Boolean).join(' · ')}</span></span>
+      <span class="ys-w"><b>${esc(a.name || a.sport)}${yr ? `<small>${yr}</small>` : ''}</b><span>${[a.pin ? esc(whereText(a)) || 'On the globe' : 'No place on the globe', a.sec ? fmtDur(a.sec) : '', pc ? pc+' /mi' : ''].filter(Boolean).join(' · ')}</span></span>
       <span class="ys-m">${a.km ? fmtMi(a.km) : '—'}<small>MI</small></span></button>`;
   }
   $('runs').insertAdjacentHTML('beforeend', h); shownRows += PAGE;
@@ -478,7 +494,7 @@ function openSpot(key, fly) {
 }
 /** A day on the calendar: its workouts in the list, its first start on the globe. */
 function openDay(date, acts) {
-  if (!acts.some(a => state.sport === 'all' || a.g === state.sport)) state.sport = 'all';
+  if (!acts.some(a => state.sport === 'all' || a.g === state.sport)) { state.was = state.was || state.sport; state.sport = 'all'; }
   if (state.month != null && acts[0].m !== state.month) state.month = null;
   refresh(false); setView('runs'); state.day = date; state.spot = null; state.q = ''; $('q').value = ''; setSheet('half'); drawRuns();
   const a = [...ROWS].sort((x, y) => (y.km||0)-(x.km||0)).find(x => x.pin); if (a) pickRun(a);
@@ -486,15 +502,15 @@ function openDay(date, acts) {
 
 /* ---------- numbers ---------- */
 function renderStatic() {
-  const L = ACT.filter(a => state.sport === 'all' || a.g === state.sport);
+  const L = filtered();
   $('has').hidden = !ACT.length; if (!ACT.length) return;
-  const at = new Map(); for (const a of L) if (a.pin && SPOT.has(a.spot)) { if (!at.has(a.spot)) at.set(a.spot, { ...SPOT.get(a.spot), acts:[] }); at.get(a.spot).acts.push(a); }
+  const at = new Map(); for (const a of filtered()) if (a.pin && SPOT.has(a.spot)) { if (!at.has(a.spot)) at.set(a.spot, { ...SPOT.get(a.spot), acts:[] }); at.get(a.spot).acts.push(a); }
   const spots = [...at.values()], groups = new Map();
   for (const s of spots) { const k = placeText(s); if (!groups.has(k)) groups.set(k, { name:k, spots:0, acts:[] }); const g = groups.get(k); g.spots++; g.acts.push(...s.acts); }
   const list = [...groups.values()].sort((a,b)=>b.acts.length-a.acts.length);
   $('places').innerHTML = list.slice(0,8).map((g,i) => `<button type="button" class="ys-pl" data-i="${i}"><span class="ys-n">${g.acts.length.toLocaleString()}</span><span class="ys-t"><b>${esc(g.name)}</b><span>${fmtMi(g.acts.reduce((t,a)=>t+(a.km||0),0))} mi · ${g.spots} start point${g.spots>1?'s':''}</span></span><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>`).join('');
   $('places').previousElementSibling.hidden = !list.length; $('places').previousElementSibling.textContent = state.sport === 'run' ? 'Where you ran' : 'Where you started';
-  $('places').onclick = e => { const b = e.target.closest('.ys-pl'); if (!b) return; clearPick(); frame(list[+b.dataset.i].acts, { max:10 }); };
+  $('places').onclick = e => { const b = e.target.closest('.ys-pl'); if (!b) return; clearPick(); frame(list[+b.dataset.i].acts, { max:AREA }); };
   const regions = new Set(), countries = new Set(); for (const s of spots) if (s.where) { regions.add(s.where.name); countries.add(s.where.country); }
   const home = spots.slice().sort((a,b)=>b.acts.length-a.acts.length)[0], far = home && spots.map(s => ({ s, d:hav(home.lat,home.lon,s.lat,s.lon) })).sort((a,b)=>b.d-a.d)[0];
   const longest = L.filter(a=>a.km).sort((a,b)=>b.km-a.km)[0], sum = (of) => { const m = new Map(); L.forEach(a => m.set(of(a), (m.get(of(a))||0)+(a.km||0))); return [...m].sort((a,b)=>b[1]-a[1])[0]; };
@@ -523,12 +539,13 @@ function refresh(show) {
   for (const b of $('months').children) { const i = +b.dataset.m; b.querySelector('i').style.height = Math.max(3, byM[i]/mx*46)+'px'; b.setAttribute('aria-pressed', state.month===i); b.classList.toggle('ys-dim', state.month!=null && state.month!==i); }
   const km = list.reduce((t,a)=>t+(a.km||0),0), sec = list.reduce((t,a)=>t+(a.sec||0),0), days = new Set(list.map(a=>a.date)).size, pins = list.filter(a=>a.pin).length, off = list.length-pins;
   $('stats').hidden = !ACT.length; $('stats').classList.toggle('ys-long', km/MI >= 9999.5);
-  $('stats').innerHTML = [[list.length.toLocaleString(), state.sport === 'run' ? (list.length === 1 ? 'Run' : 'Runs') : 'Workouts'],[fmtMi(km),'Miles'],[fmtHours(sec),'Hours'],[days.toLocaleString(),'Days']].map(s=>`<div class="ys-stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  $('stats').innerHTML = [[list.length.toLocaleString(), noun(list.length)],[fmtMi(km),'Miles'],[fmtHours(sec),'Hours'],[days.toLocaleString(),'Days']].map(s=>`<div class="ys-stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
   $('statNote').textContent = (state.month != null ? `Showing ${MONTHS[state.month]} only. ` : '') + `${pins.toLocaleString()} of ${list.length.toLocaleString()} ${noun(list.length)} on the globe.` + (!off || (YEARS[year] && YEARS[year].needsPlaces) ? '' : ` The other${off===1?'':` ${off.toLocaleString()}`} had no GPS start.`);
   const tot = {}; ACT.forEach(a => tot[a.sport] = (tot[a.sport]||0)+1);
   const top = Object.entries(tot).sort((a,b)=>b[1]-a[1]), mxn = top.length ? top[0][1] : 1;
   $('sports').innerHTML = top.map(([s,n]) => `<div class="ys-sp"><span>${esc(s)}</span><div><i style="width:${n/mxn*100}%;background:${PIN_COL[grpOf(s)]}"></i></div><b>${n.toLocaleString()}</b></div>`).join('');
-  renderStatic(); drawRuns(); syncDeckButton(); $('play').hidden = !HOME; setPlayButton(state.playing);
+  renderStatic(); drawRuns(); syncDeckButton(); $('play').hidden = !HOME || !ready; setPlayButton(state.playing);
+  if (!ACT.length && !WIDE.matches && $('sheet').dataset.s === 'low') setSheet('half'); else sizePanel();
   if (!ready || state.playing) return;
   glow(list, show); if (show) frame(list);
 }
@@ -730,7 +747,7 @@ async function playYear() {
   if (reduce && hasRecap(recap())) { showDeck($('play')); return; }   // no motion: straight to the cards
   state.playing = true; const tok = ++playToken;
   const live = () => tok === playToken;
-  clearPick(); idleStop(); state.back = state.sport; state.month = null; state.sport = 'all';   // the replay tells the whole story; the filter comes back after
+  clearPick(); idleStop(); state.back = { sport:state.sport, month:state.month }; state.month = null; state.sport = 'all';   // the replay tells the whole story; the filter comes back after
   setPlayButton(true);
   $('sheet').classList.add('ys-hidden'); $('sheet').inert = true; map.setPadding({top:0,left:0,right:0,bottom:0}); reelMap(true); $('hud').classList.add('ys-on'); $('reelStop').classList.add('ys-on'); setSpeed(1); $('reelSpd').classList.add('ys-on'); $('root').classList.add('ys-reeling');
   ensureReel(); clearReel(); ensureVis(); clearVis();
@@ -798,8 +815,7 @@ async function playYear() {
   // finale part 3: every country, state and place you ran in, lit in gold
   endLine(); clearReel(); await whereScene(live, tween, sleep);
   if (!live()) return;
-  stopPlay();
-  showDeck($('play'));   // the recap cards follow the finale
+  stopPlay();   // back to the lit globe; the recap cards are one button away
 }
 /* ---------- recap cards (js/yearDeck.js) ---------- */
 const recap = () => recapFor(ACT, (YEARS.all && YEARS.all.activities) || YEAR_LIST.flatMap(y => (YEARS[y] && YEARS[y].activities) || []), year);
@@ -810,7 +826,7 @@ function stopPlay(quiet) {
   $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); $('sheet').inert = false; $('cap').classList.remove('ys-on'); $('reelStop').classList.remove('ys-on'); $('reelSpd').classList.remove('ys-on'); setSpeed(1); $('root').classList.remove('ys-reeling');
   endMoment(); endLine(); clearReel();
   reelMap(false); setPlayButton(false);
-  if (state.back) state.sport = state.back; state.back = null;
+  if (state.back) Object.assign(state, state.back); state.back = null; sizePanel(); setTimeout(() => { if (document.activeElement === document.body) $('play').focus({ preventScroll:true }); }, 500);
   // Stopped mid-replay the camera can be at street zoom over empty ground: bring everything back into view.
   if (!quiet) refresh(true); catchUp();
 }
@@ -822,7 +838,7 @@ function idleArm() {
   idleStop(); if (reduce) return;
   idleT = setTimeout(() => {
     if (!ready || document.hidden || state.playing || deckOpen() || state.pick || hovered || map.isMoving() || map.getZoom() > globeZoom(30) + 1.3) return idleArm();
-    idleOn = true; const t0 = performance.now(), c0 = map.getCenter(), lit = LIGHTS.length;
+    tip(null); idleOn = true; const t0 = performance.now(), c0 = map.getCenter(), lit = LIGHTS.length;
     const step = now => { if (!idleOn) return; const t = now-t0, soft = Math.min(1, t/4000, (60000-t)/4000); if (t > 60000) return idleStop();   // a minute, then it rests (battery)
      
       map.jumpTo({ center:[lit ? c0.lng + 9*soft*Math.sin(t/8000) : c0.lng + soft*t*.005, c0.lat] }); idleRAF = requestAnimationFrame(step); };
@@ -835,19 +851,25 @@ function renderYear() {
   // calendar
   const byDay = new Map(); ACT.forEach(a => { if(!byDay.has(a.date)) byDay.set(a.date, []); byDay.get(a.date).push(a); });
   if (!ACT.length) return;
-  const yr = Math.max(...ACT.map(a => +a.date.slice(0,4))); $('calNote').textContent = (year==='all' ? `Each square is a day of ${yr}, your latest year. ` : 'Each square is a day. ') + 'Gold means you trained. Tap one to see it.'; const start = new Date(Date.UTC(yr,0,1)); const lead = start.getUTCDay(); const cal = $('cal'); let h = '';
-  for (let i=0;i<lead;i++) h += '<button class="ys-off" tabindex="-1" aria-hidden="true" style="visibility:hidden"></button>';
-  const days = (Date.UTC(yr+1,0,1)-Date.UTC(yr,0,1))/864e5;
-  for (let d=0; d<days; d++) { const dt = new Date(Date.UTC(yr,0,1+d)); const k = dt.toISOString().slice(0,10); const L = byDay.get(k); const km = L ? L.reduce((t,a)=>t+(a.km||0),0) : 0;
-    const cls = !L ? '' : km > 12 ? 'ys-on' : km > 4 ? 'ys-l2' : 'ys-l1'; 
-    h += `<button type="button" class="${cls}${L?' ys-pinned':' ys-off'}" data-d="${k}" aria-label="${dt.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})}${L?', '+L.length+' workout'+(L.length>1?'s':''):', rest day'}"${L?'':' tabindex="-1"'}></button>`; }
-  cal.innerHTML = h; cal.style.gridTemplateColumns = `repeat(${Math.ceil((days+lead)/7)},1fr)`;
-  $('calm').innerHTML = MONTHS.map(m=>`<span>${m[0]}</span>`).join('');
+  const yr = Math.max(...ACT.map(a => +a.date.slice(0,4))); $('calNote').textContent = (year==='all' ? `Each square is a day of ${yr}, your latest year. ` : 'Each square is a day. ') + 'Gold means you trained. Tap one to see it.'; const cal = $('cal'); let h = '', first = true;
+  for (let q = 0; q < 12; q += 4) {   // four months to a row, so a square is big enough to tap
+    const from = Date.UTC(yr,q,1), lead = new Date(from).getUTCDay(), days = (Date.UTC(yr,q+4,1)-from)/864e5; let names = '';
+    h += `<div class="ys-calr" style="grid-template-columns:repeat(19,1fr)">`;
+    for (let d=0; d<days; d++) { const dt = new Date(from+d*864e5), k = dt.toISOString().slice(0,10), L = byDay.get(k), km = L ? L.reduce((t,a)=>t+(a.km||0),0) : 0, col = Math.floor((d+lead)/7)+1, at = `grid-area:${(d+lead)%7+2}/${col}`;
+      if (dt.getUTCDate() === 1) names += `<span style="grid-area:1/${col}/2/span 4">${MONTHS[dt.getUTCMonth()]}</span>`;
+      const say = dt.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'});
+      h += L ? `<button type="button" class="${km > 12 ? 'ys-on' : km > 4 ? 'ys-l2' : 'ys-l1'}" data-d="${k}" style="${at}" tabindex="${first ? 0 : -1}" aria-label="${say}, ${L.length} workout${L.length>1?'s':''}"></button>` : `<i style="${at}"></i>`; if (L) first = false; }
+    h += names+'</div>';
+  }
+  cal.innerHTML = h;
+  // one Tab stop; the arrow keys walk the days you trained
+  cal.onkeydown = e => { const step = { ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1 }[e.key]; if (!step) return; const all = [...cal.querySelectorAll('button')], to = all[all.indexOf(document.activeElement)+step]; e.preventDefault(); if (to) { document.activeElement.tabIndex = -1; to.tabIndex = 0; to.focus(); } };
   cal.onclick = e => { const b = e.target.closest('button[data-d]'); if (b && byDay.get(b.dataset.d)) openDay(b.dataset.d, byDay.get(b.dataset.d)); };
   // hours (America/Chicago)
   const hr = Array(24).fill(0); const fm = new Intl.DateTimeFormat('en-US',{hour:'numeric',hour12:false});
   ACT.forEach(a => { if (a.ts) hr[(+fm.format(new Date(a.ts*1000)))%24]++; });
   const mx = Math.max(...hr), top = hr.indexOf(mx);
+  for (const x of [$('hours').previousElementSibling, $('hours'), $('hoursNote')]) x.hidden = !mx; if (!mx) return;
   $('hours').innerHTML = hr.map((n,i) => `<i class="${i===top?'ys-top':''}" style="height:${Math.max(3,n/mx*100)}%" title="${i}:00"></i>`).join('');
   const lab = i => (i%12||12)+(i<12?' AM':' PM');
   const early = hr.slice(4,8).reduce((a,b)=>a+b,0), late = hr.slice(17,24).reduce((a,b)=>a+b,0), tot = hr.reduce((a,b)=>a+b,0);
@@ -897,10 +919,11 @@ function setYear(y) {
 async function applyYear({ quiet = false } = {}) {
   const had = Boolean(HOME);
   ACT = prep((YEARS[year] && YEARS[year].activities) || []); SPOTS = []; SPOT = new Map(); HOME = null;
-  if (!quiet) { clearPick(); state.spot = state.day = state.month = null; }
+  const rows = shownRows, top = $('sheetBody').scrollTop; if (!quiet) reset();
   drawPicker(); $('yr').textContent = yearLabel(); renderPage(); renderYear();
   if (!GEO.places) { refresh(false); try { await ensureGeo(); } catch { return; } }
   buildSpots(); refresh(!quiet || (!had && Boolean(HOME)));
+  if (quiet && state.view === 'runs') { while (shownRows < Math.min(rows, ROWS.length)) moreRuns(); $('sheetBody').scrollTop = top; }
 }
 
 /** What's missing, and the one button that brings it in. It sits on top of the panel while the globe has nothing to show. */
@@ -986,7 +1009,7 @@ async function getFromCoros() {
   try { for (const y of yearsToAsk()) { const res = await refreshYearActivities({ year: y, onProgress: p => { if (p && p.total) say(`Getting ${y}… ${p.done} of ${p.total}`); } }); got = got.concat(res.activities); } }
   catch (e) { error = e; }
   finally { busy = false; }
-  await loadAll(); await applyYear();
+  await loadAll(); await applyYear({ quiet: Boolean(HOME) });
   if (error) { toast(friendlyError(error, 'get your workouts from COROS'), { type: 'error' }); const b = P('ysGet'); if (b) b.textContent = 'Try again'; }
   else toast(got.some(a => a.lat != null) ? 'Your places are on the globe.' : got.length ? 'COROS sent your workouts but no start points.' : 'COROS has no workouts for that time.', { type: 'success' });
   catchUp();
@@ -995,14 +1018,14 @@ async function getFromCoros() {
 /* ---------- the page starts: panel first, globe as soon as it's drawn ---------- */
 function noGlobe(text) { const n = $('nogl'); n.textContent = text; n.hidden = false; $('stage').classList.add('ys-in'); }
 async function startGlobe() {
-  drawStars();
+  drawStars(); setTimeout(() => { if (!ready && $('nogl').hidden) { noGlobe('Loading the globe…'); $('stage').classList.remove('ys-in'); } }, 2000);
   if (!webglOk()) { noGlobe("This device can't draw the globe. Your numbers and runs are in the panel."); return; }
   try { await Promise.all([loadLibrary(), ensureGeo()]); buildMap(); }
   catch (e) { console.warn(e); noGlobe(navigator.onLine === false ? 'The globe needs a connection the first time. Open this page once online and it works offline after that.' : "The globe didn't load. Reload the page to try again."); }
 }
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || deckOpen() || document.querySelector('dialog[open]')) return;
-  if (state.playing) stopPlay(); else if (state.pick != null || state.spot || state.day) { clearPick(); state.spot = state.day = null; drawRuns(); if (ready) frame(filtered()); }
+  if (state.playing) stopPlay(); else if (state.spot || state.day) { clearPick(); closeDay(); state.spot = null; refresh(true); $('tab-runs').focus({ preventScroll:true }); } else if (state.pick != null) { clearPick(); if (ready) frame(filtered()); }
 });
 let rt = 0;
 function resized() { clearTimeout(rt); rt = setTimeout(() => { sizePanel(); drawStars(); if (!ready) return; map.resize(); if (state.playing) return; if (state.framed) frame(filtered(), { ms:0 }); else map.setPadding(viewPad()); updateLabels(); }, 120); }

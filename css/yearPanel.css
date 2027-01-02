@@ -12,7 +12,12 @@ html.ys-open,body.ys-body{overflow:hidden;background:#0A1712}
 #ys-root a.ys-roundbtn{color:inherit;text-decoration:none}
 #ys-root :focus-visible{outline:2px solid #FFE9B0;outline-offset:2px}
 
+html.ys-open .eos-bottomnav{display:none!important}
+
 /* ---- the globe's own room ---- */
+#ys-root .ys-tools{flex:none}
+#ys-root #ys-brand{min-width:0}
+#ys-root #ys-brand b{min-width:0;padding:9px 12px;border-radius:999px;background:rgba(10,23,18,.82);font:600 13px/1.1 var(--body);letter-spacing:.01em;text-transform:none;color:var(--cream);overflow:hidden;text-overflow:ellipsis}
 #ys-root #ys-map{opacity:0;transition:opacity .9s ease}
 #ys-root .ys-in #ys-map{opacity:1}
 #ys-root #ys-nogl{position:absolute;left:0;right:var(--beside,0px);top:40%;margin:0 auto;padding:0 28px;max-width:34ch;text-align:center;color:var(--cream2);font-size:16px;line-height:1.5;z-index:4}
@@ -33,6 +38,7 @@ html.ys-open,body.ys-body{overflow:hidden;background:#0A1712}
 #ys-root .ys-mark i{position:absolute;left:-32px;top:-32px;width:64px;height:64px;border-radius:50%;border:1.5px solid #FFE9B0;box-shadow:0 0 12px rgba(241,212,138,.5),inset 0 0 12px rgba(241,212,138,.35);opacity:0;animation:ysRipple 3.2s cubic-bezier(.2,.6,.3,1) infinite}
 #ys-root .ys-mark i+i{animation-delay:1.6s}
 #ys-root .ys-mark span{position:absolute;left:0;bottom:44px;transform:translateX(-50%);width:max-content;max-width:230px;padding:8px 12px;border-radius:var(--sb-r-xs,8px);background:rgba(10,23,18,.95);border:1px solid rgba(210,173,98,.55);box-shadow:0 10px 28px rgba(5,12,9,.55);text-align:center}
+#ys-root.ys-hovering .ys-hard span{opacity:0}
 #ys-root .ys-mark b{display:block;font:600 13.5px/1.25 var(--body);color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ys-root .ys-mark em{display:block;margin-top:2px;font:500 12px/1.3 var(--body);font-style:normal;color:var(--gold)}
 @keyframes ysRipple{0%{transform:scale(.12);opacity:0}12%{opacity:.95}100%{transform:scale(1.35);opacity:0}}
@@ -46,6 +52,8 @@ html.ys-open,body.ys-body{overflow:hidden;background:#0A1712}
 #ys-root #ys-head{flex:none;padding:0 16px 12px}
 #ys-root #ys-sheet[data-s=low] #ys-head{padding-bottom:calc(var(--sab) + 14px)}
 #ys-root #ys-grab{display:grid;place-items:center;width:100%;height:30px;cursor:grab;touch-action:none}
+#ys-root #ys-grab{position:relative}
+#ys-root #ys-grab::after{content:'';position:absolute;inset:-10px 0 -4px}
 #ys-root #ys-grab i{display:block;width:40px;height:4px;border-radius:2px;background:rgba(239,231,214,.38)}
 #ys-root #ys-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #ys-root .ys-sel{position:relative;display:block;min-width:0}
@@ -57,7 +65,13 @@ html.ys-open,body.ys-body{overflow:hidden;background:#0A1712}
 #ys-root #ys-allTime[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--onGold)}
 #ys-root #ys-head .ys-stats{margin-top:14px}
 #ys-root .ys-stat{min-width:0}
-#ys-root .ys-stat span{font-size:11px;letter-spacing:.08em;color:var(--cream2)}
+#ys-root .ys-stat span{font:500 13px/1.2 var(--body);letter-spacing:0;text-transform:none;color:var(--cream2)}
+#ys-root .ys-stat span::first-letter{text-transform:uppercase}
+#ys-root .ys-mo span{font:500 12px/1 var(--body);color:var(--cream2)}
+#ys-root .ys-months{height:70px}
+#ys-root .ys-pl .ys-t span{font:500 13px/1.35 var(--body);letter-spacing:0;color:var(--cream2)}
+#ys-root .ys-hl b{font:600 14px/1.3 var(--body);letter-spacing:0}
+#ys-root .ys-sp b{font:600 13.5px/1 var(--body)}
 #ys-root #ys-tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #ys-root #ys-tabs button{position:relative;height:46px;font:600 15px/1 var(--body);color:var(--cream2)}
 #ys-root #ys-tabs button[aria-selected=true]{color:var(--cream)}
@@ -82,6 +96,7 @@ html.ys-open,body.ys-body{overflow:hidden;background:#0A1712}
 #ys-root .ys-zipwait{display:grid;gap:8px;margin-top:14px;font-size:14px;color:var(--cream2)}
 #ys-root .ys-zipwait progress{width:100%;height:8px;accent-color:var(--gold)}
 #ys-root .ys-zipres{margin:14px 0 0;font-size:14.5px;line-height:1.5;color:var(--cream)}
+#ys-root .ys-data p,#ys-root .ys-data li{color:var(--cream2)}
 #ys-root .ys-data{font-size:14px;line-height:1.55;color:var(--cream2)}
 #ys-root .ys-data h3{margin:22px 0 4px;font:600 16px/1.3 var(--body);color:var(--cream)}
 #ys-root .ys-data p{margin:8px 0 12px}
@@ -120,12 +135,16 @@ html.ys-open,body.ys-body{overflow:hidden;background:#0A1712}
   #ys-root #ys-sheet,#ys-root #ys-sheet[data-s=low]{left:auto;right:16px;top:16px;bottom:16px;width:clamp(290px,40vw,430px);height:auto;border:1px solid var(--line);border-radius:var(--sb-r-lg,18px);box-shadow:0 20px 60px rgba(5,12,9,.55);transform:none}
   #ys-root #ys-sheet.ys-hidden{transform:translateX(110%)}
   #ys-root #ys-grab{display:none}
+  #ys-root .ys-chips{flex-wrap:wrap}
   #ys-root #ys-head,#ys-root #ys-sheet[data-s=low] #ys-head{padding:16px 18px 14px}
   #ys-root #ys-sheetBody{padding:0 18px 24px;border-radius:0 0 var(--sb-r-lg,18px) var(--sb-r-lg,18px)}
   #ys-root button.ys-run{width:calc(100% + 36px);margin:0 -18px;padding:10px 18px}
   #ys-root .ys-mhead{margin:0 -18px;padding:14px 18px 8px}
 }
-@media (max-height:480px) and (orientation:landscape){#ys-root #ys-sheet,#ys-root #ys-sheet[data-s=low]{top:8px;bottom:8px;right:calc(8px + env(safe-area-inset-right,0px))}#ys-root #ys-head,#ys-root #ys-sheet[data-s=low] #ys-head{padding:10px 12px 8px}#ys-root #ys-head .ys-stats{margin-top:8px}#ys-root .ys-stat b{font-size:26px}#ys-root .ys-stat span{margin-top:2px}#ys-root #ys-tabs button{height:44px}}
+/* a phone's list gets the room: the sport filter stays on the Stats tab */
+@media (max-width:819px) and (orientation:portrait){#ys-root[data-view=runs] #ys-chips{display:none}}
+@media (max-height:700px) and (orientation:portrait){#ys-root #ys-sheet{height:60dvh}#ys-root #ys-grab{height:22px}#ys-root #ys-head{padding-bottom:8px}#ys-root #ys-head .ys-stats{margin-top:10px}#ys-root .ys-stat b{font-size:27px}#ys-root .ys-stat span{margin-top:2px}#ys-root #ys-tabs button{height:44px}}
+@media (max-height:480px) and (orientation:landscape){#ys-root #ys-brand img{display:none}#ys-root #ys-sheet,#ys-root #ys-sheet[data-s=low]{top:8px;bottom:8px;right:calc(8px + env(safe-area-inset-right,0px))}#ys-root #ys-head,#ys-root #ys-sheet[data-s=low] #ys-head{padding:10px 12px 8px}#ys-root #ys-head .ys-stats{margin-top:8px}#ys-root .ys-stat b{font-size:26px}#ys-root .ys-stat span{margin-top:2px}#ys-root #ys-tabs button{height:44px}}
 @media (max-width:430px){#ys-root #ys-brand img{display:none}}
-@media (max-width:360px){#ys-root #ys-allTime{padding:0 12px}#ys-root #ys-find{grid-template-columns:minmax(0,1fr) 104px}}
+@media (max-width:360px){#ys-root #ys-allTime{padding:0 12px}#ys-root #ys-find{grid-template-columns:minmax(0,1fr) 112px}#ys-root .ys-sel select{padding:0 30px 0 12px}#ys-root .ys-sel svg{right:9px}}
 @media (prefers-reduced-motion:reduce){#ys-root #ys-sheet,#ys-root #ys-map{transition:none}#ys-root .ys-mark u{animation:none}#ys-root .ys-mark i{animation:none;opacity:.7;transform:scale(.6)}#ys-root .ys-mark i+i{display:none}}
