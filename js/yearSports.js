@@ -13,6 +13,7 @@
 import { loadYearActivities, loadYearsWithData, refreshYearActivities, hasCoros } from "./yearSportsData.js";
 import { clearYearCoords } from "./yearCoords.js";
 import { LN_START, gcArc, citiesReached, totalRunMiles } from "./yearLine.js";
+import { recapFor, hasRecap, openDeck, wireDeck, deckOpen, closeDeck } from "./yearDeck.js";
 import { toast, sbConfirm, friendlyError } from "./ui.js";
 
 
@@ -283,6 +284,7 @@ function buildPanel() {
   $('months').onclick = e => { const b = e.target.closest('.ys-mo'); if (!b) return; const m = +b.dataset.m; state.month = state.month===m ? null : m; closeCard(); refresh(true); };
   $('reelStop').onclick = () => stopPlay();
   $('play').onclick = () => state.playing ? stopPlay() : playYear();
+  wireDeck(); $('deckOpen').onclick = () => showDeck($('deckOpen')); syncDeckButton();
   $('grab').onclick = () => setSheet($('sheet').dataset.s==='full' ? 'peek' : 'full');
   $('grab').onkeydown = e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); $('grab').click(); } };
   $('cardX').onclick = closeCard;
@@ -546,7 +548,12 @@ async function playYear() {
   clearReel(); await oneLine(live, tween, sleep);
   if (!live()) return;
   stopPlay();
+  showDeck($('play'));   // the recap cards follow the finale
 }
+/* ---------- recap cards (js/yearDeck.js) ---------- */
+const recap = () => recapFor(ACT, (YEARS.all && YEARS.all.activities) || YEAR_LIST.flatMap(y => (YEARS[y] && YEARS[y].activities) || []), year);
+function showDeck(from) { const rc = recap(); if (hasRecap(rc)) openDeck(rc, from); }
+function syncDeckButton() { const b = $('deckOpen'); if (b) b.hidden = !hasRecap(recap()); }
 function stopPlay(quiet) {
   if (!state.playing && !quiet) return; playToken++; state.playing = false;
   $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); $('cap').classList.remove('ys-on'); $('reelStop').classList.remove('ys-on'); $('root').classList.remove('ys-reeling');
@@ -722,11 +729,11 @@ async function openGlobe() {
 }
 function closeGlobe() {
   const root = P('ys-root'); if (!root || root.hidden) return;
-  root.hidden = true; document.documentElement.classList.remove('ys-open');
+  closeDeck(); root.hidden = true; document.documentElement.classList.remove('ys-open');
   idleStop(); if (map) { closeCard(); if (state.playing) stopPlay(true); }
   if (opener && opener.focus) opener.focus({ preventScroll: true });
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && !P('ys-root').hidden) closeGlobe(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !P('ys-root').hidden && !deckOpen()) closeGlobe(); });
 addEventListener('resize', () => { if (!P('ys-root').hidden) { drawStars(); if (map) map.resize(); } });
 
 P('ysOpen').onclick = openGlobe;
