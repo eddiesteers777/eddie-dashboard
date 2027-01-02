@@ -7,7 +7,7 @@
    opacity and transform change per frame, nothing repaints.
 ========================================== */
 
-import { skyState, runProgress, sidewaysProgress, storyClipAt, featureStep, featureClipAt, manualFrac, manualActive, phoneFade, CLIPS, FEATURE_CLIPS, chipsFor, CHAT, bubbleOn, PASS_COUNT, passAt, PLAYERS, PASS_SEQ, playerPos } from "./homeSkyModel.js";
+import { skyState, sidewaysProgress, CLIPS, FEATURE_CLIPS, CLIP_ORDER, chipsFor, CHAT, bubbleOn, PLAYERS, playerPos, sceneAt, stepOffset, clipTime, clipPoster, CLIP_START, phoneSceneFade, ballStage } from "./homeSkyModel.js";
 
 const mq = (q) => window.matchMedia(q).matches;
 if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !== true) {
@@ -26,10 +26,9 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         const sky = document.createElement("div");
         sky.className = "sbh-sky";
         sky.setAttribute("aria-hidden", "true");
-        sky.innerHTML = '<i class="sbh-sky-dusk"></i><i class="sbh-sky-night"></i><i class="sbh-sky-dawn"></i><div class="sbh-sun"></div><i class="sbh-glow sbh-glow-amber"></i><i class="sbh-glow sbh-glow-teal"></i><i class="sbh-glow sbh-glow-clay"></i><i class="sbh-glow sbh-glow-sage"></i>';
+        sky.innerHTML = '<i class="sbh-sky-dusk"></i><i class="sbh-sky-night"></i><i class="sbh-sky-dawn"></i><div class="sbh-sun"></div>';
         document.body.prepend(sky);
         const [dusk, night, dawn] = sky.querySelectorAll("i");
-        const glows = sky.querySelectorAll(".sbh-glow");
         const sun = sky.querySelector(".sbh-sun");
         root.classList.add("sbh-sky-on");
 
@@ -54,7 +53,29 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         pitch.setAttribute("aria-hidden", "true");
         pitch.setAttribute("preserveAspectRatio", "none");
         sky.append(pitch);
-        let pLayout = "", passEls = [], dotEls = {}, liveEl = null, ballEl = null, haloEl = null, golEl = null, passXY = null, lastPass = -1;
+        // The ball: rests, makes one pass when the scene turns, runs into the goal as the cream close arrives. Not tied to the scroll.
+        let ballS = 0, ballTo = -1, ballRaf = 0;
+        const placeBall = (sv) => {
+            if (!passXY || !ballEl) return;
+            const i = Math.min(1, Math.floor(sv)), t = sv - i, q = passXY[i], a = 1 - t;
+            const bx = a * a * q[0] + 2 * a * t * q[2] + t * t * q[4], by = a * a * q[1] + 2 * a * t * q[3] + t * t * q[5];
+            ballEl.setAttribute("cx", bx.toFixed(1)); ballEl.setAttribute("cy", by.toFixed(1));
+            haloEl.setAttribute("cx", bx.toFixed(1)); haloEl.setAttribute("cy", by.toFixed(1));
+            passEls.forEach((el, k) => { el.style.strokeDashoffset = (1 - Math.min(1, Math.max(0, sv - k))).toFixed(3); });
+            golEl?.classList.toggle("is-on", sv >= 1.97);
+        };
+        const sendBall = (target) => {
+            const first = ballTo < 0;
+            ballTo = target; cancelAnimationFrame(ballRaf);
+            const from = ballS, t0 = performance.now(), dur = first ? 0 : Math.max(350, 1000 * Math.abs(target - from));
+            const step = (now) => {
+                const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+                ballS = from + (target - from) * e; placeBall(ballS);
+                if (k < 1) ballRaf = requestAnimationFrame(step);
+            };
+            ballRaf = requestAnimationFrame(step);
+        };
+        let pLayout = "", passEls = [], dotEls = {}, ballEl = null, haloEl = null, golEl = null, passXY = null, lastPass = -1;
         const layoutPitch = () => {
             const W = sky.clientWidth || window.innerWidth, H = sky.clientHeight || window.innerHeight, portrait = H > W;
             if (pLayout === (portrait ? "p" : "l") + W) return;
@@ -72,22 +93,23 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             let stripes = "";
             for (let i = 0; i < 10; i += 2) stripes += rect(i / 10, 0, (i + 1) / 10, 1);
             const xy = (k) => P(playerPos(k));
+            // The ball moves twice: one pass (left back to the right wing, behind the phone) and the run into the goal.
             passXY = [];
-            for (let i = 0; i < PASS_COUNT; i++) {
-                const [x0, y0] = xy(PASS_SEQ[i]), [x1, y1] = xy(PASS_SEQ[i + 1]), dx = x1 - x0, dy = y1 - y0;
+            const legs = ["LB", "RW", "GOAL"];
+            for (let i = 0; i < 2; i++) {
+                const [x0, y0] = xy(legs[i]), [x1, y1] = xy(legs[i + 1]), dx = x1 - x0, dy = y1 - y0;
                 passXY.push([x0, y0, (x0 + x1) / 2 - dy * 0.12, (y0 + y1) / 2 + dx * 0.12, x1, y1]);
             }
             pitch.setAttribute("viewBox", `0 0 ${f(W)} ${f(H)}`);
             pitch.innerHTML = `<path class="sbh-pitch-stripes" d="${stripes}"/><path class="sbh-pitch-lines" d="${lines}"/>`
-                + passXY.map((q) => `<path class="sbh-pass" d="M${f(q[0])} ${f(q[1])}Q${f(q[2])} ${f(q[3])} ${f(q[4])} ${f(q[5])}"/>`).join("")
-                + `<path class="sbh-pass-live" pathLength="1"/>`
+                + passXY.map((q) => `<path class="sbh-pass" pathLength="1" d="M${f(q[0])} ${f(q[1])}Q${f(q[2])} ${f(q[3])} ${f(q[4])} ${f(q[5])}"/>`).join("")
                 + Object.keys(PLAYERS).map((k) => { const [x, y] = xy(k); return `<circle class="sbh-player" data-k="${k}" cx="${f(x)}" cy="${f(y)}" r="${portrait ? 5 : 6}"/>`; }).join("")
                 + (() => { const [gx, gy] = P([portrait ? 0.985 : 0.93, 0.5]); return `<text class="sbh-gol" x="${f(gx)}" y="${f(gy + (portrait ? 0 : 52))}" text-anchor="${portrait ? "middle" : "end"}" aria-hidden="true">¡Gooooool!</text>`; })()
                 + `<circle class="sbh-ball-halo" r="16"/><circle class="sbh-ball" r="6"/>`;
             passEls = [...pitch.querySelectorAll(".sbh-pass")];
-            liveEl = pitch.querySelector(".sbh-pass-live"); ballEl = pitch.querySelector(".sbh-ball"); haloEl = pitch.querySelector(".sbh-ball-halo"); golEl = pitch.querySelector(".sbh-gol");
+            ballEl = pitch.querySelector(".sbh-ball"); haloEl = pitch.querySelector(".sbh-ball-halo"); golEl = pitch.querySelector(".sbh-gol");
             dotEls = {}; pitch.querySelectorAll(".sbh-player").forEach((c) => { dotEls[c.dataset.k] = c; });
-            lastPass = -1; lastRun = -1;
+            lastRun = -1; placeBall(ballS);
         };
         const layoutRoute = layoutPitch;
 
@@ -129,10 +151,6 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             walk(bigEl);
         }
 
-        // A big outlined step number behind the story.
-        let numeral = null;
-        if (stick) { numeral = document.createElement("span"); numeral.className = "sbh-numeral"; numeral.setAttribute("aria-hidden", "true"); numeral.textContent = "1"; stick.prepend(numeral); }
-
         // The three services slide sideways while the section stays pinned.
         let hz = null, hzMax = 0;
         if (svc && cards) {
@@ -149,48 +167,50 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         }
         const barH = () => document.querySelector(".pub-navbar")?.offsetHeight || 64;
 
-        // A phone beside the story and "After the session", showing the app's real screens.
-        // The scroll drives the recording (forwards and backwards at the visitor's pace); it never plays on its own.
-        // Chips under it let a visitor pick any of them; it then follows the scroll for a screen or so.
-        const feat = document.getElementById("sbhFeat");
-        if (feat) feat.hidden = false;
+        // One continuous scene (2027-01-02): the phone arrives once, stays through all eight steps (four for booking, four for after
+        // the session) and leaves once. The pinned story carries every caption; the scroll drives the recording (forwards and backwards
+        // at the visitor's pace, it never plays on its own). Between step 4 and step 5 the phone makes one turn.
+        const feat = document.getElementById("sbhFeat"); // stays hidden: its words are built into the story's captions below
+        story.classList.add("is-live", "is-scene");
+        const capList = story.querySelector(".sbh-steps"), bar = story.querySelector(".sbh-bar"), storyLab = document.getElementById("sbhStoryTitle");
+        const steps = [...capList.querySelectorAll(".sbh-step")];
+        FEATURE_CLIPS.forEach((id) => {
+            const li = document.createElement("li"), h = document.createElement("h3"), pp = document.createElement("p");
+            li.className = "sbh-step"; h.textContent = CLIPS[id][1]; pp.textContent = CLIPS[id][2];
+            li.append(h, pp); capList.append(li); steps.push(li);
+        });
+        steps.forEach((li) => { // each title sits in a mask, so a change is a crisp line moving through it
+            const h = li.querySelector("h3"), t = h.textContent, ln = document.createElement("span"), inner = document.createElement("span");
+            ln.className = "sbh-ln"; inner.textContent = t; ln.append(inner); h.textContent = ""; h.append(ln);
+        });
+        const segs = [];
+        if (bar) {
+            for (let i = 5; i <= 8; i++) { const d = document.createElement("div"); d.innerHTML = `<i></i><span>0${i}</span>`; bar.append(d); }
+            segs.push(...[...bar.children].map((d) => d.firstElementChild));
+        }
+        if (storyLab) {
+            const a = document.createElement("span"), b = document.createElement("span");
+            a.className = "sbh-lab sbh-lab-a"; a.append(...storyLab.childNodes);
+            a.querySelectorAll("br").forEach((br) => { const sp = document.createElement("span"); sp.className = "sbh-lbr"; sp.textContent = " "; br.replaceWith(sp); });
+            b.className = "sbh-lab sbh-lab-b"; b.setAttribute("aria-hidden", "true"); b.textContent = "After the session";
+            storyLab.append(a, b);
+        }
         const ride = document.createElement("div");
         ride.className = "sbh-ride";
         ride.innerHTML = '<div class="sbh-dev"><i class="sbh-key sbh-key-1"></i><i class="sbh-key sbh-key-2"></i><i class="sbh-key sbh-key-3"></i><div class="sbh-phone"><video class="sbh-pv" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" poster="videos/tour/book.webp" src="videos/tour/scrub/book.mp4"></video><div class="sbh-push" aria-hidden="true"><b>E</b><span><strong>Coach Eddie <em>now</em></strong>You\'re booked. Wednesday at 5:00 PM.</span></div><i class="sbh-glare"></i></div><div class="sbh-chat" aria-hidden="true"></div></div><span class="sbh-pex" aria-hidden="true">Example screens and data</span><div class="sbh-chips" role="group" aria-label="Pick a feature of the app"></div>';
         document.body.append(ride);
         ride.style.visibility = "hidden";
-        const phone = ride.firstElementChild, pv = phone.querySelector("video"), chipsEl = ride.querySelector(".sbh-chips"), push = phone.querySelector(".sbh-push"), chat = ride.querySelector(".sbh-chat"), pops = [null, null];
+        const phone = ride.firstElementChild, pv = phone.querySelector("video"), glare = phone.querySelector(".sbh-glare"), chipsEl = ride.querySelector(".sbh-chips"), push = phone.querySelector(".sbh-push"), chat = ride.querySelector(".sbh-chat");
         pv.defaultMuted = true; pv.muted = true; pv.playsInline = true; pv.pause();
         root.classList.add("sbh-ride-on");
-        // A popped bubble throws water: drops fall to the bottom of the screen and settle there as small puddles.
-        const splash = (r) => {
-            if (!r.width || !r.height) return;
-            const vh = window.innerHeight, rnd = (a, b) => a + Math.random() * (b - a);
-            for (let i = 0, n = window.innerWidth < 761 ? 8 : 16; i < n; i++) {
-                const d = document.createElement("i");
-                const w = rnd(4, 10), x0 = r.left + rnd(0.1, 0.9) * r.width, y0 = r.top + rnd(0.35, 1) * r.height, fall = Math.max(40, vh - y0 - 2), dx = rnd(-46, 46);
-                const dur = 520 + Math.sqrt(fall) * 26 + rnd(0, 160);
-                d.className = "sbh-drop"; d.style.cssText = `left:${x0.toFixed(0)}px;top:${y0.toFixed(0)}px;width:${w.toFixed(1)}px;height:${(w * 1.35).toFixed(1)}px`;
-                document.body.append(d);
-                d.animate({ translate: ["0 0", `${dx.toFixed(0)}px 0`] }, { duration: dur, easing: "linear", fill: "forwards" });
-                const fallAnim = d.animate({ transform: ["translateY(0) scaleY(.8)", `translateY(${fall.toFixed(0)}px) scaleY(1.5)`] }, { duration: dur, easing: "cubic-bezier(.45,0,.9,.55)", fill: "forwards" });
-                fallAnim.onfinish = () => {
-                    const px = x0 + dx; d.remove();
-                    const pd = document.createElement("i");
-                    pd.className = "sbh-puddle"; pd.style.cssText = `left:${(px - w * 3).toFixed(0)}px;width:${(w * 6).toFixed(0)}px`;
-                    document.body.append(pd);
-                    pd.animate({ transform: ["scaleX(.3)", "scaleX(1.6)"], opacity: [0.9, 0] }, { duration: 3200, easing: "ease-out" }).onfinish = () => pd.remove();
-                };
-            }
-        };
-        let shown = "book", manual = null, manualAt = 0, want = 0, at = 0, scrubRaf = 0, snapNext = true;
+        let shown = "book", want = 0, at = 0, scrubRaf = 0, snapNext = true;
         // Walk the video's time toward the wanted time; one seek at a time so it keeps up on a phone.
         const scrub = () => {
             scrubRaf = 0;
             const d = pv.duration;
             if (!(d > 0) || !Number.isFinite(d)) return;
             // Land on the recording's own frames (15 a second) so a seek is always a cheap jump to a key frame.
-            const target = Math.min(d - 0.001, Math.round(want * d * 15) / 15);
+            const target = Math.min(d - 0.001, Math.round(clipTime(shown, want, d) * 15) / 15);
             at = snapNext ? target : at + (target - at) * 0.4;
             if (Math.abs(target - at) < 0.04) at = target;
             snapNext = false;
@@ -206,7 +226,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             shown = id; snapNext = true; layChips(id);
             chipsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
             pv.classList.remove("is-swap"); void pv.offsetWidth; pv.classList.add("is-swap");
-            pv.poster = `videos/tour/${id}.webp`; pv.src = `videos/tour/scrub/${id}.mp4`; pv.load();
+            pv.poster = clipPoster(id); pv.src = `videos/tour/scrub/${id}.mp4${CLIP_START[id] ? "#t=" + CLIP_START[id] : ""}`; pv.load();
         };
         let chipSet = null;
         const layChips = (id) => {
@@ -218,20 +238,56 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 const b = document.createElement("button");
                 b.type = "button"; b.dataset.id = c; b.textContent = CLIPS[c][0];
                 b.setAttribute("aria-pressed", String(c === shown));
-                b.addEventListener("click", () => { manual = c; manualAt = window.scrollY; showClip(c); want = 0; kick(); queue(); });
+                // A tab takes the visitor to that step of the scene; the scene does the rest.
+                b.addEventListener("click", () => window.scrollTo({ top: Math.round(sc.y0 + stepOffset(CLIP_ORDER.indexOf(c), sc.S, sc.T) + sc.S * 0.06), behavior: "smooth" }));
                 return b;
             }));
             if (held) chipsEl.firstElementChild.focus({ preventScroll: true });
         };
         layChips(shown);
-        const featTitle = document.getElementById("sbhFeatTitle"), featText = document.getElementById("sbhFeatP"), featBox = feat?.querySelector(".sbh-ftxt");
-        const featSegs = feat ? [...feat.querySelectorAll(".sbh-fsegs i")] : [];
-        let featShown = "report", calm = null;
+        let calm = null;
         let lastWordsT = -1, lastRun = -1;
+
+        // Where the scene sits: y0 is where the story pins, y1 where it lets go (page pixels), S one step's scroll, T the turn's.
+        let sc = { y0: 0, y1: 0, S: 1, T: 1, turnY: 0, vs: 600, bar: 64 };
+        let curStep = -1, barKey = "";
+        const sizeScene = () => { // the story's height: the pinned panel plus the scroll for eight steps and the turn
+            const bp = barH(), panel = stick.offsetHeight, vs = panel + bp, small = window.innerWidth <= 760;
+            const S = Math.round(vs * (small ? 0.34 : 0.4)), T = Math.round(vs * 0.36);
+            const h = panel + 8 * S + T;
+            if (story._h !== h) { story._h = h; story.style.height = h + "px"; }
+            sc.S = S; sc.T = T; sc.vs = vs; sc.bar = bp;
+        };
+        const fitRide = () => { // the phone as large as the screen allows
+            const { vs, bar: bp } = sc, vw = window.innerWidth, small = vw <= 760;
+            let pw, ptop = 0, cb = 0;
+            if (small) {
+                const avail = vs - bp - 112;
+                pw = Math.max(150, Math.min(vw * 0.62, 250, (avail * 1.06 * 440) / 928));
+                const ph = (pw * 928) / 440;
+                ptop = 112 + Math.max(0, (avail - 74 - ph) * 0.5);
+                cb = Math.max(ph * 0.04, ph - (vs - bp - ptop) + 74);
+            } else pw = Math.max(150, Math.min(320, ((vs - bp - 24 - 14 - 44 - 34) * 440) / 928));
+            phone.style.setProperty("--pw", pw.toFixed(1) + "px");
+            phone.style.setProperty("--ptop", ptop.toFixed(0) + "px");
+            phone.style.setProperty("--cb", cb.toFixed(0) + "px");
+        };
+        const setStep = (n) => {
+            curStep = n; stick.dataset.s = String(n + 1); stick.dataset.b = n >= 4 ? "feat" : "story";
+            steps.forEach((li, i) => {
+                const was = li.classList.contains("is-on");
+                li.classList.toggle("is-on", i === n);
+                clearTimeout(li._t);
+                if (i === n) li.classList.remove("is-out");
+                else if (was) { li.classList.add("is-out"); li._t = setTimeout(() => li.classList.remove("is-out"), 700); }
+            });
+        };
+        setStep(0);
 
         let riseTops = [], bigTop = 0, bigH = 0;
         let tops = { storyTop: 0, storyBottom: 0, closeTop: 0, heroH: 1, openH: 0, heroOnly: 1 };
         const measure = () => {
+            sizeScene();
             const y = window.scrollY;
             tops = {
                 heroH: open ? open.offsetHeight : hero.offsetHeight,
@@ -241,9 +297,9 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 storyTop: story.getBoundingClientRect().top + y,
                 storyBottom: story.getBoundingClientRect().bottom + y,
                 closeTop: close.getBoundingClientRect().top + y,
-                featTop: (feat || story).getBoundingClientRect()[feat ? "top" : "bottom"] + y,
-                featBottom: (feat || story).getBoundingClientRect().bottom + y,
             };
+            sc.y0 = tops.storyTop - sc.bar; sc.y1 = sc.y0 + 8 * sc.S + sc.T; sc.turnY = sc.y0 + 4 * sc.S + sc.T / 2;
+            fitRide();
             // Positions of the reveal elements, read once here so the scroll loop never touches layout.
             riseTops = rises.map((el) => el.getBoundingClientRect().top + y);
             if (bigEl) { const r = bigEl.getBoundingClientRect(); bigTop = r.top + y; bigH = r.height; }
@@ -266,21 +322,6 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             dusk.style.opacity = s.dusk;
             night.style.opacity = s.night;
             dawn.style.opacity = s.dawn;
-            {
-                const mid = y + vh * 0.5, { storyTop: st, featTop: ft, hzTop: zt } = tops;
-                const r = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
-                const p = y / Math.max(1, root.scrollHeight - vh);
-                const a = [
-                    1 - r(mid, st - vh * 0.4, st + vh * 0.4),
-                    r(mid, st - vh * 0.2, st + vh * 0.6) * (1 - r(mid, ft - vh * 0.2, ft + vh * 0.6)),
-                    r(mid, ft - vh * 0.2, ft + vh * 0.6) * (1 - r(mid, zt - vh * 0.2, zt + vh * 0.5)),
-                    r(mid, zt - vh * 0.2, zt + vh * 0.8),
-                ];
-                glows.forEach((g, i) => {
-                    g.style.opacity = a[i].toFixed(3);
-                    if (a[i] > 0.005) g.style.transform = `translate3d(${(Math.sin(p * 7 + i * 1.7) * 22 + (i % 2 ? 30 : -30)).toFixed(1)}vw,${(((p * 60 + i * 18) % 90) - 20).toFixed(1)}vh,0)`;
-                });
-            }
             const sunY = (0.22 + s.set * 1.0 - s.rise * 0.75) * vh;
             sun.style.transform = `translate3d(${(vh * 0.12 * (1 - s.set)).toFixed(1)}px,${sunY.toFixed(1)}px,0)`;
             sun.style.opacity = (1 - s.set * 0.9 + s.rise * 0.8).toFixed(3);
@@ -307,67 +348,44 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 // js/homeTop.js moves the photo and the headline (framing as the page moves on).
             }
             {
-                const small = window.innerWidth <= 760, top = barH();
-                const chipsH = 44, featH = tops.featBottom - tops.featTop;
-                // Room left for the phone once the caption, the tabs and the device edge are counted.
-                const availH = small ? vh - top - 198 - 70 - chipsH - 36 : vh - top - 116 - 14 - chipsH - 44;
-                const pw = Math.max(110, Math.min(small ? 270 : 300, (availH * 440) / 928));
-                if (Math.abs((phone._pw || 0) - pw) > 0.5) { phone._pw = pw; phone.style.setProperty("--pw", pw.toFixed(1) + "px"); }
-                const fade = phoneFade({ scrollY: y, vh, storyTop: tops.storyTop, featTop: tops.featTop, featH });
+                // The scene: where we are in it (offset from the pin), which step, how far through its recording.
+                const sa = sceneAt({ offset: y - sc.y0, stepPx: sc.S, turnPx: sc.T });
+                const fade = phoneSceneFade({ scrollY: y, vh, y0: sc.y0, y1: sc.y1 });
                 const vis = fade.inn * (1 - fade.out);
-                // On a phone, step the phone aside while the next section's heading scrolls up under it.
-                let clear = 1;
-                if (small && tops.featTop) {
-                    const d = tops.featTop - y, rideTop = barH() + 198;
-                    if (d > rideTop - 140 && d < vh) clear = d >= rideTop - 60 ? Math.min(1, Math.max(0, (d - (vh - 80)) / 80)) : Math.min(1, Math.max(0, (rideTop - 60 - d) / 80));
+                ride.style.opacity = vis.toFixed(3);
+                ride.style.visibility = vis > 0.01 ? "visible" : "hidden";
+                ride.style.transform = `translate3d(0,${((1 - fade.inn) * 90 - fade.lift).toFixed(1)}px,0)`;
+                // The one deliberate move: the phone turns while the story hands over to "After the session".
+                const tu = sa.turn > 0 && sa.turn < 1 ? Math.sin(Math.PI * sa.turn) : 0;
+                if (phone._tu !== tu) {
+                    phone._tu = tu;
+                    phone.style.transform = tu ? `perspective(1400px) rotateY(${(-28 * tu).toFixed(2)}deg) scale(${(1 - 0.05 * tu).toFixed(3)})` : "";
+                    glare.style.opacity = (0.5 + tu * 0.5).toFixed(2);
                 }
-                ride.style.opacity = (vis * clear).toFixed(3);
-                ride.style.visibility = vis * clear > 0.01 ? "visible" : "hidden";
-                ride.style.transform = small
-                    ? `translate3d(0,${((1 - fade.inn) * 60 + fade.out * 60).toFixed(1)}px,0)`
-                    : `translate3d(${((1 - fade.inn) * 90 + fade.out * 90).toFixed(1)}px,0,0)`;
-                // The phone floats and tilts a little as you scroll, like something held in the hand.
-                if (vis > 0.01) phone.style.transform = `perspective(1300px) rotateY(${(Math.sin(y / 600) * 4).toFixed(2)}deg) translateY(${(Math.sin(y / 180) * 5).toFixed(1)}px)`;
-                if (manual && !manualActive(y - manualAt, vh)) manual = null;
-                const sp = Math.min(1, Math.max(0, (y - tops.storyTop) / Math.max(1, tops.storyBottom - tops.storyTop - vh)));
-                const fp = Math.min(1, Math.max(0, (y - tops.featTop) / Math.max(1, featH - vh)));
-                const inFeat = !!feat && y + vh * 0.5 >= tops.featTop;
-                if (manual && FEATURE_CLIPS.includes(manual) !== inFeat) manual = null;
-                const c = inFeat ? featureClipAt(fp) : storyClipAt(sp);
+                if (sa.step !== curStep) setStep(sa.step);
+                if (segs.length) {
+                    const key = sa.step + ":" + Math.round(sa.frac * 40);
+                    if (key !== barKey) {
+                        barKey = key;
+                        segs.forEach((sg, i) => { sg.style.width = (i < sa.step ? 100 : i === sa.step ? Math.max(6, sa.frac * 100) : 0).toFixed(0) + "%"; sg.parentNode.className = i < sa.step ? "is-done" : i === sa.step ? "is-cur" : ""; });
+                    }
+                }
                 // The coach's note slides onto the screen as "I confirm it" opens.
-                const pushOn = !manual && c.id === "booked" && c.frac < 0.55;
+                const pushOn = sa.id === "booked" && sa.frac < 0.55;
                 if (push._on !== pushOn) { push._on = pushOn; push.classList.toggle("is-on", pushOn); }
-                if (manual) { showClip(manual); want = manualFrac(y - manualAt, vh); }
-                else { showClip(c.id); want = c.frac; }
-                if (feat && featTitle) {
-                    const fs = featureStep(fp), fid = manual && inFeat ? manual : FEATURE_CLIPS[fs];
-                    featSegs.forEach((sg, i) => { sg.style.width = (i < fs ? 100 : i === fs ? Math.max(6, (fp * FEATURE_CLIPS.length - fs) * 100) : 0) + "%"; });
-                    if (fid !== featShown) {
-                        featShown = fid; featTitle.textContent = CLIPS[fid][1]; featText.textContent = CLIPS[fid][2];
-                        featBox.classList.remove("is-swap"); void featBox.offsetWidth; featBox.classList.add("is-swap");
-                    }
+                showClip(sa.id); want = sa.frac;
+                if (chat._id !== sa.id) {
+                    chat._id = sa.id;
+                    chat.innerHTML = CHAT[sa.id].map(([who, name, text]) => `<div class="sbh-msg ${who}"><small>${name}</small>${text}</div>`).join("");
+                    void chat.offsetWidth;
                 }
-                {
-                    const cid = manual || c.id, cf = manual ? want : c.frac;
-                    if (chat._id !== cid) {
-                        chat._id = cid;
-                        chat.innerHTML = CHAT[cid].map(([who, name, text]) => `<div class="sbh-msg ${who}"><small>${name}</small>${text}<u></u><u></u><u></u><u></u><u></u><u></u></div>`).join("");
-                    }
-                    [0, 1].forEach((i) => {
-                        const el = chat.children[i], on = bubbleOn(i, cf, cid);
-                        if (!el || el._on === on) return;
-                        el._on = on;
-                        if (on) { el.classList.remove("pop"); el.classList.add("in"); }
-                        else if (el.classList.contains("in")) { el.classList.remove("in"); el.classList.add("pop"); splash(el.getBoundingClientRect()); setTimeout(() => el.classList.remove("pop"), 300); }
-                    });
-                }
+                [0, 1].forEach((i) => {
+                    const el = chat.children[i], on = vis > 0.5 && bubbleOn(i, sa.frac, sa.id);
+                    if (!el || el._on === on) return;
+                    el._on = on; el.classList.toggle("in", on);
+                });
                 kick();
             }
-            // The pitch steps back while there is a paragraph to read (your coach, two ways to train).
-            const quiet = y > tops.heroH * 0.55 && y < tops.storyTop - vh * 0.45;
-            if (quiet !== calm) { calm = quiet; pitch.classList.toggle("is-calm", quiet); }
-            const step = parseInt(stick?.dataset.s, 10) || 1;
-            if (numeral && numeral.textContent !== String(step)) numeral.textContent = step;
             if (hz && cards) cards.style.transform = `translate3d(${(-sidewaysProgress(tops.hzTop - y - barH(), hzMax) * hzMax).toFixed(1)}px,0,0)`;
             // The coach sentence is revealed by js/homeTop.js (always readable); nothing dims the words here.
             // The toolbar slides away on the way down and comes back on the way up. It stays while the menu is open or focused.
@@ -381,23 +399,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 const past = y > tops.heroH * 0.9;
                 if (past !== navPast) { navPast = past; navBar.classList.toggle("is-past", past); }
             }
-            const run = runProgress({ scrollY: y, vh, heroH: tops.heroH, closeTop: tops.closeTop });
-            if (passXY && Math.abs(run - lastRun) > 0.0008) {
-                lastRun = run;
-                const ps = passAt(run), q = passXY[ps.index], e = 1 - (1 - ps.t) * (1 - ps.t), a = 1 - e;
-                if (ps.index !== lastPass) {
-                    lastPass = ps.index;
-                    passEls.forEach((el, i) => el.classList.toggle("is-done", i < ps.index));
-                    Object.values(dotEls).forEach((c) => c.classList.remove("is-on"));
-                    [ps.from, ps.to].forEach((k) => dotEls[k]?.classList.add("is-on"));
-                    liveEl.setAttribute("d", `M${q[0].toFixed(1)} ${q[1].toFixed(1)}Q${q[2].toFixed(1)} ${q[3].toFixed(1)} ${q[4].toFixed(1)} ${q[5].toFixed(1)}`);
-                }
-                golEl?.classList.toggle("is-on", run * PASS_COUNT >= PASS_COUNT - 0.2);
-                liveEl.style.strokeDashoffset = (1 - e).toFixed(3);
-                const bx = a * a * q[0] + 2 * a * e * q[2] + e * e * q[4], by = a * a * q[1] + 2 * a * e * q[3] + e * e * q[5];
-                ballEl.setAttribute("cx", bx.toFixed(1)); ballEl.setAttribute("cy", by.toFixed(1));
-                haloEl.setAttribute("cx", bx.toFixed(1)); haloEl.setAttribute("cy", by.toFixed(1));
-            }
+            { const st = ballStage({ scrollY: y, vh, turnY: sc.turnY, closeTop: tops.closeTop }); if (st !== ballTo) sendBall(st); }
             rises.forEach((el, i) => {
                 const t = Math.min(1, Math.max(0, (vh - (riseTops[i] - y)) / (vh * 0.55)));
                 const e = (t * t * (3 - 2 * t)).toFixed(2);
@@ -406,6 +408,26 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
         };
         const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
         const remeasure = () => { measure(); layoutRoute(); queue(); };
+
+        // "Coach a team?" and the cream close each get one entrance, the first time they come into view (never replayed).
+        {
+            const coachBlock = document.querySelector(".sbt-wide"), h2 = close.querySelector("h2");
+            if (h2) {
+                const lines = [...h2.childNodes].map((n) => (n.nodeType === 3 ? n.textContent.trim() : n.textContent.trim())).filter(Boolean);
+                h2.setAttribute("aria-label", lines.join(" "));
+                h2.replaceChildren(...lines.map((t, i) => {
+                    const ln = document.createElement("em"), inner = document.createElement("em");
+                    ln.className = "sbh-ln"; ln.setAttribute("aria-hidden", "true"); inner.textContent = t; ln.append(inner); return ln;
+                }));
+            }
+            if ("IntersectionObserver" in window) {
+                const io = new IntersectionObserver((es) => es.forEach((e) => {
+                    if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+                }), { rootMargin: "0px 0px 22% 0px" });
+                [coachBlock, close].filter(Boolean).forEach((t) => io.observe(t));
+                root.classList.add("sbh-ent");
+            }
+        }
 
         measure(); layoutRoute(); update();
         addEventListener("scroll", queue, { passive: true });

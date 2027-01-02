@@ -155,3 +155,53 @@ export function bubbleOn(index, frac, id) {
     if (id === "practice") return index === 0 ? f > 0.06 && f < 0.42 : f > 0.86 && f < 0.98; // keep clear of "Week complete"
     return index === 0 ? f > 0.08 && f < 0.9 : f > 0.4 && f < 0.92;
 }
+
+/* ==========================================
+   One continuous scene (2027-01-02): the phone arrives once, stays through all eight steps
+   (four for booking, four for after the session) and leaves once. Pure helpers below.
+========================================== */
+
+/* Where a recording starts: the family page opens on a near-black frame, so it begins at the first frame with content. */
+export const CLIP_START = { family: 3 };
+/* The still shown while a recording loads: the family page's own poster is its dark first frame, so it uses a frame from where it starts. */
+export const clipPoster = (id) => (id === "family" ? "videos/tour/family-start.webp" : `videos/tour/${id}.webp`);
+export function clipTime(id, frac, duration) {
+    const d = num(duration), s = Math.min(CLIP_START[id] || 0, d * 0.5);
+    return s + clamp(frac) * (d - s);
+}
+
+/* The pinned scene, by how far the visitor has scrolled into it (offset, px):
+   four booking steps (stepPx each), one turn of the phone (turnPx), four "after the session" steps.
+   The caption and recording change halfway through the turn. */
+export const SCENE_IDS = CLIP_ORDER;
+export function sceneAt({ offset, stepPx, turnPx }) {
+    const S = Math.max(1, num(stepPx)), T = Math.max(1, num(turnPx)), o = Math.max(0, num(offset));
+    const story = S * 4;
+    if (o < story) { const s = Math.floor(o / S); return { step: s, id: SCENE_IDS[s], frac: clamp((o - s * S) / S), turn: 0, block: "story" }; }
+    if (o < story + T) {
+        const t = (o - story) / T;
+        return t < 0.5 ? { step: 3, id: "change", frac: 1, turn: t, block: "story" } : { step: 4, id: "report", frac: 0, turn: t, block: "feat" };
+    }
+    const f = o - story - T, s = Math.min(3, Math.floor(f / S));
+    return { step: 4 + s, id: SCENE_IDS[4 + s], frac: clamp((f - s * S) / S), turn: 1, block: "feat" };
+}
+/* The length of the scene's scroll, for the two parts. */
+export const sceneLength = (stepPx, turnPx) => 8 * num(stepPx) + num(turnPx);
+/* Scroll offset (from the scene's start) where a step begins, so a tapped tab can take the visitor there. */
+export function stepOffset(step, stepPx, turnPx) {
+    const s = Math.min(7, Math.max(0, Math.round(num(step))));
+    return s < 4 ? s * num(stepPx) : 4 * num(stepPx) + num(turnPx) + (s - 4) * num(stepPx);
+}
+
+/* The phone arrives before the scene pins (y0) and leaves as it lets go (y1), moving with the page: in 0..1, out 0..1. */
+export function phoneSceneFade({ scrollY, vh, y0, y1 }) {
+    const y = num(scrollY), v = Math.max(1, num(vh));
+    return { inn: ramp(y, num(y0) - v * 0.4, num(y0) + v * 0.02), out: ramp(y, num(y1) + v * 0.6, num(y1) + v * 0.95), lift: Math.max(0, y - num(y1)) };
+}
+
+/* The ball moves only at two moments: one pass when the scene turns (stage 1), and into the goal as the cream close arrives (stage 2). */
+export function ballStage({ scrollY, vh, turnY, closeTop }) {
+    const y = num(scrollY), v = Math.max(1, num(vh));
+    if (y + v * 0.5 < num(turnY)) return 0;
+    return num(closeTop) - y < v * 1.25 && num(closeTop) > 0 ? 2 : 1;
+}
