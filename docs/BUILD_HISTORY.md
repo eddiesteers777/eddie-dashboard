@@ -1194,3 +1194,7 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 
 - Top layout (Eddie: "that text still does not fit the way it is presented"): the date is a small gold mono label above; the greeting is two lines, "Good Morning," small and the name big under it (`::first-line`, the `<br>` from `js/app.js` kept on phones too).
 - Less at the top (Eddie: "should all that text be at the top?"): the generic line "Here's your day. Your plan, sessions and check-ins all live here." is hidden on the evergreen Today (`isFillerHeroLine` in `js/todayLayout.js`, class `is-filler` set in `js/app.js`, cleared in `js/todayClient.js`; `tests/todayLayout.test.mjs`). A line with news still shows: plan names, a race countdown, a pending or archived account message. The date stays.
+
+## 2027-01-02: current iPhone steps on Get the App (branch claude/install-iphone-steps, draft, not merged)
+- `install.html`: the iPhone guide taught Share in Safari's bottom toolbar first. iOS 27 puts Share behind the three lines left of the address, iOS 26 behind ••• on the right; then View More, Add to Home Screen, Add. Still three steps; step 1 draws both address bars. A visible Share button (other Safari layouts, older iOS, iPad) is covered in the tip.
+- Sources: addtohome.com (tested on iOS 27 and 26.5) and written reports from other web apps. Not checked on a real iPhone; Apple's own guide couldn't be read from here.

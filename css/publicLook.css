@@ -25,6 +25,9 @@ html.pl-on .pub-cta-band::before{content:"";position:absolute;left:clamp(24px,4v
 html.pl-on .pub-cta-band::after{content:"";position:absolute;right:-80px;top:-80px;width:320px;height:320px;background:radial-gradient(closest-side,rgba(226,170,110,.28),transparent)}
 html.pl-on .pub-cta-band h2{letter-spacing:.01em}
 html.pl-on .pub-card,html.pl-on .pub-package{border-radius:20px!important;border-top:1px solid rgba(214,185,142,.5)!important;box-shadow:inset 0 1px 0 rgba(255,240,210,.22),0 24px 44px -26px #000;background:linear-gradient(160deg,rgba(40,56,44,.5),rgba(22,15,8,.5))!important}
+/* The cards are boxed in this look, so the open-grid rules in public.css (no side padding, no gap) don't apply. */
+html.pl-on .pub-grid{gap:16px}
+html.pl-on .pub-grid .pub-card{padding:26px 22px 28px}
 html.pl-on .pub-card-icon{background:rgba(214,185,142,.16)!important;border:1px solid rgba(214,185,142,.4)!important;border-radius:12px!important}
 html.pl-on .pub-footer{background:linear-gradient(180deg,rgba(15,12,8,.82),rgba(10,7,4,.92))!important;border-top:1px solid rgba(214,185,142,.35)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 
