@@ -108,6 +108,7 @@ For UI work, apply the installed Frontend Design skill and Vercel Web Design Gui
 ## Gotchas we've already hit (don't repeat them)
 
 - **`data-requires` and `hidden` don't mix on one element.** The nav pass sets `hidden` from the capability, so a section that hides itself for "nothing to show" gets unhidden as an empty box. Use its own class (`rd-none`) or let `js/todayLayout.js`'s `sb-off` handle the capability.
+- **Today sizes every `<canvas>` to a chart.** `index.html` loads `css/analytics.css`, whose `canvas{ width:100% !important; height:260px !important }` squashed the run-complete scene (2027-01-02). A new canvas that can open on Today needs its own size with `!important`, and a full-screen moment is tested on the real app pages that open it, not on a bare page.
 - **`[hidden]` vs CSS `display`:** any class that sets `display` beats `[hidden]`. Every page scope has a blanket override (`.clients-page [hidden]{display:none!important}`); add one in new CSS.
 - **Flex rows with wrapping text:** `align-items:flex-start`, or buttons float to the middle. `flex:1` overrides `width:100%`; use `flex:0 0 100%` to force a row.
 - **Reload loop:** comparing Firestore data with plain `JSON.stringify` reloads forever (key order). Use `stableStringify` in `js/coachAccess.js`.

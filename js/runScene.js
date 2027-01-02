@@ -205,7 +205,7 @@ export function createRunScene({ layer, slot, miles = 0, palette, still = false,
         cv.width = Math.round(sw * Math.min(2.5, dpr)); cv.height = Math.round(sh * Math.min(2.5, dpr));
         if (globe) {
             globe.resize(sw, sh, Math.min(2, dpr));
-            gb.style.webkitMaskImage = gb.style.maskImage = `linear-gradient(rgba(0,0,0,.10),rgba(0,0,0,.16) ${low - 6}px,#000 ${low + 64}px,#000 78%,rgba(0,0,0,.35))`;
+            gb.style.webkitMaskImage = gb.style.maskImage = `linear-gradient(transparent,rgba(0,0,0,.14) 56px,rgba(0,0,0,.16) ${low - 6}px,#000 ${low + 64}px,#000 78%,rgba(0,0,0,.35))`;
         }
     }
 
