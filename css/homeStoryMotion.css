@@ -1,0 +1,104 @@
+/* ==========================================
+   Home: one continuous scene (2027-01-02, motion mockup)
+   "How booking works" and "After the session" are one pinned panel: the phone arrives once, stays through
+   eight steps and leaves once. Captions change with a masked line; the page background is a still drawing.
+   Only transform, opacity and clip-path move. Everything here is behind classes js/homeSky.js adds.
+========================================== */
+
+/* ---- The captions: eight, stacked in one place, one at a time ---- */
+.sbh-story.is-live.is-scene .sbh-steps { display: grid; }
+.sbh-story.is-live.is-scene .sbh-step { grid-area: 1 / 1; display: block; visibility: hidden; animation: none; }
+.sbh-story.is-live.is-scene .sbh-step.is-on, .sbh-story.is-live.is-scene .sbh-step.is-out { visibility: visible; animation: none; }
+.sbh-ln { display: block; overflow: hidden; padding: .08em 0 .16em; margin: -.08em 0 -.16em; }
+.sbh-ln > span { display: block; transform: translateY(112%); transition: transform .62s cubic-bezier(.2, .7, .2, 1); }
+.sbh-step.is-on .sbh-ln > span { transform: none; transition-delay: .1s; }
+.sbh-step.is-out .sbh-ln > span { transform: translateY(-112%); transition-duration: .4s; transition-delay: 0s; }
+.sbh-story.is-scene .sbh-step p, .sbh-story.is-scene .sbh-step .sbh-chip { opacity: 0; transform: translateY(10px); transition: opacity .4s ease, transform .55s cubic-bezier(.2, .7, .2, 1); }
+.sbh-story.is-scene .sbh-step.is-on p, .sbh-story.is-scene .sbh-step.is-on .sbh-chip { opacity: 1; transform: none; transition-delay: .26s; }
+.sbh-story.is-scene .sbh-step .sbh-ln + p { margin-top: 14px; }
+.sbh-story.is-scene .sbh-step > h3 + p { margin-top: 14px; }
+.sbh-story.is-scene .sbh-step p { color: var(--text); font-size: 17px; }
+
+/* The small label above: swaps when the scene turns */
+.sbh-story.is-scene .sbh-story-lab { display: grid; overflow: hidden; padding-block: 3px; }
+.sbh-lab { grid-area: 1 / 1; display: block; transition: transform .6s cubic-bezier(.2, .7, .2, 1), opacity .4s ease; }
+.sbh-lab-b { transform: translateY(70%); opacity: 0; }
+.sbh-stick[data-b="feat"] .sbh-lab-a { transform: translateY(-70%); opacity: 0; }
+.sbh-stick[data-b="feat"] .sbh-lab-b { transform: none; opacity: 1; }
+.sbh-lbr { display: block; }
+
+/* The step bar: eight segments, one for each step */
+.sbh-story.is-scene .sbh-bar { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.sbh-story.is-scene .sbh-bar i { transition: none; }
+
+/* ---- The phone: as large as the screen allows ---- */
+.sbh-ride { top: calc(var(--sbh-bar, 64px) + 24px); height: calc(100svh - var(--sbh-bar, 64px) - 24px - 14px); }
+.sbh-dev { will-change: transform; }
+.sbh-glare { opacity: .5; }
+.sbh-pv.is-swap { animation-duration: .35s; }
+
+/* The messages: no water, no wobble. Each fades and settles into place. */
+.sbh-msg { opacity: 0; scale: 1; translate: 0 10px; transform-origin: 50% 100%; animation: none !important;
+    transition: opacity .35s ease, translate .55s cubic-bezier(.2, .7, .2, 1);
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sbh-msg.in { opacity: 1; translate: 0 0; }
+.sbh-msg.pop { opacity: 0; }
+.sbh-msg::after { display: none; }
+.sbh-msg.coach { background: radial-gradient(120% 90% at 50% 0%, rgba(34, 26, 16, .9), rgba(24, 18, 11, .94) 70%); }
+.sbh-msg.me { background: radial-gradient(120% 90% at 50% 0%, rgba(226, 200, 160, .96), rgba(196, 166, 122, .94) 70%); }
+.sbh-push { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(26, 17, 9, .86); }
+
+/* ---- The background: a still, quiet drawing; the ball moves twice ---- */
+.sbh-pitch .sbh-pitch-lines { stroke: rgba(242, 226, 196, .2); }
+.sbh-pitch .sbh-pitch-stripes { fill: rgba(242, 226, 196, .03); }
+.sbh-pitch .sbh-pass { stroke-dasharray: 1 1; stroke-dashoffset: 1; stroke-width: 1.6; opacity: .5; transition: none; }
+.sbh-pitch .sbh-player { fill: color-mix(in srgb, var(--sage) 22%, transparent); }
+.sbh-pitch > * { transition: none; }
+.sbh-pitch .sbh-gol { transition: opacity .8s ease; }
+
+/* ---- One confident entrance each: "Coach a team?" and the cream close. Hidden only under html.sbh-ent, which the script adds. ---- */
+html.sbh-ent .sbt-wide .sbt-shot { clip-path: inset(0 0 14% 0 round 14px); opacity: 0; transform: translateY(30px); }
+html.sbh-ent .sbt-wide .sbt-shot img { transform: scale(1.1); }
+html.sbh-ent .sbt-wide figcaption > *, html.sbh-ent .sbt-wide .sbt-also { opacity: 0; transform: translateY(22px); }
+html.sbh-ent .sbt-wide.is-in .sbt-shot { clip-path: inset(0 0 0 0 round 14px); opacity: 1; transform: none; transition: clip-path .8s cubic-bezier(.2, .7, .2, 1), opacity .5s ease, transform .8s cubic-bezier(.2, .7, .2, 1); }
+html.sbh-ent .sbt-wide.is-in .sbt-shot img { transform: none; transition: transform 1.1s cubic-bezier(.2, .7, .2, 1); }
+html.sbh-ent .sbt-wide.is-in figcaption > *, html.sbh-ent .sbt-wide.is-in .sbt-also { opacity: 1; transform: none; transition: opacity .5s ease, transform .65s cubic-bezier(.2, .7, .2, 1); }
+html.sbh-ent .sbt-wide.is-in figcaption > :nth-child(1) { transition-delay: .3s; }
+html.sbh-ent .sbt-wide.is-in figcaption > :nth-child(2) { transition-delay: .4s; }
+html.sbh-ent .sbt-wide.is-in figcaption > :nth-child(3) { transition-delay: .5s; }
+html.sbh-ent .sbt-wide.is-in .sbt-also { transition-delay: .6s; }
+
+.sbh-close h2 .sbh-ln { font-style: normal; }
+.sbh-close h2 .sbh-ln > em { display: block; font-style: normal; }
+html.sbh-ent .sbh-close .sbh-ln > em { transform: translateY(112%); }
+html.sbh-ent .sbh-close.is-in .sbh-ln > em { transform: none; transition: transform .8s cubic-bezier(.2, .7, .2, 1); }
+html.sbh-ent .sbh-close.is-in .sbh-ln + .sbh-ln > em { transition-delay: .12s; }
+html.sbh-ent .sbh-close .sbh-close-end > * { opacity: 0; transform: translateY(20px); }
+html.sbh-ent .sbh-close.is-in .sbh-close-end > * { opacity: 1; transform: none; transition: opacity .5s ease, transform .65s cubic-bezier(.2, .7, .2, 1); }
+html.sbh-ent .sbh-close.is-in .sbh-close-end > :nth-child(1) { transition-delay: .35s; }
+html.sbh-ent .sbh-close.is-in .sbh-close-end > :nth-child(2) { transition-delay: .45s; }
+html.sbh-ent .sbh-close.is-in .sbh-close-end > :nth-child(3) { transition-delay: .55s; }
+
+/* ---- Phones ---- */
+@media (max-width: 760px) {
+    .sbh-ride { top: var(--sbh-bar, 64px); height: calc(100svh - var(--sbh-bar, 64px)); left: 0; right: 0; justify-content: flex-start; gap: 0; }
+    .sbh-dev { margin-top: var(--ptop, 112px); }
+    .sbh-chips { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; max-width: calc(100vw - 24px); }
+    .sbh-chips button { min-width: 44px; white-space: nowrap; padding: 0 9px; font-size: 12px; }
+    .sbh-pex { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; }
+    .sbh-chat { position: absolute; left: 50%; right: auto; top: auto; bottom: var(--cb, 80px); translate: -50% 0; width: min(92vw, 380px); gap: 6px; }
+    .sbh-msg { font-size: 12.5px; padding: 8px 15px 10px; max-width: 72%; }
+    html.sbh-ride-on .sbh-story.is-live.is-scene .sbh-bar { top: 16px; left: 20px; right: 20px; }
+    html.sbh-ride-on .sbh-story.is-live.is-scene .sbh-story-lab { position: absolute; top: 44px; left: 20px; right: 20px; width: auto; height: auto; clip: auto; overflow: hidden; white-space: nowrap; margin: 0; text-align: left; font-size: 10.5px; }
+    html.sbh-ride-on .sbh-story.is-live.is-scene .sbh-steps { top: 64px; left: 20px; right: 20px; width: auto; }
+    .sbh-story.is-live.is-scene .sbh-step h3 { font-size: 32px; }
+    .sbh-lbr { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sbh-ln > span, .sbh-lab, .sbh-msg { transition: none; }
+}
+.sbh-close h2 .sbh-ln + .sbh-ln { color: var(--forest); opacity: .78; }
+
+/* No stretch of bare pitch between the scene and "Coach a team?" */
+html.sbh-sky-on .sbt-wide { padding-top: 12px; }
+@media (min-width: 761px) { html.sbh-sky-on .sbt-wide { padding-top: 24px; } }
