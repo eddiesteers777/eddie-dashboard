@@ -15,9 +15,8 @@
 import { WEEKS, getAdjustedWeekDays, PACES, weekStart } from "./marathonData.js";
 import { planDayFromMarathon, marathonTitle } from "./marathonCoros.js";
 import { kindOfDay } from "./readiness.js";
-import { allRuns, fetchLaps, laps } from "./trendsData.js";
-import { registerShare, registerRunShare, registerCard } from "./executionShare.js";
-import { runCardModel } from "./runCard.js";
+import { allRuns, fetchLaps } from "./trendsData.js";
+import { registerRun } from "./executionShare.js";
 
 import {
     FEATURED_KEY,
@@ -252,24 +251,9 @@ const dayWords = function (date) {
 };
 
 function shareFeatured(item) {
-    // One rule with Train and Analytics (js/runCard.js): rep by rep against the
-    // plan when it has targets and the laps are in, else the run's splits, else
-    // the plain run card.
-    const entry = item.run.labelId ? laps()[item.run.labelId] : null;
-    const sessionId = item.run.labelId ? "c:" + item.run.labelId : item.run.key ? "s:" + item.run.key : null;
-    const meta = {
-        date: item.date,
-        name: item.title,
-        category: item.category,
-        plannedMiles: item.plannedMiles,
-        runMeters: item.run.distance,
-        runSec: item.run.duration,
-        sessionId
-    };
-    const card = runCardModel({ run: item.run, workout: item.planDay?.workout, entry, id: item.legacyId || item.id, meta });
-    if (card.kind === "execution") return registerShare(card.x, meta);
-    if (card.kind === "splits") return registerCard("splits|" + item.id, card.model, { date: item.date, sessionId });
-    return registerRunShare(item.run, { id: item.id, ...meta }) || null;
+    // The same picture as every other Share button (js/runShare.js).
+    const own = item.run.labelId ? "c:" + item.run.labelId : item.run.key ? "s:" + item.run.key : null;
+    return registerRun("run|" + (own || item.id), { run: item.run, date: item.date, name: item.title, workout: item.planDay?.workout, sessionId: own });
 }
 
 

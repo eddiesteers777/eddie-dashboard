@@ -1,5 +1,5 @@
 /* ==========================================
-   Southbound — the simple run graphic (Share workout, in a run's ⋮ menu)
+   Southbound — the simple run graphic (every Share button for a run)
 
    One black 4:5 picture with no logo (Eddie, 2027-01-02): the workout, the
    target, each rep as a dot against the target band with its minus / plus,
@@ -213,7 +213,7 @@ export async function drawRunGraphic(canvas, model) {
     }
 
     const fy = H - 252;
-    line(PAD, W - PAD, fy);
+    if (model.strip.length) line(PAD, W - PAD, fy);
     model.strip.forEach((s, i) => {
         const x = PAD + i * (inner / Math.max(3, model.strip.length));
         text(s.k, x, fy + 50, mono(600, 22), C.mute);

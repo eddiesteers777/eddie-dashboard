@@ -1,12 +1,16 @@
 /* ==========================================
-   Southbound — Share workout, from a run's ⋮ menu
+   Southbound — share a run as the simple picture (js/runGraphic.js)
 
+   Every Share button for a run comes here, so one run always makes the same
+   picture: the ⋮ menu (Today, My Plan), Train's Recent Workouts, Featured
+   Runs, Analytics' key workouts, the workout page, the "Run saved" toast.
+
+   sharePicture({ run, date, name, workout, sessionId })  opens the dialog.
+       run: { labelId?, source?, distance (m), duration (s) }. The plan to
+       hold the laps against: the one COROS ran, else `workout`.
    findRun(item)      the day's COROS run already on this device, or null
    checkForRun(item)  asks COROS for it (a run finished a moment ago)
-   shareRun(item)     opens the share dialog with the simple graphic
-                      (js/runGraphic.js). The plan to hold the laps against:
-                      the one COROS ran, else the plan day's own steps.
-   item: js/weekModel.js
+   shareRun(item)     sharePicture for a week item (js/weekModel.js)
 ========================================== */
 
 import { corosRunOn, lapEntry, ensureLaps } from "./planLaps.js";
@@ -24,18 +28,22 @@ export async function checkForRun(item) {
 
 const within = (ms, promise, fallback) => Promise.race([promise, new Promise(resolve => setTimeout(resolve, ms, fallback))]);
 
-async function modelFor(item, run) {
-    const date = item.source.date;
-    const planned = within(12000, import("./corosPlanDay.js").then(m => m.corosPlanOn(date)), []).catch(() => []);
-    if (!lapEntry(run)) await within(12000, ensureLaps([{ date, run }], { max: 1 }), false).catch(() => false);
-    const base = { run, entry: lapEntry(run), date, name: item.detail || item.title };
+async function pictureModel({ run, date, name = "", workout = null }) {
+    const watch = run?.labelId && run.source !== "strava";   // only COROS runs have laps here
+    const planned = watch ? within(12000, import("./corosPlanDay.js").then(m => m.corosPlanOn(date)), []).catch(() => []) : [];
+    if (watch && !lapEntry(run)) await within(12000, ensureLaps([{ date, run }], { max: 1 }), false).catch(() => false);
+    const base = { run, entry: watch ? lapEntry(run) : null, date, name };
     for (const p of await planned) {
-        const model = runGraphicModel({ ...base, workout: p.workout, name: p.name || base.name, fromWatch: true });
+        const model = runGraphicModel({ ...base, workout: p.workout, name: p.name || name, fromWatch: true });
         if (model.mode === "reps" && hasTargets(p.workout)) return model;
     }
-    return runGraphicModel({ ...base, workout: hasTargets(item.workout) ? item.workout : null });
+    return runGraphicModel({ ...base, workout: hasTargets(workout) ? workout : null });
+}
+
+export function sharePicture({ sessionId = null, ...about }) {
+    return openCardDialog(pictureModel(about), { date: about.date, sessionId: sessionId || (about.run?.labelId ? `c:${about.run.labelId}` : null) });
 }
 
 export function shareRun(item, run = findRun(item)) {
-    return openCardDialog(modelFor(item, run), { date: item.source.date, sessionId: `c:${run.labelId}` });
+    return sharePicture({ run, date: item.source.date, name: item.detail || item.title, workout: item.workout });
 }

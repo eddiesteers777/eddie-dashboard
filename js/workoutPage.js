@@ -419,16 +419,16 @@ async function mountExecution() {
     }
     // No targets to check (a long or easy run): its splits, mile by mile.
     if (!structured) {
-        const { splitsCardModel, registerCard } = await import("./executionShare.js");
+        const { splitsCardModel, registerRun } = await import("./executionShare.js");
         const model = splitsCardModel(entry, { date, name: title(), runMeters: run.distance, runSec: run.duration, avgHr: run.avgHr, category: state.day.type === "long" ? "long_run" : null });
         if (!model) { show(`${head}<p class="clients-card-note">COROS has no laps for this run.</p>`); return; }
-        const key = registerCard(`splits|${programId}|${date}`, model, { date, sessionId: `c:${run.labelId}` });
+        const key = registerRun(`splits|${programId}|${date}`, { run, date, name: title() });
         show(`${head}${splitsHtml(model, { shareKey: key })}<p class="clients-card-note">From your COROS run on this day (${(run.distance / 1609.344).toFixed(1)} mi). Negative = faster than your average.</p>`);
         return;
     }
     const x = reconstructWorkout(state.day.workout, entry, { plannedWorkoutId: `${programId}|${date}`, activityId: `c:${run.labelId}` });
-    const { registerShare } = await import("./executionShare.js");
-    registerShare(x, { date, name: title(), runMeters: run.distance, runSec: run.duration });
+    const { registerRun } = await import("./executionShare.js");
+    registerRun(x.plannedWorkoutId, { run, date, name: title(), workout: state.day.workout });
     show(`${head}${executionHtml(x, { share: true })}<p class="clients-card-note">From your COROS run on this day (${(run.distance / 1609.344).toFixed(1)} mi). Negative = faster than the target.</p>`);
 }
 

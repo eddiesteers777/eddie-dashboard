@@ -1,7 +1,8 @@
 // Which picture a run gets (js/runCard.js) and the splits card (js/executionShare.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runCardModel, hasTargets } from "../js/runCard.js";
+import { hasTargets } from "../js/runCard.js";
+import { runGraphicModel } from "../js/runGraphic.js";
 import { splitRows, splitsCardModel, captionText, cardHeight, MIN_H } from "../js/executionShare.js";
 import { planDayFromMarathon } from "../js/marathonCoros.js";
 import { PACES } from "../js/marathonData.js";
@@ -61,46 +62,34 @@ test("no laps: no splits card", () => {
 const RUN = { labelId: "r1", date: "2026-10-06", distance: 8.02 * MI, duration: 3585, avgHr: 158 };
 const SPEED = planDayFromMarathon({ session: "2mi WU; 5x1mi @ 6:45-6:55; 90s jog; 1mi CD", miles: 8, pace: "Threshold" }, PACES).workout;
 
-test("the one rule: targets + laps = rep by rep; laps alone = splits; nothing = plain", () => {
+test("the one rule: targets + laps = rep by rep; laps alone = the watch's laps; nothing = plain", () => {
     n = 0;
     const laps = [lap(2 * MI, 1008)];
     [410, 411, 409, 409, 397].forEach(s => { laps.push(lap(MI, s, 160)); laps.push(lap(300, 90, 140)); });
     laps.push(lap(MI, 505));
     assert.ok(hasTargets(SPEED));
-    const reps = runCardModel({ run: RUN, workout: SPEED, entry: { laps, kind: "laps" }, meta: { date: RUN.date } });
-    assert.equal(reps.kind, "execution");
-    assert.equal(reps.model.title, "5 × 1 mi");
+    const reps = runGraphicModel({ run: RUN, workout: SPEED, entry: { laps, kind: "laps" }, date: RUN.date });
+    assert.equal(reps.mode, "reps");
+    assert.equal(reps.title, "5 × 1 mi");
+    assert.equal(reps.target.text, "6:45–6:55");
+    assert.deepEqual(reps.rows.map(r => r.delta), ["0 s", "+1 s", "−1 s", "−1 s", "−13 s"]);
     const easy = planDayFromMarathon({ session: "Easy run", miles: 8, pace: "Easy" }, PACES).workout;
     assert.equal(hasTargets(easy), false, "an easy run has nothing to judge laps against");
-    const splits = runCardModel({ run: RUN, workout: easy, entry: { laps: miles([500, 498, 497]) }, meta: { date: RUN.date } });
-    assert.equal(splits.kind, "splits");
-    assert.equal(runCardModel({ run: RUN, workout: SPEED, entry: null, meta: { date: RUN.date } }).kind, "plain", "speed work without laps: the plain card, not an empty rep table");
-    assert.equal(runCardModel({ run: { ...RUN, source: "strava" }, workout: null, entry: { laps: miles([500]) } }).kind, "plain", "Strava runs have no laps of their own");
+    assert.equal(runGraphicModel({ run: RUN, entry: { laps: miles([500, 498, 497]) }, date: RUN.date }).mode, "laps");
+    assert.equal(runGraphicModel({ run: RUN, workout: SPEED, entry: null, date: RUN.date }).mode, "plain", "speed work without laps: no empty rep table");
 });
 
-test("a structured day whose laps match nothing falls back to the splits", () => {
-    n = 0;
-    const r = runCardModel({ run: RUN, workout: { sets: [{ repeat: 4, amount: 400, unit: "m", pace: "5:40-5:50" }] }, entry: { laps: [lap(20, 10)] }, meta: {} });
-    assert.ok(["splits", "plain"].includes(r.kind));
-});
-
-test("watch-workout laps that don't fit the plan show the watch's own laps, with the progression", async () => {
-    const { planDayFromMarathon } = await import("../js/marathonCoros.js");
-    const { PACES } = await import("../js/marathonData.js");
-    const M = 1609.344;
-    const laps = [[6, 8.5], [4, 7.75], [3, 7.4], [4, 7.1], [3, 6.9]].map(([mi, p]) => ({ m: mi * M, s: mi * p * 60, hr: 140 + mi }));
-    const run = { labelId: "x", distance: 20 * M, duration: laps.reduce((t, l) => t + l.s, 0), date: "2026-10-11" };
+test("watch-workout laps that don't fit the plan show the watch's own laps", () => {
+    const laps = [[6, 8.5], [4, 7.75], [3, 7.4], [4, 7.1], [3, 6.9]].map(([mi, p], i) => ({ i: i + 1, m: mi * MI, s: mi * p * 60, hr: 140 + mi }));
+    const run = { labelId: "x", distance: 20 * MI, duration: laps.reduce((t, l) => t + l.s, 0), date: "2026-10-11" };
     // The plan says 13 + 4 + 3; the watch ran a 5-step progression.
     const loose = planDayFromMarathon({ session: "13 easy + 4 @ MP + 3 easy", miles: 20, pace: "MP" }, PACES);
-    const r = runCardModel({ run, workout: loose.workout, entry: { laps, kind: "laps" } });
-    assert.equal(r.kind, "splits");
-    assert.equal(r.model.sets[0].rows.length, 5);
-    assert.match(r.model.sets[0].summary, /^Progression · every lap faster, 8:30 → 6:54\/mi/);
-    assert.deepEqual(r.model.sets[0].rows.slice(1, 4).map(x => x.result), ["4.00 mi", "3.00 mi", "4.00 mi"]);
+    const r = runGraphicModel({ run, workout: loose.workout, entry: { laps, kind: "laps" } });
+    assert.equal(r.mode, "laps");
+    assert.deepEqual(r.rows.map(x => x.value), ["8:30", "7:45", "7:24", "7:06", "6:54"]);
     // A plan written the way it was run still gets rep by rep.
     const exact = planDayFromMarathon({ session: "6mi WU; 4mi @ MP; 3mi easy; 4mi @ MP; 3mi CD", miles: 20, pace: "MP" }, PACES);
-    assert.equal(runCardModel({ run, workout: exact.workout, entry: { laps, kind: "laps" } }).kind, "execution");
-    // Auto mile laps keep the looser rule (they never fit a plan's steps exactly).
+    assert.equal(runGraphicModel({ run, workout: exact.workout, entry: { laps, kind: "laps" } }).mode, "reps");
 });
 
 test("share titles: cleaned, capped, keyed by session or by day", async () => {
