@@ -58,9 +58,15 @@ html[data-sb-force] .eos-today-hero .gr-line{display:none!important}
 html[data-sb-force] .eos-today-hero h1.gr-hidden{
   position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;
   overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important;
-  font:700 clamp(26px,7.4vw,34px)/1.12 var(--font-body);letter-spacing:-.01em;text-transform:none;color:#F4EDE0;
-  text-wrap:balance}
-html[data-sb-force] .eos-today-hero .eos-today-hero-date{margin-top:10px}
+  order:2;font:700 clamp(34px,9.6vw,44px)/1.04 var(--font-body);letter-spacing:-.02em;text-transform:none;color:#F4EDE0}
+/* Two lines: "Good Morning," small and quiet, the name big underneath. */
+html[data-sb-force] .eos-today-hero h1.gr-hidden::first-line{font-size:16px;font-weight:500;letter-spacing:0;color:rgba(244,237,224,.78)}
+html[data-sb-force] .eos-today-hero > div:first-child{display:flex;flex-direction:column;align-items:flex-start}
+/* The date is a small label above the greeting. */
+html[data-sb-force] .eos-today-hero .eos-today-hero-date{
+  order:1;margin:2px 0 8px!important;font:600 11.5px/1.2 var(--font-mono)!important;letter-spacing:.14em;text-transform:uppercase;color:#D2AD62!important}
+html[data-sb-force] .eos-today-hero .eos-today-phase{order:3;margin-top:10px}
+html[data-sb-force] .eos-today-hero #raceStrip{order:4}
 /* The check-in box: the header clipped its shadow into a hard rectangle; now it is a flat glass pill with the
    gold action button (the logo's gold, dark ink on it). */
 html[data-sb-force] .ci-strip{
@@ -70,7 +76,8 @@ html[data-sb-force] .ci-strip{
 html[data-sb-force] .ci-strip .ci-strip-btn{
   background:#D2AD62!important;border-color:#D2AD62!important;color:#132B1E!important;font-weight:700}
 html[data-sb-force] .ci-strip .ci-strip-btn:hover{background:#DDBB7C!important;border-color:#DDBB7C!important}
-html[data-sb-force] #welcomeHeading br{display:none}
 /* "Here's your day. Your plan, sessions and check-ins all live here." is filler (js/todayLayout.js isFillerHeroLine):
    hidden here. A line with news (plan name, race countdown, a pending or archived account) still shows. */
 html[data-sb-force] .eos-today-phase.is-filler{display:none}
+/* Phones hide the <br> in the greeting (css/style.css); here it is the line break between "Good Morning," and the name. */
+html[data-sb-force] #welcomeHeading br{display:inline!important}
