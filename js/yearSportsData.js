@@ -20,7 +20,9 @@ import { COORDS_KEY, coordsFromRecords, emptyCoords, loadCoords, mergeCoords, sa
 
 export const YEAR_LIST_KEY = "coros-year-list";
 const CAP = 20;           // COROS returns at most this many records per call
-const KEEP_DAYS = 400;
+// Previous years must survive so the year picker and "All time" have something to show. The list is small
+// (one short row per workout, capped by MAX_ITEMS) and stays on this device. Was 400 days before 2027-01-02.
+export const KEEP_DAYS = 3700;
 const MAX_ITEMS = 3000;
 
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00`) - new Date(`${b}T12:00:00`)) / 86400000);
@@ -44,7 +46,7 @@ export function yearRow(a) {
 
 export const emptyYearList = () => ({ version: 1, items: {}, years: {}, fetchedAt: null });
 
-/** list + activities -> new list (old entries beyond ~400 days drop; newest MAX_ITEMS kept). */
+/** list + activities -> new list (entries beyond KEEP_DAYS, about ten years, drop; newest MAX_ITEMS kept). */
 export function mergeYearList(list, activities, today = isoDate(new Date())) {
     const items = { ...(list?.items || {}) };
     for (const a of activities || []) { const r = yearRow(a); if (r) items[r.id] = { ...items[r.id], ...r }; }
@@ -70,15 +72,27 @@ export function splitWindow(win) {
     return [{ start: win.start, end: mid }, { start: addDays(mid, 1), end: win.end }];
 }
 
-/** list + run history + coords -> page activities for one year, oldest first. */
+/** Does this date belong to `year`? "all" (All time) takes every date. */
+export const inYear = (date, year) => year === "all" || String(date || "").startsWith(`${year}-`);
+
+/** The calendar years that have at least one workout on this device, oldest first (numbers). */
+export function yearsWithData({ list, history }) {
+    const years = new Set();
+    const add = d => { const y = Number(String(d || "").slice(0, 4)); if (Number.isInteger(y) && y > 1999 && y < 2200) years.add(y); };
+    for (const r of Object.values(history?.runs || {})) add(r.date);
+    for (const r of Object.values(list?.items || {})) add(r.date);
+    return [...years].sort((a, b) => a - b);
+}
+
+/** list + run history + coords -> page activities for one year (or "all"), oldest first. */
 export function joinActivities({ list, history, coords }, year) {
     const byId = new Map();
     for (const r of Object.values(history?.runs || {})) {
-        if (!String(r.date || "").startsWith(`${year}-`)) continue;
+        if (!inYear(r.date, year)) continue;
         const row = yearRow(r);
         if (row) byId.set(row.id, row);
     }
-    for (const r of Object.values(list?.items || {})) if (String(r.date || "").startsWith(`${year}-`)) byId.set(r.id, { ...byId.get(r.id), ...r });
+    for (const r of Object.values(list?.items || {})) if (inYear(r.date, year)) byId.set(r.id, { ...byId.get(r.id), ...r });
     return [...byId.values()]
         .map(r => ({ id: r.id, sport: r.sport ?? null, date: r.date, ts: r.ts ?? null, name: r.name ?? null,
             lat: coords?.items?.[r.id]?.lat ?? null, lon: coords?.items?.[r.id]?.lon ?? null,
@@ -88,13 +102,24 @@ export function joinActivities({ list, history, coords }, year) {
 
 // ---------- the page's interface ----------
 
-const shape = (list, history, coords, year) => ({
-    activities: joinActivities({ list, history, coords }, year),
-    fetchedAt: list?.years?.[year]?.fetchedAt ?? list?.fetchedAt ?? null,
-    partial: !list?.years?.[year]?.complete
-});
+const shape = (list, history, coords, year) => year === "all"
+    ? {
+        activities: joinActivities({ list, history, coords }, "all"),
+        fetchedAt: list?.fetchedAt ?? null,
+        partial: yearsWithData({ list, history }).some(y => !list?.years?.[y]?.complete)
+    }
+    : {
+        activities: joinActivities({ list, history, coords }, year),
+        fetchedAt: list?.years?.[year]?.fetchedAt ?? list?.fetchedAt ?? null,
+        partial: !list?.years?.[year]?.complete
+    };
 
-/** Reads what is already on this device. Never touches the network. */
+/** Which years have workouts on this device. Never touches the network. */
+export function loadYearsWithData() {
+    return yearsWithData({ list: readJSON(YEAR_LIST_KEY, emptyYearList()), history: readJSON(HISTORY_KEY, null) });
+}
+
+/** Reads what is already on this device (a year, or "all"). Never touches the network. */
 export async function loadYearActivities(year = new Date().getFullYear()) {
     return shape(readJSON(YEAR_LIST_KEY, emptyYearList()), readJSON(HISTORY_KEY, null), loadCoords(), year);
 }

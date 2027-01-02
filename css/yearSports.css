@@ -82,7 +82,7 @@ html.ys-open,html.ys-open body{overflow:hidden}
 
 /* sheet */
 #ys-root #ys-sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:linear-gradient(180deg,#1A342A,#0F2019);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(5,12,9,.55);
-  height:min(86dvh,720px);transform:translateY(calc(100% - var(--peek)));transition:transform .42s cubic-bezier(.2,.8,.2,1);touch-action:none;display:flex;flex-direction:column;--peek:268px;}
+  height:min(86dvh,720px);transform:translateY(calc(100% - var(--peek)));transition:transform .42s cubic-bezier(.2,.8,.2,1);touch-action:none;display:flex;flex-direction:column;--peek:320px;}
 #ys-root #ys-sheet.ys-dragging{transition:none}
 #ys-root #ys-sheet.ys-hidden{transform:translateY(110%)}
 #ys-root #ys-sheet[data-s=full]{transform:translateY(0)}
@@ -182,3 +182,45 @@ html.ys-open,html.ys-open body{overflow:hidden}
 #ys-root [hidden]{display:none!important}
 #ys-root #ys-brand b{white-space:nowrap}
 @media (max-width:360px){#ys-root #ys-brand img{display:none}#ys-root #ys-brand b{font-size:10px;letter-spacing:.1em}}
+
+/* ---- the year picker (page buttons use .ys-year-tab; this is the globe's copy) ---- */
+#ys-root .ys-yrs{display:flex;gap:8px;margin:2px 0 14px;overflow-x:auto;scrollbar-width:none}
+#ys-root .ys-yrs::-webkit-scrollbar{display:none}
+#ys-root .ys-yrs:empty{display:none}
+#ys-root .ys-yrs button{flex:1 0 auto;min-width:64px;height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font:700 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cream2);background:rgba(241,230,207,.04)}
+#ys-root .ys-yrs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#0F2019}
+
+/* ---- the reel: caption card, Stop, and the finale line ---- */
+#ys-root #ys-cap{position:absolute;left:14px;right:14px;bottom:calc(var(--sab) + 44px);z-index:7;display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:end;padding:16px 18px;border-radius:var(--sb-r-md,14px);background:linear-gradient(180deg,rgba(28,55,44,.94),rgba(18,38,30,.96));border:1px solid var(--line);box-shadow:0 18px 44px rgba(5,12,9,.55);opacity:0;transform:translateY(16px);pointer-events:none;max-width:560px;margin:0 auto}
+#ys-root #ys-cap.ys-on{animation:ysCapIn .5s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes ysCapIn{to{opacity:1;transform:none}}
+#ys-root #ys-cap .ys-k{grid-column:1/3;font:600 11px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+#ys-root #ys-cap .ys-t{font:800 28px/.95 var(--display);text-transform:uppercase;align-self:center;min-width:0;overflow-wrap:anywhere}
+#ys-root #ys-cap .ys-mm{font:800 40px/.9 var(--display);text-align:right;font-variant-numeric:tabular-nums}
+#ys-root #ys-cap .ys-mm small{font:600 11px var(--mono);margin-left:4px;color:var(--muted)}
+#ys-root #ys-cap .ys-mm em{display:block;font:600 11px/1.4 var(--mono);font-style:normal;color:var(--muted);letter-spacing:.06em}
+#ys-root #ys-reelStop{position:absolute;right:14px;top:calc(var(--sat) + 14px);z-index:8;height:44px;min-width:76px;padding:0 18px;border-radius:999px;background:rgba(15,32,25,.92);border:1px solid var(--line);color:var(--cream);font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;display:none}
+#ys-root #ys-reelStop.ys-on{display:block}
+#ys-root.ys-reeling #ys-top button{visibility:hidden}
+#ys-root.ys-lining #ys-hud{opacity:0!important}
+#ys-root.ys-lining #ys-cap,#ys-root.ys-lining #ys-labels{display:none}
+#ys-root #ys-ln{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity .6s}
+#ys-root #ys-ln.ys-on{opacity:1}
+#ys-root #ys-ln .ys-ti{position:absolute;left:0;right:0;top:calc(var(--sat) + 70px);text-align:center;padding:0 20px}
+#ys-root #ys-ln .ys-ti::before{content:'';position:absolute;left:0;right:0;top:-80px;height:270px;background:linear-gradient(180deg,rgba(8,17,13,.88),rgba(8,17,13,.55) 60%,rgba(8,17,13,0));z-index:-1}
+#ys-root #ys-ln .ys-k{font:600 11px/1 var(--mono);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+#ys-root #ys-ln .ys-t{margin-top:12px;font:800 54px/.88 var(--display);text-transform:uppercase;color:var(--cream);text-shadow:0 2px 24px rgba(8,17,13,.9);font-variant-numeric:tabular-nums}
+#ys-root #ys-ln .ys-panel{position:absolute;left:14px;right:14px;bottom:calc(var(--sab) + 44px);padding:16px 18px 10px;border-radius:var(--sb-r-lg,18px);background:linear-gradient(180deg,rgba(28,55,44,.94),rgba(16,34,27,.97));border:1px solid var(--line);box-shadow:0 18px 44px rgba(5,12,9,.55);max-width:560px;margin:0 auto}
+#ys-root #ys-ln .ys-hd{display:flex;justify-content:space-between;align-items:baseline;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+#ys-root #ys-ln .ys-hd b{font:800 34px/1 var(--display);color:var(--gold);letter-spacing:0;font-variant-numeric:tabular-nums}
+#ys-root #ys-lnList{margin-top:8px;max-height:150px;overflow:hidden}
+#ys-root #ys-lnList div{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--cream2);animation:ysLnIn .5s ease both}
+#ys-root #ys-lnList div b{font-weight:600;color:var(--cream)}
+#ys-root #ys-lnList div.ys-top,#ys-root #ys-lnList div.ys-top b{color:var(--gold)}
+#ys-root #ys-lnList div.ys-next{color:var(--muted)}
+@keyframes ysLnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#ys-root .ys-lnLbl{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#FFF3CF;text-shadow:0 0 6px #08110D,0 0 12px #08110D,0 1px 2px #08110D;white-space:nowrap;transform:translate(0,-14px);animation:ysLnIn .6s ease both}
+#ys-root .ys-lnLbl.ys-home{color:var(--gold)}
+#ys-root .ys-lnDot{width:9px;height:9px;border-radius:50%;background:#FFF3CF;border:2px solid #D2AD62;box-shadow:0 0 10px rgba(241,212,138,.8)}
+@media (prefers-reduced-motion:reduce){#ys-root #ys-cap.ys-on{animation:none;opacity:1;transform:none}#ys-root #ys-lnList div,#ys-root .ys-lnLbl{animation:none}}
+#ys-root.ys-reeling .maplibregl-ctrl-top-left{display:none}

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { parseCoordsText, readCoordinates, mergeCoords, stripLocation, emptyCoords, COORDS_KEY, MAX_COORDS } from "../js/yearCoords.js";
 import { compactRun } from "../js/corosHistory.js";
 import { parseRecords, buildArgs, ALL_SPORT_CODES } from "../js/corosRuns.js";
-import { mergeYearList, yearWindows, splitWindow, joinActivities, emptyYearList, YEAR_LIST_KEY } from "../js/yearSportsData.js";
+import { mergeYearList, yearWindows, splitWindow, joinActivities, emptyYearList, yearsWithData, inYear, YEAR_LIST_KEY } from "../js/yearSportsData.js";
 
 const SAMPLE = `1. Outdoor Run — 2026-12-31
    Location: Test Loop
@@ -53,8 +53,8 @@ test("store cap and pruning", () => {
     const s = mergeCoords(emptyCoords(), entries, "2026-12-31");
     assert.equal(Object.keys(s.items).length, MAX_COORDS);
     assert.ok(!s.items.id0, "oldest dropped first");
-    const old = mergeCoords(emptyCoords(), [{ id: "old", lat: 40.1, lon: -100.1, date: "2025-01-01" }, { id: "new", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
-    assert.deepEqual(Object.keys(old.items), ["new"], "older than 400 days dropped");
+    const old = mergeCoords(emptyCoords(), [{ id: "old", lat: 40.1, lon: -100.1, date: "2010-01-01" }, { id: "last", lat: 40.1, lon: -100.1, date: "2025-01-01" }, { id: "new", lat: 40.1, lon: -100.1, date: "2026-12-01" }], "2026-12-31");
+    assert.deepEqual(Object.keys(old.items).sort(), ["last", "new"], "previous years are kept for the year picker; over ten years old is dropped");
     const rounded = mergeCoords(emptyCoords(), [{ id: "r", lat: 40.00049, lon: -100.00051, date: "2026-12-01" }], "2026-12-31");
     assert.deepEqual(rounded.items.r, { lat: 40, lon: -100.001, date: "2026-12-01" });
 });
@@ -89,4 +89,17 @@ test("year windows, splitting a full window, and all sport codes in the args", (
     const tool = { name: "querySportRecords", inputSchema: { properties: { startDate: {}, endDate: {}, sportTypeCodes: {}, limit: {} } } };
     assert.deepEqual(buildArgs(tool, new Date(2026, 0, 1, 12), new Date(2026, 0, 7, 12), ALL_SPORT_CODES).sportTypeCodes, ALL_SPORT_CODES);
     assert.deepEqual(buildArgs(tool, new Date(2026, 0, 1, 12), new Date(2026, 0, 7, 12)).sportTypeCodes, [100, 101, 102, 103]);
+});
+
+test("previous years survive a merge, and the year picker sees every year with data", () => {
+    const recs = [
+        { labelId: "a1", sportType: 100, date: "2025-03-01", distance: 5000, duration: 1500 },
+        { labelId: "a2", sportType: 100, date: "2026-03-01", distance: 8000, duration: 2400 }
+    ];
+    const list = mergeYearList(emptyYearList(), recs, "2027-01-02");
+    assert.deepEqual(yearsWithData({ list, history: null }), [2025, 2026]);
+    assert.deepEqual(yearsWithData({ list: emptyYearList(), history: { runs: { x: { date: "2024-06-01" } } } }), [2024]);
+    assert.equal(joinActivities({ list, coords: emptyCoords() }, "all").length, 2);
+    assert.equal(joinActivities({ list, coords: emptyCoords() }, 2025).length, 1);
+    assert.ok(inYear("2026-05-05", "all") && inYear("2026-05-05", 2026) && !inYear("2026-05-05", 2025));
 });

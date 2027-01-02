@@ -32,3 +32,12 @@ test("privacy.html tells people about Year in sports", () => {
     assert.match(html, /Year in sports/);
     assert.match(html, /Remove saved places/);
 });
+
+test("the replay loads no route or moment files and the finale starts from the fixed city centre", () => {
+    const js = read("js/yearSports.js");
+    assert.match(js, /const ROUTES = \{\}, MOMENTS = \{\};/);
+    assert.ok(!/routes\.json|moments\.json/.test(js));
+    assert.match(js, /LN_START/);
+    assert.ok(!/HOME\.(lat|lon)[^;\n]*LN_START|LN_START\s*=\s*HOME/.test(js), "the line never starts at a saved start point");
+    assert.match(read("js/yearLine.js"), /name: "Birmingham"/);
+});

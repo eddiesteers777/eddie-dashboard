@@ -20,7 +20,9 @@ import { findRecords, normalizeActivity } from "./corosParse.js";
 
 export const COORDS_KEY = "coros-run-coords";
 export const MAX_COORDS = 3000;
-export const KEEP_DAYS = 400;
+// About ten years, so the Year in sports year picker and "All time" keep previous years (was 400 days).
+// Device-only, rounded to ~100 m, removable with "Remove saved places"; MAX_COORDS still caps the count.
+export const KEEP_DAYS = 3700;
 
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00`) - new Date(`${b}T12:00:00`)) / 86400000);
 const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -71,7 +73,7 @@ export function stripLocation(record) {
 
 export const emptyCoords = () => ({ version: 1, items: {} });
 
-/** store + entries -> new store. Drops entries over ~400 days old, keeps the newest MAX_COORDS. */
+/** store + entries -> new store. Drops entries over KEEP_DAYS (about ten years) old, keeps the newest MAX_COORDS. */
 export function mergeCoords(store, entries, today = isoToday(), { max = MAX_COORDS } = {}) {
     const items = { ...(store?.items || {}) };
     for (const e of entries || []) {

@@ -10,8 +10,9 @@
    Ideas for the recap (totals, days, hours, biggest day) come from how
    free "year in sport" tools present a year; no code was copied.
 ========================================== */
-import { loadYearActivities, refreshYearActivities, hasCoros } from "./yearSportsData.js";
+import { loadYearActivities, loadYearsWithData, refreshYearActivities, hasCoros } from "./yearSportsData.js";
 import { clearYearCoords } from "./yearCoords.js";
+import { LN_START, gcArc, citiesReached, totalRunMiles } from "./yearLine.js";
 import { toast, sbConfirm, friendlyError } from "./ui.js";
 
 
@@ -228,7 +229,7 @@ function updateLabels() {
 }
 
 /* ---------- camera moves ---------- */
-function sheetPad() { return innerWidth > 760 ? {top:90,left:60,right:470,bottom:60} : {top:110,left:36,right:36,bottom:300}; }
+function sheetPad() { return innerWidth > 760 ? {top:90,left:60,right:470,bottom:60} : {top:110,left:36,right:36,bottom:330}; }
 function fitTo(list, opts) {
   const pts = list.filter(a=>a.pin); if (!pts.length) return false;
   const b = new maplibregl.LngLatBounds(); pts.forEach(a => b.extend([a.lon,a.lat]));
@@ -274,16 +275,19 @@ $('btnTerrain').onclick = e => {
 /* ---------- panel: stats, months, chips ---------- */
 let dragBound = false;
 function buildPanel() {
+  drawYrs(); $('yrs').onclick = e => { const b = e.target.closest('button'); if (b) setYear(b.dataset.y); };
   $('chips').innerHTML = '<button class="ys-chip" data-g="all" aria-pressed="true">All</button>' +
     Object.entries(GROUPS).map(([k,v]) => `<button class="ys-chip" data-g="${k}" aria-pressed="false"><span class="ys-dot" style="background:${v.color}"></span>${v.label}</button>`).join('');
   $('chips').onclick = e => { const b = e.target.closest('.ys-chip'); if (!b) return; state.sport = b.dataset.g; closeCard(); refresh(true); };
   $('months').innerHTML = MONTHS.map((m,i) => `<button class="ys-mo" data-m="${i}" aria-pressed="false" aria-label="${m}"><i style="height:4px"></i><span>${m[0]}</span></button>`).join('');
   $('months').onclick = e => { const b = e.target.closest('.ys-mo'); if (!b) return; const m = +b.dataset.m; state.month = state.month===m ? null : m; closeCard(); refresh(true); };
+  $('reelStop').onclick = () => stopPlay();
   $('play').onclick = () => state.playing ? stopPlay() : playYear();
   $('grab').onclick = () => setSheet($('sheet').dataset.s==='full' ? 'peek' : 'full');
   $('grab').onkeydown = e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); $('grab').click(); } };
   $('cardX').onclick = closeCard;
   if (!dragBound) { dragSheet(); dragBound = true; }
+  setPlayButton(state.playing);
   renderStatic(); renderYear(); refresh(false); idleArm();
 }
 
@@ -385,39 +389,170 @@ function dragSheet() {
   b.addEventListener('touchmove', e => { const dy = e.touches[0].clientY - ty0; if (sh.dataset.s==='peek' && dy < -18) setSheet('full'); else if (sh.dataset.s==='full' && b.scrollTop<=0 && dy > 40) setSheet('peek'); }, {passive:true});
 }
 
-/* ---------- play the year ---------- */
+/* ---------- play the year: the reel ---------- */
+// Routes and marquee moments come from private per-run files in the preview; the app has neither, so both stay
+// empty and those branches never run. Nothing here invents data.
+const ROUTES = {}, MOMENTS = {};
 let playToken = 0;
+const ease = x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
+/** A gentle curved hop from one start point to the next (no real route implied). */
+function arcCoords(p, q) {
+  const dx = q[0]-p[0], dy = q[1]-p[1], n = 48, bulge = .18, out = [];
+  for (let i=0;i<=n;i++){ const s=i/n, k=Math.sin(Math.PI*s)*bulge; out.push([p[0]+dx*s - dy*k, p[1]+dy*s + dx*k]); }
+  return out;
+}
+const EMPTY_FC = () => ({type:'FeatureCollection',features:[]});
+const REEL_SRC = ['reelArc','reelRt','reelPulse','reelDone'];
+function ensureReel() {
+  if (map.getSource('reelArc')) return;
+  REEL_SRC.forEach(id => map.addSource(id,{type:'geojson',data:EMPTY_FC()}));
+  const lp = {'line-cap':'round','line-join':'round'};
+  map.addLayer({id:'reel-done',type:'line',source:'reelDone',layout:lp,paint:{'line-color':'#D2AD62','line-width':1.2,'line-opacity':.35}});
+  map.addLayer({id:'reel-arc-glow',type:'line',source:'reelArc',layout:lp,paint:{'line-color':'#D2AD62','line-width':9,'line-blur':7,'line-opacity':.55}});
+  map.addLayer({id:'reel-arc',type:'line',source:'reelArc',layout:lp,paint:{'line-color':'#FFE9B0','line-width':2.2}});
+  map.addLayer({id:'reel-rt-glow',type:'line',source:'reelRt',layout:lp,paint:{'line-color':'#D2AD62','line-width':14,'line-blur':8,'line-opacity':.6}});
+  map.addLayer({id:'reel-rt',type:'line',source:'reelRt',layout:lp,paint:{'line-color':'#FFF3CF','line-width':3.4}});
+  map.addLayer({id:'reel-pulse',type:'circle',source:'reelPulse',paint:{'circle-radius':['get','r'],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#F1D48A','circle-stroke-width':['get','w'],'circle-stroke-opacity':['get','o'],'circle-pitch-alignment':'map'}});
+  map.addLayer({id:'reel-dot',type:'circle',source:'reelPulse',filter:['==',['get','dot'],1],paint:{'circle-radius':6,'circle-color':'#FFF3CF','circle-stroke-color':'#D2AD62','circle-stroke-width':3}});
+}
+const lineF = c => ({type:'FeatureCollection',features:c&&c.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}]:[]});
+function clearReel() {
+  if (!map || !map.getSource('reelArc')) return;
+  REEL_SRC.forEach(id => map.getSource(id).setData(EMPTY_FC()));
+}
+/** The few workouts of a month the reel stops on: every far-from-home one, then the longest near home. */
+function pickBeats(m) {
+  const pts = ACT.filter(a => a.ym===m && a.pin).sort((a,b)=>a.ts-b.ts);
+  const far = a => hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60;
+  const keep = new Set(pts.filter(a => far(a) || MOMENTS[a.ts]));
+  pts.filter(a=>!far(a)).sort((a,b)=>(ROUTES[b.ts]?1e3:0)+(b.km||0)-((ROUTES[a.ts]?1e3:0)+(a.km||0))).slice(0, Math.max(0,(year==='all'?2:3)-keep.size)).forEach(a=>keep.add(a));
+  return pts.filter(a=>keep.has(a));
+}
+const playLabel = () => year === 'all' ? 'Play all time' : 'Play the year';
+const PLAY_ICON = '<svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>';
+const setPlayButton = playing => { $('play').innerHTML = playing ? '<svg viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg>Stop' : PLAY_ICON + playLabel(); };
+
+/* ---------- the one long line: total miles, laid out from a general Birmingham start ---------- */
+let lnMarkers = [];
+async function oneLine(live, tween, sleep) {
+  const totalMi = totalRunMiles(ACT, a => a.g === 'run');   // every run, with or without a GPS start
+  const { reach, next, far } = citiesReached(totalMi);
+  const start = [LN_START.lon, LN_START.lat], ln = $('ln'), root = $('root');
+  root.classList.add('ys-lining'); ln.classList.add('ys-on'); $('lnList').innerHTML = ''; $('lnMi').textContent = '';
+  $('lnT').textContent = `${Math.round(totalMi).toLocaleString()} miles`;
+  const mk = (ll, cls, txt) => { const el = document.createElement('div'); if (cls==='dot') el.className = 'ys-lnDot'; else { const i = document.createElement('div'); i.className = 'ys-lnLbl ' + cls; i.textContent = txt; el.appendChild(i); } const m = new maplibregl.Marker({element:el, anchor: cls==='dot'?'center':'bottom'}).setLngLat(ll).addTo(map); lnMarkers.push(m); return m; };
+  ['glow','clusters','pins','sel'].forEach(l => map.setLayoutProperty(l,'visibility','none'));
+  map.setLayoutProperty('reel-done','visibility','none');
+  map.flyTo({center:[ -95, 34 ], zoom: 3.0, pitch: 25, bearing: 0, duration: reduce?0:2800, essential:true}); await sleep(2600);
+  if (!live()) return;
+  mk(start,'dot'); mk(start,'ys-home',LN_START.name);
+  const done = [];
+  const draw = async (c, bright) => { const arc = gcArc(start,[c.lon,c.lat],80);
+    await tween(bright ? 1700 : 900, k => map.getSource('reelArc').setData(lineF(arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length))))));
+    if (!live()) return; done.push(arc); map.getSource('reelDone').setData({type:'FeatureCollection',features:done.map(a=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:a}}))}); };
+  map.setLayoutProperty('reel-done','visibility','visible'); map.setPaintProperty('reel-done','line-width',2.2); map.setPaintProperty('reel-done','line-opacity',.75);
+  for (const c of reach) {
+    if (!live()) return;
+    const last = c === far;
+    if (last) map.easeTo({center:[(start[0]+c.lon)/2 + 7,(start[1]+c.lat)/2], zoom:2.9, pitch:30, duration:reduce?0:1800, essential:true});
+    await draw(c, last); if (!live()) return;
+    mk([c.lon,c.lat],'dot'); mk([c.lon,c.lat],'', c.n);
+    const row = document.createElement('div'); if (last) row.className = 'ys-top';
+    const a = document.createElement('span'); a.textContent = c.n; const b = document.createElement('b'); b.textContent = Math.round(c.d).toLocaleString() + ' mi'; row.append(a, b); $('lnList').prepend(row);
+    $('lnMi').textContent = Math.round(c.d).toLocaleString() + ' mi';
+    await sleep(last ? 1200 : 350);
+  }
+  $('lnMi').textContent = Math.round(totalMi).toLocaleString() + ' mi';
+  if (next) { const row = document.createElement('div'); row.className = 'ys-next';
+    const a = document.createElement('span'); a.textContent = `${Math.round(next.d-totalMi).toLocaleString()} mi short of ${next.n}`; const b = document.createElement('b'); b.textContent = Math.round(next.d).toLocaleString() + ' mi'; row.append(a, b); $('lnList').prepend(row); }
+  await sleep(5200);
+}
+function endLine() {
+  if (!map) return;
+  ['glow','clusters','pins','sel'].forEach(l => map.getLayer(l) && map.setLayoutProperty(l,'visibility','visible'));
+  lnMarkers.forEach(m => m.remove()); lnMarkers = []; $('ln').classList.remove('ys-on'); $('root').classList.remove('ys-lining');
+  if (map.getLayer('reel-done')) { map.setPaintProperty('reel-done','line-width',1.2); map.setPaintProperty('reel-done','line-opacity',.35); map.setLayoutProperty('reel-done','visibility','visible'); }
+}
+
 async function playYear() {
   if (state.playing) return; state.playing = true; const tok = ++playToken;
+  const live = () => tok === playToken;
   closeCard(); state.month = null; state.sport = 'all';
   document.querySelectorAll('.ys-chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.g==='all'));
   document.querySelectorAll('.ys-mo').forEach(b => b.setAttribute('aria-pressed', false));
-  $('play').innerHTML = '<svg viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg>Stop';
-  setSheet('peek'); $('sheet').classList.add('ys-hidden'); $('hud').classList.add('ys-on');
+  setPlayButton(true);
+  setSheet('peek'); $('sheet').classList.add('ys-hidden'); $('hud').classList.add('ys-on'); $('reelStop').classList.add('ys-on'); $('root').classList.add('ys-reeling');
+  ensureReel(); clearReel();
   const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
-  map.flyTo({center:[HOME.lon,HOME.lat],zoom:2.4,pitch:0,duration:reduce?0:1600,essential:true}); await sleep(1500);
-  let cum = 0, seen = new Set();
-  for (let m = 0; m < 12 && tok===playToken; m++) {
-    const upto = ACT.filter(a => a.m <= m), inM = ACT.filter(a => a.m === m);
-    map.getSource('spots').setData(spotFeatures(upto));
-    const km = inM.reduce((t,a)=>t+(a.km||0),0); cum += km;
-    $('hudM').textContent = MONTHS[m];
-    const fresh = []; for (const a of inM) if (a.pin && !seen.has(a.spot)) { seen.add(a.spot); }
-    $('hudS').textContent = `${fmtMi(km)} mi this month · ${fmtMi(cum)} so far`;
-    const pts = inM.filter(a=>a.pin);
-    if (pts.length) fitTo(pts, {duration:reduce?0:1100, maxZoom:10.2, padding:{top:190,bottom:120,left:40,right:40}});
-    await sleep(1500);
+  const tween = (ms, fn) => new Promise(res => { if (reduce) { fn(1); return res(); } const t0 = performance.now();
+    const f = now => { if (!live()) return res(); const k = Math.min(1,(now-t0)/ms); fn(k); k<1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  let bearing = -18;
+  map.jumpTo({pitch:0,bearing:0});
+  map.flyTo({center:[HOME.lon,HOME.lat],zoom:2.6,pitch:0,duration:reduce?0:1600,essential:true}); await sleep(1500);
+  map.getSource('spots').setData(spotFeatures([]));
+  let cum = 0, prev = null, done = [], shown = [];
+  const setMiles = v => { $('hudS').textContent = `${Math.round(v).toLocaleString()} mi so far`; };
+  const yms = [...new Set(ACT.map(a => a.ym))].sort((x,y)=>x-y);
+  for (const m of yms) { if (!live()) break;
+    const inM = ACT.filter(a => a.ym === m);
+    $('hudM').textContent = MONTHS[m%12] + (year==='all' ? ' ’' + String(YBASE+(m/12|0)).slice(2) : '');
+    const beats = pickBeats(m);
+    const monthKm = inM.reduce((t,a)=>t+(a.km||0),0);
+    if (!beats.length) { cum += monthKm; setMiles(cum/MI); shown = shown.concat(inM); map.getSource('spots').setData(spotFeatures(shown)); await sleep(500); continue; }
+    for (const a of beats) {
+      if (!live()) break;
+      const here = [a.lon,a.lat], dist = prev ? hav(prev[1],prev[0],a.lat,a.lon) : 0, trip = hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60;
+      // caption card: the date and town, the run's name, and its distance and pace
+      const d = dayOf(a.date), pc = paceMi(a.km,a.sec), place = (SPOTS.find(s=>s.acts.includes(a))||{}).near;
+      $('capK').textContent = d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) + (place ? ' · ' + place.name : '');
+      $('capT').textContent = a.name || a.sport;
+      $('capM').innerHTML = `${a.km?fmtMi(a.km):'—'}<small>MI</small>` + (pc?`<em>${pc} /mi</em>`:'');
+      $('cap').classList.remove('ys-on'); void $('cap').offsetWidth; $('cap').classList.add('ys-on');
+      // camera: trips pull way out, home runs sit closer and tilt
+      bearing += 22;
+      const rt = ROUTES[a.ts];
+      const tz = dist > 400 ? 4.2 : dist > 60 || trip ? 6.2 : 10.4;
+      map.easeTo({center:here, zoom: rt ? 12.4 : tz, pitch: trip ? 25 : 58, bearing, duration: reduce?0:1300, essential:true});
+      // arc from where the last one began
+      if (prev && dist > 1.5) { const arc = arcCoords(prev, here); await tween(700, k => map.getSource('reelArc').setData(lineF(arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length)))))); }
+      else await sleep(700);
+      if (!live()) break;
+      // the beat itself: pulse rings, and the miles count up
+      const ring = tween(1100, k => map.getSource('reelPulse').setData({type:'FeatureCollection',features:[
+        {type:'Feature',properties:{dot:1,r:1,w:0,o:0},geometry:{type:'Point',coordinates:here}},
+        {type:'Feature',properties:{r:8+70*ease(k),w:3*(1-k)+.5,o:1-k},geometry:{type:'Point',coordinates:here}},
+        {type:'Feature',properties:{r:4+38*ease(Math.min(1,k*1.4)),w:2*(1-k)+.4,o:Math.max(0,1-k*1.4)},geometry:{type:'Point',coordinates:here}}]}));
+      const km0 = cum; cum += a.km||0;
+      const count = tween(1100, k => setMiles((km0 + (a.km||0)*ease(k))/MI));
+      let draw = Promise.resolve();
+      if (rt) draw = tween(1800, k => map.getSource('reelRt').setData(lineF(rt.slice(0, Math.max(2, Math.round(ease(k)*rt.length))))));
+      await Promise.all([ring, count, draw]); if (!live()) break;
+      if (rt) { done.push(rt); map.getSource('reelDone').setData({type:'FeatureCollection',features:done.map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}); map.getSource('reelRt').setData(lineF(null)); }
+      prev = here; await sleep(250);
+    }
+    if (!live()) break;
+    // month ends: the rest of its workouts land together, and the month's whole total counts
+    const rest = inM.filter(a => !beats.includes(a)); cum += rest.reduce((t,a)=>t+(a.km||0),0);
+    shown = shown.concat(inM); map.getSource('spots').setData(spotFeatures(shown)); setMiles(cum/MI);
+    map.getSource('reelArc').setData(lineF(null));
   }
-  if (tok !== playToken) return;
-  $('hudM').textContent = '2026'; $('hudS').textContent = `${fmtMi(cum)} mi · ${ACT.length} workouts`;
-  fitTo(ACT, {duration:reduce?0:2200, padding:{top:190,bottom:190,left:30,right:30}, maxZoom:4.2}); await sleep(2600);
+  if (!live()) return;
+  // finale part 1: the whole year at once
+  $('cap').classList.remove('ys-on'); clearReel();
+  $('hudM').textContent = yearLabel(); $('hudS').textContent = `${Math.round(cum/MI).toLocaleString()} mi · ${ACT.length} workouts`;
+  fitTo(ACT, {duration:reduce?0:2600, pitch:0, bearing:0, padding:{top:190,bottom:190,left:30,right:30}, maxZoom:4.2}); await sleep(3200);
+  if (!live()) return;
+  // finale part 2: all the run miles as one line from a general city centre
+  clearReel(); await oneLine(live, tween, sleep);
+  if (!live()) return;
   stopPlay();
 }
 function stopPlay(quiet) {
   if (!state.playing && !quiet) return; playToken++; state.playing = false;
-  $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden');
-  $('play').innerHTML = '<svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>Play the year';
-  refresh(false);
+  $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); $('cap').classList.remove('ys-on'); $('reelStop').classList.remove('ys-on'); $('root').classList.remove('ys-reeling');
+  endLine(); clearReel(); if (map) map.easeTo({pitch:0,bearing:0,duration:600});
+  setPlayButton(false);
+  if (map) refresh(false);
 }
 
 /* ---------- idle spin, like a globe on a desk ---------- */
@@ -437,7 +572,8 @@ function idleArm() {
 function renderYear() {
   // calendar
   const byDay = new Map(); ACT.forEach(a => { if(!byDay.has(a.date)) byDay.set(a.date, []); byDay.get(a.date).push(a); });
-  const yr = +ACT[0].date.slice(0,4); const start = new Date(Date.UTC(yr,0,1)); const lead = start.getUTCDay(); const cal = $('cal'); let h = '';
+  if (!ACT.length) return;
+  const yr = Math.max(...ACT.map(a => +a.date.slice(0,4))); $('calNote').textContent = (year==='all' ? `Each square is a day of ${yr}, your latest year. ` : 'Each square is a day. ') + 'Gold means you trained. Tap one to see where.'; const start = new Date(Date.UTC(yr,0,1)); const lead = start.getUTCDay(); const cal = $('cal'); let h = '';
   for (let i=0;i<lead;i++) h += '<button class="ys-off" tabindex="-1" aria-hidden="true" style="visibility:hidden"></button>';
   const days = (Date.UTC(yr+1,0,1)-Date.UTC(yr,0,1))/864e5;
   for (let d=0; d<days; d++) { const dt = new Date(Date.UTC(yr,0,1+d)); const k = dt.toISOString().slice(0,10); const L = byDay.get(k); const km = L ? L.reduce((t,a)=>t+(a.km||0),0) : 0;
@@ -464,14 +600,45 @@ function renderYear() {
 ========================================== */
 const P = id => document.getElementById(id);
 let YEARS = {}, year = null, busy = false, opener = null;
-const prep = raw => raw.map((a, i) => ({ ...a, ts: a.ts > 1e12 ? Math.round(a.ts / 1000) : a.ts, i, g: grpOf(a.sport), m: +a.date.slice(5, 7) - 1, pin: a.lat != null && a.lon != null }));
+// y = calendar year, m = month 0-11, ym = months since the first year on screen (the reel walks ym in order).
+let YBASE = new Date().getFullYear();
+const prep = raw => {
+  YBASE = raw.length ? Math.min(...raw.map(a => +a.date.slice(0, 4))) : new Date().getFullYear();
+  return raw.map((a, i) => { const y = +a.date.slice(0, 4), m = +a.date.slice(5, 7) - 1;
+    return { ...a, ts: a.ts > 1e12 ? Math.round(a.ts / 1000) : a.ts, i, g: grpOf(a.sport), y, m, ym: (y - YBASE) * 12 + m, pin: a.lat != null && a.lon != null }; });
+};
+const yearLabel = () => { if (year !== 'all') return String(year); const ys = ACT.map(a => a.y); const lo = Math.min(...ys), hi = Math.max(...ys); return lo === hi ? String(lo) : lo + '–' + String(hi).slice(2); };
 const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/** The years shown as buttons: every year with data on this device, plus this year and last (so a year can be fetched), oldest first. */
+let YEAR_LIST = [];
 async function loadAll() {
   const thisY = new Date().getFullYear();
-  const [a, b] = await Promise.all([loadYearActivities(thisY), loadYearActivities(thisY - 1)]);
-  YEARS = { [thisY]: a, [thisY - 1]: b };
+  YEAR_LIST = [...new Set([...loadYearsWithData(), thisY - 1, thisY])].sort((x, y) => x - y);
+  const got = await Promise.all([...YEAR_LIST, 'all'].map(y => loadYearActivities(y)));
+  YEARS = {}; [...YEAR_LIST, 'all'].forEach((y, i) => { YEARS[y] = got[i]; });
+  const a = YEARS[thisY], b = YEARS[thisY - 1];
   if (year == null || !YEARS[year]) year = (a.activities.length >= 10 || !b.activities.length) ? thisY : thisY - 1;
+}
+
+/** One year (number) or "all". Used by the page's buttons and the globe's picker. */
+function drawYrs() {
+  const has = y => YEARS[y] && YEARS[y].activities.length > 0;
+  const btn = (k, l, on) => `<button type="button" data-y="${k}" aria-pressed="${on}">${l}</button>`;
+  const some = YEAR_LIST.some(has);
+  // the page offers every year (an empty one can be fetched); the globe only years that have a pin to show
+  const hasPin = y => YEARS[y] && YEARS[y].activities.some(a => a.lat != null && a.lon != null);
+  const page = YEAR_LIST.map(y => btn(y, y, String(year) === String(y))).concat(some ? [btn('all', 'All time', year === 'all')] : []).join('');
+  const globe = YEAR_LIST.filter(y => hasPin(y) || y === year).map(y => btn(y, y, String(year) === String(y))).concat(hasPin('all') ? [btn('all', 'All time', year === 'all')] : []).join('');
+  const g = P('ys-yrs'); if (g) g.innerHTML = globe;
+  return page;
+}
+function setYear(y) {
+  y = y === 'all' ? 'all' : +y;
+  if (y === year) return;
+  if (state.playing) stopPlay(true);
+  year = y; applyYear();
+  if (map && !P('ys-root').hidden) refresh(true);
 }
 
 function applyYear() {
@@ -491,9 +658,9 @@ function renderPage() {
   const list = ACT, pins = list.filter(a => a.pin).length;
   const km = list.reduce((t, a) => t + (a.km || 0), 0), sec = list.reduce((t, a) => t + (a.sec || 0), 0);
   const days = new Set(list.map(a => a.date)).size;
-  const thisY = new Date().getFullYear();
-  P('ysYears').innerHTML = [thisY - 1, thisY].map(y => `<button type="button" class="ys-year-tab" data-y="${y}" aria-pressed="${y === year}">${y}</button>`).join('');
-  P('ysYears').onclick = e => { const b = e.target.closest('.ys-year-tab'); if (!b) return; year = +b.dataset.y; applyYear(); };
+  P('ysYears').innerHTML = drawYrs().replace(/<button type="button"/g, '<button type="button" class="ys-year-tab"');
+  P('ysYears').onclick = e => { const b = e.target.closest('.ys-year-tab'); if (b) setYear(b.dataset.y); };
+  const yi = P('ys-yr'); if (yi) yi.textContent = yearLabel();
   P('ysNumbers').innerHTML = list.length ? [[list.length, 'Workouts'], [fmtMi(km), 'Miles'], [(sec / 3600).toFixed(sec >= 36000 ? 0 : 1), 'Hours'], [days, 'Days active']]
     .map(s => `<div><b>${s[0]}</b><span>${s[1]}</span></div>`).join('') : '';
   const st = P('ysState'), open = P('ysOpen'), data = YEARS[year] || {};
@@ -501,7 +668,7 @@ function renderPage() {
   if (!hasCoros()) {
     html = '<strong>COROS isn\'t connected.</strong> Connect it and your year shows up here, with a pin for every outdoor workout.<div class="ys-hero-actions"><a class="sb-btn sb-btn-primary" href="settings.html#coros">Connect COROS</a></div>';
   } else if (!list.length) {
-    html = `<strong>No ${year} workouts on this phone yet.</strong> Ask COROS for your year. It sends date ranges only and takes about a minute.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my ${year}</button></div>`;
+    html = `<strong>No ${year === 'all' ? '' : year + ' '}workouts on this phone yet.</strong> Ask COROS for your year. It sends date ranges only and takes about a minute.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my ${year === 'all' ? new Date().getFullYear() : year}</button></div>`;
   } else if (!pins) {
     html = '<strong>Your workouts are here, but not where they started.</strong> COROS tells us each start point once. Ask for them and they stay on this phone only.<div class="ys-hero-actions"><button type="button" class="sb-btn sb-btn-primary" id="ysGet">Get my places</button></div>';
   } else {
@@ -527,8 +694,9 @@ async function getFromCoros() {
   if (busy) return; busy = true;
   const btn = P('ysGet'); if (btn) { btn.disabled = true; btn.textContent = 'Asking COROS…'; }
   try {
-    const res = await refreshYearActivities({ year, onProgress: p => { const b = P('ysGet'); if (b && p && p.total) b.textContent = `Asking COROS… ${p.done} of ${p.total}`; } });
-    YEARS[year] = res;
+    const fetchYear = year === 'all' ? new Date().getFullYear() : year;
+    const res = await refreshYearActivities({ year: fetchYear, onProgress: p => { const b = P('ysGet'); if (b && p && p.total) b.textContent = `Asking COROS… ${p.done} of ${p.total}`; } });
+    await loadAll(); if (!YEARS[year]) YEARS[year] = res;
     applyYear();
     toast(res.activities.some(a => a.lat != null) ? 'Your year is on the map.' : 'COROS sent your workouts but no start points.', { type: 'success' });
   } catch (e) {

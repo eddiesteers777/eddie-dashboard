@@ -567,6 +567,7 @@
     "js/workoutResults.js",
     "js/workoutRibbon.js",
     "js/yearCoords.js",
+    "js/yearLine.js",
     "js/yearSports.js",
     "js/yearSportsData.js",
     "js/playbook/audioUnlock.js",
