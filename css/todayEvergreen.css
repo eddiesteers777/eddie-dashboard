@@ -51,8 +51,7 @@ html[data-sb-force] #todayItems .wk-card:first-child:not(.is-done) :is(.sb-btn-s
 
 /* The top of the page (Eddie, 2027-01-02: "change up the top logo look, it doesn't match"). The greeting no longer
    rides the wavy logo line in an SVG (js/greetingTrail.js still draws it; it is just hidden here). The real <h1>
-   shows instead, flat, in the display face, with the logo's own four lines (brand/sb-mark.svg, unaltered) as a small
-   accent under it. The brand tile at the right of the header is hidden: the mark is there once, not twice. */
+   shows instead, flat, in the display face, and no logo under it (Eddie, 2027-01-02: "take the logo out"). The brand tile at the right of the header is hidden too. */
 html[data-sb-force] .eos-today-hero{overflow:visible}
 html[data-sb-force] .eos-today-hero::after{display:none!important}
 html[data-sb-force] .eos-today-hero .gr-line{display:none!important}
@@ -61,10 +60,7 @@ html[data-sb-force] .eos-today-hero h1.gr-hidden{
   overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important;
   font:700 clamp(26px,7.4vw,34px)/1.12 var(--font-body);letter-spacing:-.01em;text-transform:none;color:#F4EDE0;
   text-wrap:balance}
-html[data-sb-force] .eos-today-hero h1.gr-hidden::after{
-  content:"";display:block;width:84px;height:28px;margin-top:12px;
-  background:url(../brand/sb-mark.svg) left center/contain no-repeat}
-html[data-sb-force] .eos-today-hero .eos-today-hero-date{margin-top:14px}
+html[data-sb-force] .eos-today-hero .eos-today-hero-date{margin-top:10px}
 /* The check-in box: the header clipped its shadow into a hard rectangle; now it is a flat glass pill with the
    gold action button (the logo's gold, dark ink on it). */
 html[data-sb-force] .ci-strip{
