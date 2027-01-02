@@ -1,6 +1,6 @@
 /* Today, the evergreen home (Eddie, 2027-01-01): index.html pins the Forest colourway in Night mode
    (<html data-sb-force="forest night">, read by js/appLookBoot.js) and this file adds the "Pines at dawn"
-   background and the logo in the phone's top bar. Nothing here touches another page: every rule starts with
+   background. Nothing here touches another page: every rule starts with
    html[data-sb-force]. The pine art is capped in brightness (scripts are in the design thread) so cream and
    light-green text keeps 4.5 : 1 anywhere on it. */
 html[data-sb-force] body>.al-bg{
@@ -8,13 +8,4 @@ html[data-sb-force] body>.al-bg{
 html[data-sb-force] .al-bg::before,html[data-sb-force] .al-bg::after{display:none!important}
 @media (min-width:900px){
   html[data-sb-force] body>.al-bg{background-image:url(../images/today/pines-d.svg)!important}
-}
-/* The logo in the phone's top bar, centred between the menu/search buttons and the bell/account. Decorative:
-   the page's name is already in the heading. Hidden when the bar is too narrow to fit it. */
-html[data-sb-force] .eos-mobile-topbar{position:relative}
-html[data-sb-force] .eos-mobile-topbar::after{
-  content:"";position:absolute;left:50%;top:50%;width:122px;height:30px;transform:translate(-50%,-50%);
-  background:url(../brand/southbound-logo.svg) center/contain no-repeat;pointer-events:none}
-@container sbmtop (max-width:344px){
-  html[data-sb-force] .eos-mobile-topbar::after{display:none}
 }

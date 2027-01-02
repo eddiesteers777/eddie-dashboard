@@ -1185,7 +1185,7 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 
 ## 2027-01-02: Today, evergreen home, first slice (branch claude/today-evergreen-home, draft, not merged)
 - Today pins the Forest colourway in Night mode (`<html data-sb-force="forest night">` in `index.html`, read by `js/appLookBoot.js`), so it is dark evergreen for everyone whatever they picked in Settings. Every other page keeps the person's choice. `tests/appLookBoot.test.mjs` covers the pin, a bad pin, and that only `index.html` pins.
-- `css/todayEvergreen.css`: the "Pines at dawn" picture behind the page (`images/today/pines-p.svg` phone, `pines-d.svg` 900px and wider; brightness capped so text stays readable) and the logo (`brand/southbound-logo.svg`, unaltered) centred in the phone top bar, hidden when the bar is narrower than 344px.
+- `css/todayEvergreen.css`: the "Pines at dawn" picture behind the page (`images/today/pines-p.svg` phone, `pines-d.svg` 900px and wider; brightness capped so text stays readable). The logo is NOT in the phone bar (Eddie removed it 2026-10-15; asking him before it returns).
 - Not done yet: the "day line" layout (next item as one big card, stops in time order). Race countdown, readiness, camp details, tabs and access are untouched.
 - Checked: static tests, smoke (96 page views), text sitting directly on the ground is 7.8 to 1 or better. Not tested on a real phone.
 
