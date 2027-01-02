@@ -181,6 +181,8 @@ test("the phone arrives before the pin and leaves after it, once", () => {
     assert.equal(phoneSceneFade({ scrollY: 0, ...o }).inn, 0);
     assert.equal(phoneSceneFade({ scrollY: 3060, ...o }).inn, 1);
     assert.equal(phoneSceneFade({ scrollY: 4500, ...o }).out, 0);
+    assert.equal(phoneSceneFade({ scrollY: 2800, ...o }).lift, -200, "on the way in it sits as far below its place as the captions do");
+    assert.equal(phoneSceneFade({ scrollY: 4500, ...o }).lift, 0);
     assert.equal(phoneSceneFade({ scrollY: 7000, ...o }).out, 1);
 });
 

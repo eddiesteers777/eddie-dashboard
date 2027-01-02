@@ -266,14 +266,15 @@
     .sbh-close-inner { padding-block: 56px; }
 }
 
-/* Short phone screens (landscape, small iPhones): the week and the step can't both fit, so stack. */
+/* Short phone screens (landscape, small iPhones): the week and the step can't both fit, so stack.
+   The phone scene (is-scene, css/homeStoryMotion.css) fits itself and stays pinned. */
 @media (max-height: 600px) {
-    .sbh-story.is-live { height: auto; }
-    .sbh-story.is-live .sbh-stick { position: relative; top: 0; height: auto; padding: 56px var(--pub-gutter) 40px; }
-    .sbh-story.is-live .sbh-story-lab { position: relative; top: 0; right: auto; text-align: left; margin: 0 auto 28px; }
-    .sbh-story.is-live .sbh-steps { position: relative; left: 0; bottom: 0; width: auto; display: grid; margin: 0 auto; }
-    .sbh-story.is-live .sbh-step { display: block; border-top: 1px solid var(--border); padding-top: 20px; animation: none; }
-    .sbh-story.is-live .sbh-week, .sbh-story.is-live .sbh-bar { display: none; }
+    .sbh-story.is-live:not(.is-scene) { height: auto; }
+    .sbh-story.is-live:not(.is-scene) .sbh-stick { position: relative; top: 0; height: auto; padding: 56px var(--pub-gutter) 40px; }
+    .sbh-story.is-live:not(.is-scene) .sbh-story-lab { position: relative; top: 0; right: auto; text-align: left; margin: 0 auto 28px; }
+    .sbh-story.is-live:not(.is-scene) .sbh-steps { position: relative; left: 0; bottom: 0; width: auto; display: grid; margin: 0 auto; }
+    .sbh-story.is-live:not(.is-scene) .sbh-step { display: block; border-top: 1px solid var(--border); padding-top: 20px; animation: none; }
+    .sbh-story.is-live:not(.is-scene) .sbh-week, .sbh-story.is-live:not(.is-scene) .sbh-bar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -196,7 +196,7 @@ export function stepOffset(step, stepPx, turnPx) {
 /* The phone arrives before the scene pins (y0) and leaves as it lets go (y1), moving with the page: in 0..1, out 0..1. */
 export function phoneSceneFade({ scrollY, vh, y0, y1 }) {
     const y = num(scrollY), v = Math.max(1, num(vh));
-    return { inn: ramp(y, num(y0) - v * 0.4, num(y0) + v * 0.02), out: ramp(y, num(y1) + v * 0.6, num(y1) + v * 0.95), lift: Math.max(0, y - num(y1)) };
+    return { inn: ramp(y, num(y0) - v * 0.95, num(y0) - v * 0.7), out: ramp(y, num(y1) + v * 0.6, num(y1) + v * 0.95), lift: y < num(y0) ? y - num(y0) : Math.max(0, y - num(y1)) };
 }
 
 /* The ball moves only at two moments: one pass when the scene turns (stage 1), and into the goal as the cream close arrives (stage 2). */

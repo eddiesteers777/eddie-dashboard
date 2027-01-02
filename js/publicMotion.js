@@ -61,7 +61,7 @@ function reveals(page) {
             if (above) { el.classList.remove("pm-h", "pm-wipe", "pm-photo", "pm-list"); el.classList.add("pm-in", "pm-now"); return; }
             show(el, false);
         });
-    }, { rootMargin: "0px 0px -8% 0px", threshold: 0 });
+    }, { rootMargin: "0px", threshold: 0 });
     jobs.forEach((el) => io.observe(el));
     // A fast flick can skip an element between two checks and the observer never reports it.
     // When scrolling settles, anything left above the screen is simply shown (no layout reads while moving).

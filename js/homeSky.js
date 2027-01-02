@@ -351,10 +351,11 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 // The scene: where we are in it (offset from the pin), which step, how far through its recording.
                 const sa = sceneAt({ offset: y - sc.y0, stepPx: sc.S, turnPx: sc.T });
                 const fade = phoneSceneFade({ scrollY: y, vh, y0: sc.y0, y1: sc.y1 });
+                // The phone rides in and out with the captions, so a title never crosses it.
                 const vis = fade.inn * (1 - fade.out);
                 ride.style.opacity = vis.toFixed(3);
                 ride.style.visibility = vis > 0.01 ? "visible" : "hidden";
-                ride.style.transform = `translate3d(0,${((1 - fade.inn) * 90 - fade.lift).toFixed(1)}px,0)`;
+                ride.style.transform = `translate3d(0,${(-fade.lift).toFixed(1)}px,0)`;
                 // The one deliberate move: the phone turns while the story hands over to "After the session".
                 const tu = sa.turn > 0 && sa.turn < 1 ? Math.sin(Math.PI * sa.turn) : 0;
                 if (phone._tu !== tu) {
