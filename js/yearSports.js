@@ -550,7 +550,9 @@ async function playYear() {
 function stopPlay(quiet) {
   if (!state.playing && !quiet) return; playToken++; state.playing = false;
   $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); $('cap').classList.remove('ys-on'); $('reelStop').classList.remove('ys-on'); $('root').classList.remove('ys-reeling');
-  endLine(); clearReel(); if (map) map.easeTo({pitch:0,bearing:0,duration:600});
+  endLine(); clearReel();
+  // Stopped mid-replay the camera can be at street zoom over empty ground: bring the whole year back into view.
+  if (map && (quiet || !fitTo(ACT, {duration:reduce?0:900, pitch:0, bearing:0}))) map.easeTo({pitch:0,bearing:0,duration:reduce?0:600});
   setPlayButton(false);
   if (map) refresh(false);
 }
