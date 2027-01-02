@@ -304,8 +304,9 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                     heroInner.style.opacity = a.toFixed(3);
                     heroInner.style.transform = `translate3d(0,${((1 - a) * 24).toFixed(1)}px,0)`;
                 }
-                if (video && y < tops.openH + tops.heroOnly * 1.2) video.style.transform = `scale(${(1 + (p < 1 ? 0.08 * (1 - ez(p)) : hp * 0.12)).toFixed(4)})`;
-                if (headline && y < tops.openH + tops.heroOnly * 1.2) headline.style.transform = `translate3d(0,${(hp * -60).toFixed(1)}px,0)`;
+                // js/homeTop.js moves the photo and the headline (framing as the page moves on).
+                if (false && video && y < tops.openH + tops.heroOnly * 1.2) video.style.transform = `scale(${(1 + (p < 1 ? 0.08 * (1 - ez(p)) : hp * 0.12)).toFixed(4)})`;
+                if (false && headline && y < tops.openH + tops.heroOnly * 1.2) headline.style.transform = `translate3d(0,${(hp * -60).toFixed(1)}px,0)`;
             }
             {
                 const small = window.innerWidth <= 760, top = barH();
@@ -370,13 +371,7 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
             const step = parseInt(stick?.dataset.s, 10) || 1;
             if (numeral && numeral.textContent !== String(step)) numeral.textContent = step;
             if (hz && cards) cards.style.transform = `translate3d(${(-sidewaysProgress(tops.hzTop - y - barH(), hzMax) * hzMax).toFixed(1)}px,0,0)`;
-            if (words.length && bigEl) {
-                const t = Math.min(1, Math.max(0, (vh * 0.82 - (bigTop - y)) / (vh * 0.5 + bigH)));
-                if (t > 0 && t < 1 || t !== lastWordsT) {
-                    lastWordsT = t;
-                    words.forEach((w, i) => { w.style.opacity = (0.2 + 0.8 * Math.min(1, Math.max(0, t * (words.length + 3) - i))).toFixed(2); });
-                }
-            }
+            // The coach sentence is revealed by js/homeTop.js (always readable); nothing dims the words here.
             // The toolbar slides away on the way down and comes back on the way up. It stays while the menu is open or focused.
             navBar = navBar || document.querySelector(".pub-navbar");
             if (navBar) {
