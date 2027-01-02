@@ -57,7 +57,11 @@ export async function pushStrava(store = loadStrava()) {
  * on another device); sends this device's when it's newer (imported offline).
  * Resolves true (and sends sb:strava-updated) when this device's copy changed.
  */
-export async function syncStrava() {
+let syncing = null;
+export function syncStrava() {
+    return syncing || (syncing = pullStrava().finally(() => { syncing = null; }));
+}
+async function pullStrava() {
     try {
         const c = await cloud();
         if (!c) return false;
@@ -70,6 +74,15 @@ export async function syncStrava() {
         const docs = await Promise.all(Array.from({ length: n }, (_, i) => c.fs.getDoc(c.ref(`strava-${i + 1}`))));
         const store = JSON.parse(docs.map(d => d.data()?.data || "").join(""));
         if (!store?.acts) return false;
+        // Something was imported here while the account's copy was on its way: keep both.
+        const now = loadStrava();
+        if ((now.updatedAt || 0) > (local.updatedAt || 0)) {
+            const both = { ...now, updatedAt: Date.now(), acts: { ...store.acts, ...now.acts } };
+            saveLocal(both);
+            window.dispatchEvent(new CustomEvent(STRAVA_EVENT));
+            await pushStrava(both);
+            return true;
+        }
         saveLocal(store);
         window.dispatchEvent(new CustomEvent(STRAVA_EVENT));
         return true;

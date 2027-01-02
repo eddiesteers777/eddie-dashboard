@@ -13,9 +13,10 @@ function writer() {
  * A running activity: points [{ t: seconds from start, d: meters, hr }],
  * laps [{ start, elapsed, timer, m, hr, intensity }], session totals.
  * Exercises what real files do: a big-endian session definition, a
- * developer field on records, compressed-timestamp records and GPS fields.
+ * developer field on records, compressed-timestamp records and GPS fields
+ * (`at`: made-up [lat, lon] of every record, null = indoors; `sessionAt`: the session's start).
  */
-export function buildFit({ startSec, offsetSec = -18000, sport = 1, subSport = 0, points = [], laps = [], session = {}, manufacturer = 294, product = 804, compressed = true } = {}) {
+export function buildFit({ startSec, offsetSec = -18000, sport = 1, subSport = 0, points = [], laps = [], session = {}, manufacturer = 294, product = 804, compressed = true, at = [39.77, -86.16], sessionAt = null } = {}) {
     const w = writer();
     const fit = s => s - FIT_EPOCH;
     const defs = {};
@@ -39,14 +40,14 @@ export function buildFit({ startSec, offsetSec = -18000, sport = 1, subSport = 0
     define(2, 20, [[0, 0x85], [1, 0x85], [5, 0x86], [3, 0x02]]);
     points.forEach((p, i) => {
         const ts = fit(startSec) + p.t;
-        const gps = [Math.round(39.77 * 2 ** 31 / 180), Math.round(-86.16 * 2 ** 31 / 180)];
+        const gps = at ? [Math.round(at[0] * 2 ** 31 / 180), Math.round(at[1] * 2 ** 31 / 180)] : [null, null];
         if (compressed && i % 2 === 1) data(2, [...gps, p.d * 100, p.hr], 0x80 | (2 << 5) | (ts & 0x1F));
         else data(1, [ts, ...gps, p.d * 100, p.hr]);
     });
     define(3, 19, [[253, 0x86], [2, 0x86], [7, 0x86], [8, 0x86], [9, 0x86], [15, 0x02], [23, 0x00]]);
     for (const l of laps) data(3, [fit(startSec) + l.start + l.elapsed, fit(startSec) + l.start, l.elapsed * 1000, l.timer * 1000, l.m * 100, l.hr, l.intensity ?? 0]);
-    define(4, 18, [[253, 0x86], [2, 0x86], [5, 0x00], [6, 0x00], [7, 0x86], [8, 0x86], [9, 0x86], [11, 0x84], [16, 0x02], [17, 0x02], [22, 0x84]], { be: true });
-    data(4, [fit(startSec) + (session.elapsed || 0), fit(startSec), sport, subSport, (session.elapsed || 0) * 1000, (session.timer || 0) * 1000, session.m != null ? session.m * 100 : null, session.calories, session.avgHr, session.maxHr, session.ascent]);
+    define(4, 18, [[253, 0x86], [2, 0x86], [5, 0x00], [6, 0x00], [7, 0x86], [8, 0x86], [9, 0x86], [11, 0x84], [16, 0x02], [17, 0x02], [22, 0x84], [3, 0x85], [4, 0x85]], { be: true });
+    data(4, [fit(startSec) + (session.elapsed || 0), fit(startSec), sport, subSport, (session.elapsed || 0) * 1000, (session.timer || 0) * 1000, session.m != null ? session.m * 100 : null, session.calories, session.avgHr, session.maxHr, session.ascent, ...(sessionAt ? sessionAt.map(x => Math.round(x * 2 ** 31 / 180)) : [null, null])]);
     define(5, 34, [[253, 0x86], [5, 0x86]]);
     const end = fit(startSec) + (session.elapsed || 0);
     data(5, [end, end + offsetSec]);

@@ -2,15 +2,16 @@
    Southbound — the "Import from Strava" card on Analytics
 
    The person picks Strava's archive (.zip), the unzipped folder, or files
-   (activities.csv, .fit / .fit.gz). js/stravaArchive.js reads them on the
-   device, js/stravaHistory.js merges them into what's saved (importing
-   again updates, never doubles), js/stravaStore.js saves it to their
-   account, and the trends redraw (sb:strava-updated).
+   (activities.csv, .fit / .fit.gz). js/stravaIngest.js reads them on the
+   device, merges them into what's saved (importing again updates, never
+   doubles), saves that to their account, and keeps where each one started
+   on this device for Year in sports. The trends redraw (sb:strava-updated).
 ========================================== */
 
-import { readArchive } from "./stravaArchive.js";
-import { mergeActivities, combineRuns, stravaSummary } from "./stravaHistory.js";
-import { loadStrava, saveStrava, clearStrava, STRAVA_EVENT } from "./stravaStore.js";
+import { ingestStrava, FULL_MESSAGE } from "./stravaIngest.js";
+import { forgetStravaPlaces } from "./yearCoords.js";
+import { combineRuns, stravaSummary } from "./stravaHistory.js";
+import { loadStrava, clearStrava, STRAVA_EVENT } from "./stravaStore.js";
 import { runsBetween, emptyHistory, HISTORY_KEY } from "./corosHistory.js";
 import { toast, sbConfirm, friendlyError } from "./ui.js";
 
@@ -48,7 +49,7 @@ async function importFiles(files) {
     for (const id of ["stravaZipBtn", "stravaFolderBtn", "stravaFilesBtn"]) $(id).disabled = true;
     progress(0, 0);
     try {
-        const { activities, stats } = await readArchive([...files], { onProgress: ({ done, total }) => progress(done, total) });
+        const { activities, stats, store, added, updated, placesSaved, accountSave } = await ingestStrava(files, { onProgress: ({ done, total }) => progress(done, total) });
         if (!activities.length) {
             result.textContent = stats.notFit
                 ? "Those were .gpx / .tcx files. Choose activities.csv from the same Strava folder too (or the whole .zip): Southbound reads those activities from it."
@@ -57,16 +58,15 @@ async function importFiles(files) {
             result.hidden = false;
             return;
         }
-        const { store, added, updated } = mergeActivities(loadStrava(), activities);
         const imported = Object.fromEntries(activities.map(a => [a.k, store.acts[a.k]]));
         const { overlap } = combineRuns(corosRuns(), imported);
-        // Saved on this device right away; the account copy follows in the
+        // Saved on this device already; the account copy follows in the
         // background (it can take a while on a slow connection).
-        const accountSave = saveStrava(store);
         const runs = activities.filter(a => a.y === "run").length;
         const parts = [
             `Read ${plural(activities.length, "activity", "activities")} (${plural(runs, "run", "runs")}): ${n(added)} new${updated ? `, ${n(updated)} updated` : ""}.`,
             overlap ? `${plural(overlap, "run was", "runs were")} already here from COROS, so ${overlap === 1 ? "it's" : "they're"} counted once.` : "",
+            stats.placed ? (placesSaved ? `${plural(stats.placed, "start point", "start points")} added to <a href="year-sports.html">Year in sports</a>, on this device only.` : "This device is out of space, so the places for Year in sports weren't saved.") : "",
             stats.unreadable ? `${plural(stats.unreadable, "file", "files")} couldn't be read.` : ""
         ];
         result.innerHTML = `${parts.filter(Boolean).join(" ")} <span class="sv-saving" data-el="saving">Saving to your account…</span>`;
@@ -77,7 +77,7 @@ async function importFiles(files) {
             if (el) el.textContent = ok ? "Saved to your account." : "Saved on this device; it goes to your account the next time you open Analytics online.";
         });
     } catch (error) {
-        result.textContent = /zip/i.test(error?.message || "") ? error.message : friendlyError(error, "read that archive");
+        result.textContent = /zip/i.test(error?.message || "") || error?.message === FULL_MESSAGE ? error.message : friendlyError(error, "read that archive");
         result.classList.add("is-error");
         result.hidden = false;
     } finally {
@@ -99,7 +99,7 @@ function init() {
     if (!("webkitdirectory" in $("stravaFolderInput")) || matchMedia("(pointer: coarse)").matches) $("stravaFolderBtn").hidden = true;
     $("stravaRemoveBtn").addEventListener("click", async () => {
         if (!(await sbConfirm("Your Strava activities come off the charts on every device. Your COROS runs stay. You can import the archive again any time.", { title: "Remove your Strava history?", confirmLabel: "Remove", danger: true }))) return;
-        try { await clearStrava(); toast("Strava history removed"); }
+        try { const gone = clearStrava(); forgetStravaPlaces(); await gone; toast("Strava history removed"); }
         catch (error) { toast(friendlyError(error, "remove it"), { type: "error" }); }
         $("stravaResult").hidden = true;
         renderStatus();

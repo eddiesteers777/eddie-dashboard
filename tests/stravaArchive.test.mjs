@@ -3,7 +3,7 @@ process.env.TZ = "America/Chicago";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import { parseCsv, csvDate, readActivitiesCsv, listZip, readZipEntry, readArchive, activityKey, csvShift } from "../js/stravaArchive.js";
+import { parseCsv, csvDate, readActivitiesCsv, listZip, readZipEntry, readArchive, activityKey, csvShift, firstPoint } from "../js/stravaArchive.js";
 import { steadyRun, buildZip } from "./fitFixture.mjs";
 
 // Strava's real header (English account): some columns repeat (Elapsed Time, Distance, Max Heart Rate…).
@@ -61,8 +61,8 @@ test("the whole archive: the watch file for its run, the csv for the rest", asyn
     const zip = buildZip({ "activities.csv": CSV, "activities/21491610379.fit.gz": fit, "activities/9900001.gpx": "<gpx/>", "media/x.jpg": new Uint8Array(10) }, { deflate: zlib.deflateRawSync });
     const progress = [];
     const { activities, stats } = await readArchive([new File([zip], "export_123.zip")], { onProgress: p => progress.push(p) });
-    assert.deepEqual(stats, { rows: 5, fitRead: 1, fromCsv: 4, unreadable: 0, skipped: 0, shiftSec: 0, notFit: 1 });
-    assert.deepEqual(progress.at(-1), { done: 1, total: 1 });
+    assert.deepEqual(stats, { rows: 5, fitRead: 1, fromCsv: 4, unreadable: 0, skipped: 0, shiftSec: 0, notFit: 1, placed: 1 });
+    assert.deepEqual(progress.at(-1), { done: 2, total: 2 });
     const long = activities.find(a => a.k === "f21491610379");
     assert.equal(long.src, "fit");
     assert.equal(long.n, "19 mile long run, MP finish");
@@ -95,4 +95,21 @@ test("an activity has the same key from its file or its csv row", () => {
     assert.equal(activityKey({ file: "21491610379.fit.gz", activityId: "15001" }), "f21491610379");
     assert.equal(activityKey({ activityId: "15001" }), "a15001");
     assert.equal(activityKey({ startSec: 99 }), "t99");
+});
+
+test("where an activity started: .fit, .gpx and .tcx, to about 100 m, and never inside the activity", async () => {
+    assert.deepEqual(firstPoint('<gpx><trk><trkseg><trkpt lat="40.123456" lon="-100.654321"><ele>1</ele></trkpt><trkpt lat="1" lon="2"/></trkseg></trk></gpx>'), { lat: 40.123, lon: -100.654 });
+    assert.deepEqual(firstPoint("<gpx><trkpt lon='-100.5' lat='40.5'/></gpx>"), { lat: 40.5, lon: -100.5 });
+    assert.deepEqual(firstPoint("<Trackpoint><Time>x</Time><Position><LatitudeDegrees>40.9996</LatitudeDegrees><LongitudeDegrees>-99.1</LongitudeDegrees></Position></Trackpoint>"), { lat: 41, lon: -99.1 });
+    for (const t of ["<gpx/>", "", '<trkpt lat="0" lon="0"/>', '<trkpt lat="x" lon="2"/>', '<trkpt lat="95" lon="2"/>']) assert.equal(firstPoint(t), null);
+    const r = (id, file) => row({ id, date: "May 1, 2018, 11:00:00 AM", name: `Run ${id}`, type: "Run", elapsed: 1800, moving: 1800, km: 5, file });
+    const csv = [HEAD, r("1", "activities/11.gpx"), r("2", "activities/12.tcx.gz"), r("3", "activities/13.fit.gz"), r("4", "activities/14.fit.gz"), r("5", "activities/15.gpx")].join("\n");
+    const fit = at => zlib.gzipSync(steadyRun({ startSec: Date.UTC(2018, 4, 1, 11) / 1000, km: 5, secPerKm: 360, at }));
+    const zip = buildZip({ "activities.csv": csv, "activities/11.gpx": '<gpx><trkpt lat="40.1" lon="-100.1"/></gpx>', "activities/12.tcx.gz": zlib.gzipSync("   <Position><LatitudeDegrees>40.2</LatitudeDegrees><LongitudeDegrees>-100.2</LongitudeDegrees></Position>"),
+        "activities/13.fit.gz": fit([40.30049, -100.3]), "activities/14.fit.gz": fit(null), "activities/15.gpx": "broken", "activities/99.gpx": '<trkpt lat="10" lon="10"/>' });
+    const { activities, stats, places, noPlace } = await readArchive([new File([zip], "x.zip")]);
+    assert.deepEqual(noPlace.sort(), ["f14", "f15"]);
+    assert.deepEqual(places.map(p => [p.id, p.lat, p.lon, p.date]).sort(), [["f11", 40.1, -100.1, "2018-05-01"], ["f12", 40.2, -100.2, "2018-05-01"], ["f13", 40.3, -100.3, "2018-05-01"]]);
+    assert.equal(stats.placed, 3); assert.equal(stats.unreadable, 0); assert.equal(activities.length, 5, "a stray file with no row is not an activity");
+    assert.ok(!/lat|lon|place|40\.1|-100/i.test(JSON.stringify(activities)), "what syncs to the account holds no place");
 });

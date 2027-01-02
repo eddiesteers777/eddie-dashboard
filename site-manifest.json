@@ -491,6 +491,7 @@
     "js/stravaData.js",
     "js/stravaHistory.js",
     "js/stravaImport.js",
+    "js/stravaIngest.js",
     "js/stravaStore.js",
     "js/strength.js",
     "js/strengthBuilder.js",
@@ -581,6 +582,8 @@
     "js/yearDeck.js",
     "js/yearLine.js",
     "js/yearRecap.js",
+    "js/yearReel.js",
+    "js/yearRuns.js",
     "js/yearScenes.js",
     "js/yearSports.js",
     "js/yearSportsData.js",
@@ -734,6 +737,7 @@
     "css/week.css",
     "css/weekly-review.css",
     "css/workout.css",
+    "css/yearPanel.css",
     "css/yearSports.css"
   ]
 }

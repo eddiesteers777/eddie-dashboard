@@ -35,16 +35,19 @@ test("privacy.html tells people about Year in sports", () => {
 
 test("the replay loads no route or moment files and the finale starts from the fixed city centre", () => {
     const js = read("js/yearSports.js");
-    assert.match(js, /const ROUTES = \{\};/);
-    assert.match(js, /MOMENTS = pickMoments\(ACT, HOME, isRun\)/, "special runs come from the data on the device");
-    assert.ok(!/routes\.json|moments\.json/.test(js));
+    assert.match(js, /moments = pickMoments\(ACT, HOME, isRun\)/, "special runs come from the data on the device");
+    assert.ok(!/routes\.json|moments\.json|reelRt/.test(js));
     assert.match(js, /LN_START/);
     assert.ok(!/HOME\.(lat|lon)[^;\n]*LN_START|LN_START\s*=\s*HOME/.test(js), "the line never starts at a saved start point");
     assert.match(read("js/yearLine.js"), /name: "Birmingham"/);
 });
 
-test("the places and special-run scenes never send or store anything, and a trip's arc starts from a town centre", () => {
-    const scenes = read("js/yearScenes.js"), js = read("js/yearSports.js");
-    assert.ok(!/localStorage|sessionStorage|fetch\(|firebase/i.test(scenes.replace(/\/\*[\s\S]*?\*\//g, "")));
-    assert.match(js, /from = M\.kind === 'trip' \? homeTown\(\) : null/);
+test("the scenes and the replay plan never send or store anything", () => {
+    for (const f of ["js/yearScenes.js", "js/yearReel.js"]) assert.ok(!/localStorage|sessionStorage|fetch\(|firebase/i.test(read(f).replace(/\/\*[\s\S]*?\*\//g, "")), f);
+});
+
+test("a Strava download's start points go only to the device list, never into what syncs", () => {
+    const ingest = read("js/stravaIngest.js");
+    assert.match(ingest, /rememberStravaPlaces\(places/); assert.match(ingest, /mergeActivities\(loadStrava\(\), activities\)/);
+    for (const f of ["js/stravaStore.js", "js/stravaHistory.js"]) assert.ok(!/stravaPlaces|yearCoords|coros-run-coords/.test(read(f)), f);
 });
