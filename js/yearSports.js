@@ -14,6 +14,7 @@ import { loadYearActivities, loadYearsWithData, refreshYearActivities, hasCoros 
 import { clearYearCoords } from "./yearCoords.js";
 import { LN_START, gcArc, citiesReached, totalRunMiles } from "./yearLine.js";
 import { recapFor, hasRecap, openDeck, wireDeck, deckOpen, closeDeck } from "./yearDeck.js";
+import { isGlitchRun, stateAt, whereYouRan, tallyText, pickMoments, placeName } from "./yearScenes.js";
 import { toast, sbConfirm, friendlyError } from "./ui.js";
 
 
@@ -29,7 +30,9 @@ const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const $ = id => document.getElementById('ys-' + id);
 const fmtMi = km => { const m = km / MI; return m >= 100 ? Math.round(m).toLocaleString() : m.toFixed(1); };
 const fmtDur = s => { const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? h+'h '+String(m).padStart(2,'0')+'m' : m+' min'; };
-const paceMi = (km, sec) => { if(!km||!sec||km<0.3) return ''; const p = sec/(km/MI); return Math.floor(p/60)+':'+String(Math.round(p%60)).padStart(2,'0'); };
+const paceMi = (km, sec) => { if(!km||!sec||km<0.3) return ''; const p = Math.round(sec/(km/MI)); return Math.floor(p/60)+':'+String(p%60).padStart(2,'0'); };
+const hms = s => { s = Math.max(0, Math.round(s)); return `${s/3600|0}:${String((s%3600)/60|0).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
+const isRun = a => a.g === 'run';
 const dayOf = d => new Date(d+'T12:00:00');
 const hav = (a,b,c,d) => { const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r; const h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
 
@@ -62,8 +65,7 @@ function loadLibrary() {
 function webglOk() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
 
 /* ---------- which state was a point in (bundled polygons, no lookup service) ---------- */
-function inPoly(pt, poly) { let c = false; for (const ring of poly) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) c = !c; } return c; }
-function whereIs(lo, la) { for (const f of GEO.fill.features) { const g = f.geometry; const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; for (const p of polys) if (inPoly([lo, la], p)) return f.properties; } return null; }
+const whereIs = (lo, la) => stateAt(GEO.fill.features, lo, la);
 /* "Near Birmingham, AL" when a listed town is within 60 km, otherwise the state. */
 const placeLabel = s => s.near ? { name: s.near.name + ', ' + (ABBR[s.near.state] || s.near.state || ''), near: true } : s.where ? { name: s.where.name, near: false } : { name: 'Other places', near: false };
 
@@ -149,6 +151,8 @@ function buildMap() {
     attributionControl:false, renderWorldCopies:false, fadeDuration:0, canvasContextAttributes:{antialias:true}, dragRotate:true, pitchWithRotate:true,
     dragPan:{linearity:.22, deceleration:2100, maxSpeed:2600}, touchPitch:true, doubleClickZoom:true
   });
+  // the replay's speed button also speeds up the camera (SPEED is 1 outside a replay)
+  for (const fn of ['easeTo','flyTo','fitBounds']) { const go = map[fn].bind(map); map[fn] = (a, o, e) => fn === 'fitBounds' ? go(a, o && o.duration ? { ...o, duration:o.duration/SPEED } : o, e) : go(a && a.duration ? { ...a, duration:a.duration/SPEED } : a, o); }
   map.addControl(new maplibregl.ScaleControl({maxWidth:90,unit:'imperial'}),'top-left');
   map.addControl(new maplibregl.AttributionControl({compact:true, customAttribution:'Natural Earth · Terrain: AWS Open Data (USGS, NASA)'}), 'bottom-left');
   map.on('styleimagemissing', e => makeImage(e.id));
@@ -283,6 +287,7 @@ function buildPanel() {
   $('months').innerHTML = MONTHS.map((m,i) => `<button class="ys-mo" data-m="${i}" aria-pressed="false" aria-label="${m}"><i style="height:4px"></i><span>${m[0]}</span></button>`).join('');
   $('months').onclick = e => { const b = e.target.closest('.ys-mo'); if (!b) return; const m = +b.dataset.m; state.month = state.month===m ? null : m; closeCard(); refresh(true); };
   $('reelStop').onclick = () => stopPlay();
+  $('reelSpd').onclick = () => setSpeed(SPEED === 4 ? 1 : SPEED * 2);
   $('play').onclick = () => state.playing ? stopPlay() : playYear();
   wireDeck(); $('deckOpen').onclick = () => showDeck($('deckOpen')); syncDeckButton();
   $('grab').onclick = () => setSheet($('sheet').dataset.s==='full' ? 'peek' : 'full');
@@ -367,7 +372,8 @@ function openSpot(key, fly) {
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function closeCard() {
   if (!$('card').classList.contains('ys-on')) return;
-  $('card').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); state.selected = null; map.setFilter('sel',['==',['get','key'],'']);
+  $('card').classList.remove('ys-on'); if (!state.playing) $('sheet').classList.remove('ys-hidden');   // a tap on the map mid-replay must not bring the sheet back
+  state.selected = null; map.setFilter('sel',['==',['get','key'],'']);
 }
 
 /* ---------- sheet drag ---------- */
@@ -394,7 +400,8 @@ function dragSheet() {
 /* ---------- play the year: the reel ---------- */
 // Routes and marquee moments come from private per-run files in the preview; the app has neither, so both stay
 // empty and those branches never run. Nothing here invents data.
-const ROUTES = {}, MOMENTS = {};
+const ROUTES = {}; let MOMENTS = new Map();   // special runs: activity -> { kind, tag }, chosen in playYear
+let SPEED = 1;                                // replay speed: 1, 2 or 4
 let playToken = 0;
 const ease = x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
 /** A gentle curved hop from one start point to the next (no real route implied). */
@@ -426,10 +433,11 @@ function clearReel() {
 function pickBeats(m) {
   const pts = ACT.filter(a => a.ym===m && a.pin).sort((a,b)=>a.ts-b.ts);
   const far = a => hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60;
-  const keep = new Set(pts.filter(a => far(a) || MOMENTS[a.ts]));
+  const keep = new Set(pts.filter(a => far(a) || MOMENTS.has(a)));
   pts.filter(a=>!far(a)).sort((a,b)=>(ROUTES[b.ts]?1e3:0)+(b.km||0)-((ROUTES[a.ts]?1e3:0)+(a.km||0))).slice(0, Math.max(0,(year==='all'?2:3)-keep.size)).forEach(a=>keep.add(a));
   return pts.filter(a=>keep.has(a));
 }
+function setSpeed(v) { SPEED = v; $('reelSpd').textContent = v + '×'; $('reelSpd').setAttribute('aria-label', `Replay speed ${v} times. Change speed`); }
 const playLabel = () => year === 'all' ? 'Play all time' : 'Play the year';
 const PLAY_ICON = '<svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>';
 const setPlayButton = playing => { $('play').innerHTML = playing ? '<svg viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg>Stop' : PLAY_ICON + playLabel(); };
@@ -440,7 +448,7 @@ async function oneLine(live, tween, sleep) {
   const totalMi = totalRunMiles(ACT, a => a.g === 'run');   // every run, with or without a GPS start
   const { reach, next, far } = citiesReached(totalMi);
   const start = [LN_START.lon, LN_START.lat], ln = $('ln'), root = $('root');
-  root.classList.add('ys-lining'); ln.classList.add('ys-on'); $('lnList').innerHTML = ''; $('lnMi').textContent = '';
+  root.classList.add('ys-lining'); ln.classList.add('ys-on'); $('lnList').innerHTML = ''; $('lnMi').textContent = ''; $('lnK').textContent = "If you'd run it in one line"; ln.classList.remove('ys-vis');
   $('lnT').textContent = `${Math.round(totalMi).toLocaleString()} miles`;
   const mk = (ll, cls, txt) => { const el = document.createElement('div'); if (cls==='dot') el.className = 'ys-lnDot'; else { const i = document.createElement('div'); i.className = 'ys-lnLbl ' + cls; i.textContent = txt; el.appendChild(i); } const m = new maplibregl.Marker({element:el, anchor: cls==='dot'?'center':'bottom'}).setLngLat(ll).addTo(map); lnMarkers.push(m); return m; };
   ['glow','clusters','pins','sel'].forEach(l => map.setLayoutProperty(l,'visibility','none'));
@@ -469,8 +477,103 @@ async function oneLine(live, tween, sleep) {
     const a = document.createElement('span'); a.textContent = `${Math.round(next.d-totalMi).toLocaleString()} mi short of ${next.n}`; const b = document.createElement('b'); b.textContent = Math.round(next.d).toLocaleString() + ' mi'; row.append(a, b); $('lnList').prepend(row); }
   await sleep(5200);
 }
+/* ---------- where you ran: countries, then states and provinces, then places, lit in gold ---------- */
+const NONE = ['in',['get','name'],['literal',['~']]];
+function ensureVis() {
+  if (map.getSource('visFill')) return;
+  map.addSource('visFill',{type:'geojson',data:GEO.fill}); map.addSource('visPlaces',{type:'geojson',data:EMPTY_FC()});
+  const add = l => map.addLayer(l, 'glow');
+  add({id:'vis-country',type:'fill',source:'visFill',filter:NONE,paint:{'fill-color':'#D2AD62','fill-opacity':0,'fill-antialias':false}});
+  add({id:'vis-state',type:'fill',source:'visFill',filter:NONE,paint:{'fill-color':'#E9C778','fill-opacity':.2}});
+  add({id:'vis-new',type:'fill',source:'visFill',filter:NONE,paint:{'fill-color':'#FFF3CF','fill-opacity':0}});
+  add({id:'vis-glow',type:'line',source:'visFill',filter:NONE,layout:{'line-join':'round'},paint:{'line-color':'#F1D48A','line-width':['interpolate',['linear'],['zoom'],2,5,6,12],'line-blur':7,'line-opacity':.85}});
+  add({id:'vis-edge',type:'line',source:'visFill',filter:NONE,paint:{'line-color':'#FFE9B0','line-width':1.4,'line-opacity':.95}});
+  add({id:'vis-place-glow',type:'circle',source:'visPlaces',paint:{'circle-radius':['get','r'],'circle-color':'#F1D48A','circle-blur':.9,'circle-opacity':.85}});
+  add({id:'vis-place',type:'circle',source:'visPlaces',paint:{'circle-radius':2.6,'circle-color':'#FFF3CF'}});
+}
+function litStates(names) { const f = names.length ? ['in',['get','name'],['literal',names]] : NONE; ['vis-state','vis-glow','vis-edge'].forEach(l => map.setFilter(l, f)); }
+function clearVis() {
+  if (!map || !map.getSource('visFill')) return;
+  litStates([]); map.setFilter('vis-new', NONE); map.setFilter('vis-country', NONE); map.getSource('visPlaces').setData(EMPTY_FC());
+}
+async function whereScene(live, tween, sleep) {
+  const w = whereYouRan(SPOTS, isRun); if (!w.states.length) return;
+  clearVis(); const ln = $('ln'), CN = { US:'United States', CA:'Canada' };
+  const row = (a, b, top) => { const d = document.createElement('div'); if (top) d.className = 'ys-top'; const x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); $('lnList').prepend(d); };
+  $('root').classList.add('ys-lining'); ln.classList.add('ys-on','ys-vis'); $('lnList').innerHTML = ''; $('lnK').textContent = 'Where you ran'; $('lnT').textContent = yearLabel(); $('lnMi').textContent = '';
+  ['glow','clusters','pins','sel','reel-done'].forEach(l => map.setLayoutProperty(l,'visibility','none'));
+  // frame the whole outline of every state, not just the pins
+  const b = new maplibregl.LngLatBounds(), names = new Set(w.states.map(o => o.name));
+  for (const f of GEO.fill.features) if (names.has(f.properties.name)) { const g = f.geometry; (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).forEach(p => p[0].forEach(c => b.extend(c))); }
+  const short = innerHeight < 640;
+  map.fitBounds(b, {padding:{top:short?140:170, bottom:short?270:330, left:30, right:30}, maxZoom:3.4, pitch:0, bearing:0, duration:reduce?0:2400, essential:true}); await sleep(2300); if (!live()) return;
+  map.setFilter('vis-country',['in',['get','country'],['literal',w.countries]]);
+  await tween(1400, k => map.setPaintProperty('vis-country','fill-opacity',.22*ease(k))); if (!live()) return;
+  for (let i = 0; i < w.countries.length; i++) { row(CN[w.countries[i]] || w.countries[i], 'country', true); $('lnMi').textContent = tallyText(i+1, []); await sleep(500); if (!live()) return; }
+  for (let i = 0; i < w.states.length; i++) {
+    const o = w.states[i], lit = w.states.slice(0, i+1);
+    litStates(lit.map(x => x.name)); map.setFilter('vis-new',['==',['get','name'],o.name]);
+    $('lnMi').textContent = tallyText(w.countries.length, lit); row(o.name, `${o.n} ${o.n===1?'run':'runs'}`);
+    await tween(520, k => map.setPaintProperty('vis-new','fill-opacity', reduce ? 0 : .75*Math.sin(Math.PI*k))); await sleep(w.states.length > 14 ? 90 : 220); if (!live()) return;
+  }
+  if (w.places.length) {
+    map.getSource('visPlaces').setData({type:'FeatureCollection',features:w.places.map(o => ({type:'Feature',properties:{r:Math.min(26, 9+Math.sqrt(o.n)*2.4)},geometry:{type:'Point',coordinates:[o.lon,o.lat]}}))});
+    $('lnMi').textContent = tallyText(w.countries.length, w.states, w.places.length); row('Towns and counties you ran in', String(w.places.length), true);
+    await tween(1200, k => { map.setPaintProperty('vis-place-glow','circle-opacity',.85*ease(k)); map.setPaintProperty('vis-place','circle-opacity',ease(k)); }); if (!live()) return;
+  }
+  await sleep(900); if (!live()) return;
+  map.easeTo({center:[HOME.lon,HOME.lat], zoom:5.4, pitch:30, duration:reduce?0:3800, essential:true}); await sleep(5400);
+}
+
+/* ---------- special runs: a longer scene of their own (js/yearScenes.js picks them) ----------
+   The app has no route line and no mile splits, so the clock runs at the run's average pace. */
+let landFill = null;
+function dimLand(on) {
+  if (!map || !map.getLayer('land') || on === !!landFill) return;
+  if (on) { landFill = map.getPaintProperty('land','fill-color'); map.setPaintProperty('land','fill-color','#17302A'); }
+  else { map.setPaintProperty('land','fill-color',landFill); landFill = null; }
+  ['hsS','hsB'].forEach(l => map.getLayer(l) && map.setLayoutProperty(l,'visibility', !on && state.terrain ? 'visible' : 'none'));
+}
+function endMoment() { dimLand(false); $('root').classList.remove('ys-moment'); $('mo').className = ''; }
+/** A town centre near home: a trip's arc never starts from a saved start point. */
+function homeTown() {
+  let best = null, bd = 60;
+  for (const f of GEO.places.features) { const [x,y] = f.geometry.coordinates, d = hav(HOME.lat,HOME.lon,y,x); if (d < bd) { bd = d; best = [x,y]; } }
+  return best;
+}
+const pulse = (c, k) => map.getSource('reelPulse').setData({type:'FeatureCollection',features:[
+  {type:'Feature',properties:{dot:1,r:1,w:0,o:0},geometry:{type:'Point',coordinates:c}},
+  {type:'Feature',properties:{r:10+90*ease(k),w:4*(1-k)+.5,o:1-k},geometry:{type:'Point',coordinates:c}},
+  {type:'Feature',properties:{r:6+50*ease(Math.min(1,k*1.5)),w:3*(1-k)+.4,o:Math.max(0,1-k*1.5)},geometry:{type:'Point',coordinates:c}}]});
+async function specialRun(a, M, live, tween, sleep) {
+  const mo = $('mo'), here = [a.lon,a.lat], mi = a.km/MI, big = M.kind === 'marathon', from = M.kind === 'trip' ? homeTown() : null;
+  map.getSource('reelArc').setData(lineF(null)); map.getSource('reelPulse').setData(EMPTY_FC());
+  $('moK').textContent = M.tag; $('moT').textContent = placeName(a.name) || ((SPOTS.find(x => x.key === a.spot) || {}).near || {}).name || 'The run';
+  $('moD').textContent = dayOf(a.date).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  $('moClock').textContent = '0:00:00'; $('moMi').textContent = '0.0'; $('moPace').textContent = paceMi(a.km,a.sec); $('moBar').style.width = '0';
+  $('root').classList.add('ys-moment'); mo.className = 'ys-on ys-intro'; dimLand(true);
+  if (from) {
+    map.flyTo({center:[(from[0]+here[0])/2,(from[1]+here[1])/2], zoom:5.2, pitch:40, bearing:-15, duration:reduce?0:2200, essential:true}); await sleep(2600); if (!live()) return;
+    mo.className = 'ys-on'; const arc = gcArc(from, here, 70);
+    await tween(2800, k => { const c = arc.slice(0, Math.max(2, Math.round(ease(k)*arc.length))); map.getSource('reelArc').setData(lineF(c)); });
+  } else { map.flyTo({center:here, zoom:11.6, pitch:60, bearing:-40, duration:reduce?0:(big?3200:2000), essential:true}); await sleep(big?3400:2400); }
+  if (!live()) return;
+  // the clock and the miles run together while the camera circles the start
+  mo.className = 'ys-on ys-run';
+  const z0 = map.getZoom(), z1 = from ? 8 : 11.1, c0 = map.getCenter();
+  await tween(big ? 9000 : 5000, k => { const e = ease(Math.min(1, k*2));
+    $('moClock').textContent = hms(a.sec*k); $('moMi').textContent = (mi*k).toFixed(1); $('moBar').style.width = (k*100)+'%';
+    map.jumpTo({center:[c0.lng+(here[0]-c0.lng)*e, c0.lat+(here[1]-c0.lat)*e], zoom:z0+(z1-z0)*ease(k), pitch:from?40+12*k:60, bearing:(from?-15:-40)+(big?140:80)*k});
+    pulse(here, (k*(big?6:4))%1); });
+  if (!live()) return;
+  $('moFk').textContent = big ? 'Finished' : 'Done'; $('moFin').textContent = big ? hms(a.sec) : mi.toFixed(1) + ' mi';
+  $('moSub').textContent = big ? `${mi.toFixed(1)} mi · ${paceMi(a.km,a.sec)} /mi average` : `${hms(a.sec)} · ${paceMi(a.km,a.sec)} /mi`; $('moBadge').textContent = M.tag;
+  mo.className = 'ys-on ys-done'; tween(2400, k => pulse(here, k));
+  await sleep(big?4600:3200); if (!live()) return;
+  endMoment(); map.getSource('reelArc').setData(lineF(null)); map.getSource('reelPulse').setData(EMPTY_FC());
+}
 function endLine() {
-  if (!map) return;
+  if (!map) return; clearVis();
   ['glow','clusters','pins','sel'].forEach(l => map.getLayer(l) && map.setLayoutProperty(l,'visibility','visible'));
   lnMarkers.forEach(m => m.remove()); lnMarkers = []; $('ln').classList.remove('ys-on'); $('root').classList.remove('ys-lining');
   if (map.getLayer('reel-done')) { map.setPaintProperty('reel-done','line-width',1.2); map.setPaintProperty('reel-done','line-opacity',.35); map.setLayoutProperty('reel-done','visibility','visible'); }
@@ -483,11 +586,13 @@ async function playYear() {
   document.querySelectorAll('.ys-chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.g==='all'));
   document.querySelectorAll('.ys-mo').forEach(b => b.setAttribute('aria-pressed', false));
   setPlayButton(true);
-  setSheet('peek'); $('sheet').classList.add('ys-hidden'); $('hud').classList.add('ys-on'); $('reelStop').classList.add('ys-on'); $('root').classList.add('ys-reeling');
-  ensureReel(); clearReel();
-  const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
-  const tween = (ms, fn) => new Promise(res => { if (reduce) { fn(1); return res(); } const t0 = performance.now();
-    const f = now => { if (!live()) return res(); const k = Math.min(1,(now-t0)/ms); fn(k); k<1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  setSheet('peek'); $('sheet').classList.add('ys-hidden'); $('hud').classList.add('ys-on'); $('reelStop').classList.add('ys-on'); setSpeed(1); $('reelSpd').classList.add('ys-on'); $('root').classList.add('ys-reeling');
+  ensureReel(); clearReel(); ensureVis(); clearVis(); MOMENTS = pickMoments(ACT, HOME, isRun);
+  // states turn gold as the first run there lands
+  const litSet = new Set(), lightUp = list => { const n = litSet.size; for (const a of list) if (isRun(a) && a.pin) { const w = (SPOTS.find(x => x.key === a.spot) || {}).where; if (w) litSet.add(w.name); } if (litSet.size > n) litStates([...litSet]); };
+  const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms / SPEED));
+  const tween = (ms, fn) => new Promise(res => { if (reduce) { fn(1); return res(); } let last = performance.now(), gone = 0;
+    const f = now => { if (!live()) return res(); gone += Math.max(0, now-last)*SPEED; last = now; const k = Math.min(1,gone/ms); fn(k); k<1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
   let bearing = -18;
   map.jumpTo({pitch:0,bearing:0});
   map.flyTo({center:[HOME.lon,HOME.lat],zoom:2.6,pitch:0,duration:reduce?0:1600,essential:true}); await sleep(1500);
@@ -500,10 +605,11 @@ async function playYear() {
     $('hudM').textContent = MONTHS[m%12] + (year==='all' ? ' ’' + String(YBASE+(m/12|0)).slice(2) : '');
     const beats = pickBeats(m);
     const monthKm = inM.reduce((t,a)=>t+(a.km||0),0);
-    if (!beats.length) { cum += monthKm; setMiles(cum/MI); shown = shown.concat(inM); map.getSource('spots').setData(spotFeatures(shown)); await sleep(500); continue; }
+    if (!beats.length) { cum += monthKm; setMiles(cum/MI); shown = shown.concat(inM); lightUp(inM); map.getSource('spots').setData(spotFeatures(shown)); await sleep(500); continue; }
     for (const a of beats) {
       if (!live()) break;
       const here = [a.lon,a.lat], dist = prev ? hav(prev[1],prev[0],a.lat,a.lon) : 0, trip = hav(HOME.lat,HOME.lon,a.lat,a.lon) > 60;
+      if (MOMENTS.has(a)) { $('cap').classList.remove('ys-on'); await specialRun(a, MOMENTS.get(a), live, tween, sleep); if (!live()) break; cum += a.km||0; setMiles(cum/MI); lightUp([a]); prev = here; continue; }
       // caption card: the date and town, the run's name, and its distance and pace
       const d = dayOf(a.date), pc = paceMi(a.km,a.sec), place = (SPOTS.find(s=>s.acts.includes(a))||{}).near;
       $('capK').textContent = d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) + (place ? ' · ' + place.name : '');
@@ -530,12 +636,12 @@ async function playYear() {
       if (rt) draw = tween(1800, k => map.getSource('reelRt').setData(lineF(rt.slice(0, Math.max(2, Math.round(ease(k)*rt.length))))));
       await Promise.all([ring, count, draw]); if (!live()) break;
       if (rt) { done.push(rt); map.getSource('reelDone').setData({type:'FeatureCollection',features:done.map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}); map.getSource('reelRt').setData(lineF(null)); }
-      prev = here; await sleep(250);
+      lightUp([a]); prev = here; await sleep(250);
     }
     if (!live()) break;
     // month ends: the rest of its workouts land together, and the month's whole total counts
     const rest = inM.filter(a => !beats.includes(a)); cum += rest.reduce((t,a)=>t+(a.km||0),0);
-    shown = shown.concat(inM); map.getSource('spots').setData(spotFeatures(shown)); setMiles(cum/MI);
+    shown = shown.concat(inM); lightUp(inM); map.getSource('spots').setData(spotFeatures(shown)); setMiles(cum/MI);
     map.getSource('reelArc').setData(lineF(null));
   }
   if (!live()) return;
@@ -547,6 +653,9 @@ async function playYear() {
   // finale part 2: all the run miles as one line from a general city centre
   clearReel(); await oneLine(live, tween, sleep);
   if (!live()) return;
+  // finale part 3: every country, state and place you ran in, lit in gold
+  endLine(); clearReel(); await whereScene(live, tween, sleep);
+  if (!live()) return;
   stopPlay();
   showDeck($('play'));   // the recap cards follow the finale
 }
@@ -556,8 +665,8 @@ function showDeck(from) { const rc = recap(); if (hasRecap(rc)) openDeck(rc, fro
 function syncDeckButton() { const b = $('deckOpen'); if (b) b.hidden = !hasRecap(recap()); }
 function stopPlay(quiet) {
   if (!state.playing && !quiet) return; playToken++; state.playing = false;
-  $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); $('cap').classList.remove('ys-on'); $('reelStop').classList.remove('ys-on'); $('root').classList.remove('ys-reeling');
-  endLine(); clearReel();
+  $('hud').classList.remove('ys-on'); $('sheet').classList.remove('ys-hidden'); $('cap').classList.remove('ys-on'); $('reelStop').classList.remove('ys-on'); $('reelSpd').classList.remove('ys-on'); setSpeed(1); $('root').classList.remove('ys-reeling');
+  endMoment(); endLine(); clearReel();
   // Stopped mid-replay the camera can be at street zoom over empty ground: bring the whole year back into view.
   if (map && (quiet || !fitTo(ACT, {duration:reduce?0:900, pitch:0, bearing:0}))) map.easeTo({pitch:0,bearing:0,duration:reduce?0:600});
   setPlayButton(false);
@@ -613,7 +722,7 @@ let YEARS = {}, year = null, busy = false, opener = null;
 let YBASE = new Date().getFullYear();
 const prep = raw => {
   YBASE = raw.length ? Math.min(...raw.map(a => +a.date.slice(0, 4))) : new Date().getFullYear();
-  return raw.map((a, i) => { const y = +a.date.slice(0, 4), m = +a.date.slice(5, 7) - 1;
+  return raw.filter(a => !isGlitchRun({ ...a, g: grpOf(a.sport) }, isRun)).map((a, i) => { const y = +a.date.slice(0, 4), m = +a.date.slice(5, 7) - 1;
     return { ...a, ts: a.ts > 1e12 ? Math.round(a.ts / 1000) : a.ts, i, g: grpOf(a.sport), y, m, ym: (y - YBASE) * 12 + m, pin: a.lat != null && a.lon != null }; });
 };
 const yearLabel = () => { if (year !== 'all') return String(year); const ys = ACT.map(a => a.y); const lo = Math.min(...ys), hi = Math.max(...ys); return lo === hi ? String(lo) : lo + '–' + String(hi).slice(2); };

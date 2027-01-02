@@ -35,9 +35,16 @@ test("privacy.html tells people about Year in sports", () => {
 
 test("the replay loads no route or moment files and the finale starts from the fixed city centre", () => {
     const js = read("js/yearSports.js");
-    assert.match(js, /const ROUTES = \{\}, MOMENTS = \{\};/);
+    assert.match(js, /const ROUTES = \{\};/);
+    assert.match(js, /MOMENTS = pickMoments\(ACT, HOME, isRun\)/, "special runs come from the data on the device");
     assert.ok(!/routes\.json|moments\.json/.test(js));
     assert.match(js, /LN_START/);
     assert.ok(!/HOME\.(lat|lon)[^;\n]*LN_START|LN_START\s*=\s*HOME/.test(js), "the line never starts at a saved start point");
     assert.match(read("js/yearLine.js"), /name: "Birmingham"/);
+});
+
+test("the places and special-run scenes never send or store anything, and a trip's arc starts from a town centre", () => {
+    const scenes = read("js/yearScenes.js"), js = read("js/yearSports.js");
+    assert.ok(!/localStorage|sessionStorage|fetch\(|firebase/i.test(scenes.replace(/\/\*[\s\S]*?\*\//g, "")));
+    assert.match(js, /from = M\.kind === 'trip' \? homeTown\(\) : null/);
 });

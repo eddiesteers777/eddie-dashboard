@@ -103,3 +103,9 @@ test("previous years survive a merge, and the year picker sees every year with d
     assert.equal(joinActivities({ list, coords: emptyCoords() }, 2025).length, 1);
     assert.ok(inYear("2026-05-05", "all") && inYear("2026-05-05", 2026) && !inYear("2026-05-05", 2025));
 });
+
+test("a gym day whose heart rate wraps onto its own line stays one workout with its id", () => {
+    const text = "7. Strength — 2026-07-07\n   Location: Strength\n   Duration: 49:44 | Sets: 1\n | Avg HR: 105 bpm | Calories: 345 kcal\n   LabelId: 111 | SportType: 402\n\n8. Outdoor Run — 2026-07-06\n   Location: Testville Run\n   Duration: 53:48 | Distance: 9.73 km\n   LabelId: 222 | SportType: 100";
+    const r = parseRecords({ content: [{ type: "text", text }] });
+    assert.deepEqual(r.map(x => [x.labelId, x.sport]), [["111", "Strength"], ["222", "Outdoor Run"]]);
+});

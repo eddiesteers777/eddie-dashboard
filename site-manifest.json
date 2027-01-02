@@ -570,6 +570,7 @@
     "js/yearDeck.js",
     "js/yearLine.js",
     "js/yearRecap.js",
+    "js/yearScenes.js",
     "js/yearSports.js",
     "js/yearSportsData.js",
     "js/playbook/audioUnlock.js",

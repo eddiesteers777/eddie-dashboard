@@ -30,9 +30,9 @@ function formatCorosDate(date) {
 }
 
 export const RUN_CODES = [100, 101, 102, 103];
-// Year in sports: runs, hike 104, climb 105, cycling 200-204, open-water swim 301, gym/cardio 400,
-// strength 402, walk 900, ball sports 1000-1006. (Code meanings beyond runs are from COROS's docs, unverified live.)
-export const ALL_SPORT_CODES = [100, 101, 102, 103, 104, 105, 200, 201, 202, 203, 204, 300, 301, 400, 402, 900, 1000, 1001, 1002, 1003, 1004, 1005, 1006];
+// Year in sports: runs, hike 104, climb 105, cycling 200-204, open-water swim 301, gym cardio 400,
+// GPS cardio 401, strength 402, walk 900, ball sports 1000-1006, hybrid fitness 1200, multisport 10000-10001. (Code meanings beyond runs are from COROS's docs, unverified live.)
+export const ALL_SPORT_CODES = [100, 101, 102, 103, 104, 105, 200, 201, 202, 203, 204, 300, 301, 400, 401, 402, 900, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1200, 10000, 10001];
 
 /** querySportRecords' arguments for a date range, only the ones its schema takes. */
 export function buildArgs(toolDefinition, start, end, sportCodes = RUN_CODES) {
