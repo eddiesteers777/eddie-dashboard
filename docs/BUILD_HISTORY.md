@@ -1189,3 +1189,7 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 
 ## 2027-01-02: Safari's address bar drawn as on a real iPhone (branch claude/install-safari-bar, draft, not merged)
 - A screen recording from a real iPhone confirmed the iOS 27 steps up to the Add screen (Share, View More, Add to Home Screen, Open as Web App already on). It also showed the three lines sit inside the address bar, not beside it: step 1's drawing and sentence now say so, and say "at the bottom", because web pages have their own three-line menu at the top. Tapping Add itself and iOS 26 are still not checked on a real phone.
+
+## 2027-01-02: walkthrough video on Get the App (branch claude/install-video, draft, not merged)
+- A drawn phone plays the install taps beside lit-up steps (iOS 27, iOS 26, Android). The iOS 27 screens were measured from a real iPhone recording; the iOS 26 menu, the Home Screen after Add and the Android screens are simplified.
+- Tested in a browser at 320, 390, 768 and 1280px: each walk played start to finish with every tap on its button, no sideways scroll, no errors, 44px controls, reduced motion stays still, Safari 18 keeps the written guide. `tests/installWalkthrough.test.mjs`. Not tested on a real phone.
