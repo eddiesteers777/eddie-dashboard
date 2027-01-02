@@ -77,7 +77,8 @@
     "train.html",
     "updates.html",
     "weekly-review.html",
-    "workout.html"
+    "workout.html",
+    "year-sports.html"
   ],
   "partials": [
     "components/header.html",
@@ -569,6 +570,13 @@
     "js/workoutQuestions.js",
     "js/workoutResults.js",
     "js/workoutRibbon.js",
+    "js/yearCoords.js",
+    "js/yearDeck.js",
+    "js/yearLine.js",
+    "js/yearRecap.js",
+    "js/yearScenes.js",
+    "js/yearSports.js",
+    "js/yearSportsData.js",
     "js/playbook/audioUnlock.js",
     "js/playbook/board.js",
     "js/playbook/boardLibrary.js",
@@ -715,6 +723,7 @@
     "css/waterSheet.css",
     "css/week.css",
     "css/weekly-review.css",
-    "css/workout.css"
+    "css/workout.css",
+    "css/yearSports.css"
   ]
 }

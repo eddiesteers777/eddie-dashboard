@@ -79,7 +79,8 @@ function parseTextBlocks(text) {
     let cur = null;
     const flush = () => { if (cur && Object.keys(cur).length) items.push(cur); cur = null; };
     for (const raw of lines) {
-        const line = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/\*\*|__/g, "").replace(/^#+\s*/, "").trim();
+        const line = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/\*\*|__/g, "").replace(/^#+\s*/, "")
+            .replace(/^\s*\|\s*(?=[A-Za-z][^|]*:\s)/, "").trim();   // gym days wrap: "Sets: 1" then " | Avg HR: 105 bpm" on its own line
         if (!line) { if (cur && looksLikeActivity(cur)) flush(); continue; }
         const pairs = linePairs(line);
         if (!pairs) {

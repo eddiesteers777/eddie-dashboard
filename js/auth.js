@@ -57,6 +57,8 @@ const ACCOUNT_LOCAL_STORAGE_KEYS = [
     "coros-health-history",
     "coros-health-backfill",
     "coros-laps",
+    "coros-run-coords",         // Year in sports: rounded workout start points (js/yearCoords.js): device-only, never synced
+    "coros-year-list",          // Year in sports: the basics of every workout (js/yearSportsData.js): device-only, never synced
     "session-rpe",
     "race-results",
     "athlete-model",
