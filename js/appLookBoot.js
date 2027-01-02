@@ -43,6 +43,10 @@
     function modeOf(o) { return o.m === "auto" ? (mq && mq.matches ? "night" : "light") : o.m; }
     function tell() { try { window.dispatchEvent(new CustomEvent("southbound-look", { detail: cur })); } catch (e) { /* old browser */ } }
     function apply(o) {
+        // A page can pin its own look: <html data-sb-force="forest night"> (Today, 2026-12: the evergreen home).
+        // Every other page keeps the colourway and mode the person chose.
+        var pin = (h.getAttribute("data-sb-force") || "").split(" ");
+        if (pin.length === 2 && SCHEMES.some(function (x) { return x[0] === pin[0]; }) && MODES.some(function (x) { return x[0] === pin[1]; })) o = { c: pin[0], m: pin[1], at: o.at };
         var mode = modeOf(o);
         h.setAttribute("data-sb-mode", mode);
         h.setAttribute("data-sb-scheme", o.c);

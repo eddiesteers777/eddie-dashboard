@@ -1182,3 +1182,10 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 - Soccer (`js/soccerFocus.js`, `js/soccerPage.js`): tap First touch, Finishing, Speed or Decisions for a drill drawn on a small pitch, an example note and example homework, labelled "Example only". `tests/soccerFocus.test.mjs`.
 - Packages (`js/packageModel.js`, `js/packagePicker.js`): up to three taps highlight and scroll to the matching card. No prices in the picker; the cards keep theirs. `tests/packagePicker.test.mjs`.
 - Tested in a phone-size browser (390px): every tap, no sideways scroll, no script errors. Not tested on a real phone. `fitWorkout`, `properties` and `routeSafety` tests fail here only because `@garmin/fitsdk` is not installed in this container; they fail the same without these changes.
+
+## 2027-01-02: Today, evergreen home, first slice (branch claude/today-evergreen-home, draft, not merged)
+- Today pins the Forest colourway in Night mode (`<html data-sb-force="forest night">` in `index.html`, read by `js/appLookBoot.js`), so it is dark evergreen for everyone whatever they picked in Settings. Every other page keeps the person's choice. `tests/appLookBoot.test.mjs` covers the pin, a bad pin, and that only `index.html` pins.
+- `css/todayEvergreen.css`: the "Pines at dawn" picture behind the page (`images/today/pines-p.svg` phone, `pines-d.svg` 900px and wider; brightness capped so text stays readable) and the logo (`brand/southbound-logo.svg`, unaltered) centred in the phone top bar, hidden when the bar is narrower than 344px.
+- Not done yet: the "day line" layout (next item as one big card, stops in time order). Race countdown, readiness, camp details, tabs and access are untouched.
+- Checked: static tests, smoke (96 page views), text sitting directly on the ground is 7.8 to 1 or better. Not tested on a real phone.
+

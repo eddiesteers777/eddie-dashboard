@@ -7,15 +7,16 @@ import vm from "node:vm";
 
 const boot = readFileSync(new URL("../js/appLookBoot.js", import.meta.url), "utf8");
 
-function run({ stored, dark = false, pb = false, sideMin } = {}) {
+function run({ stored, dark = false, pb = false, sideMin, pin } = {}) {
     const classes = new Set(pb ? ["pb-app"] : []);
-    const attrs = {};
+    const attrs = pin ? { "data-sb-force": pin } : {};
     const store = new Map(stored === undefined ? [] : [["southbound-look", stored]]);
     if (sideMin !== undefined) store.set("southbound-side-min", sideMin);
     const events = [];
     const html = {
         classList: { contains: c => classes.has(c), add: c => classes.add(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
         setAttribute: (k, v) => { attrs[k] = v; },
+        getAttribute: k => (k in attrs ? attrs[k] : null),
     };
     const mqListeners = [];
     const mq = { matches: dark, addEventListener: (_, f) => mqListeners.push(f) };
@@ -148,4 +149,24 @@ test("the side menu starts folded only when this device saved it folded (step 5)
     assert.ok(!run().classes.has("sb-side-min"));
     assert.ok(!run({ sideMin: "0" }).classes.has("sb-side-min"));
     assert.ok(run({ sideMin: "1" }).classes.has("sb-side-min"));
+});
+
+test("a page can pin its own look, and a bad pin is ignored (Today, data-sb-force)", () => {
+    const r = run({ stored: JSON.stringify({ c: "fog", m: "light" }), pin: "forest night" });
+    assert.equal(r.attrs["data-sb-mode"], "night");
+    assert.equal(r.attrs["data-sb-scheme"], "forest");
+    assert.ok(!r.classes.has("al-light"));
+    r.look.set({ c: "slate", m: "light" });
+    assert.equal(r.attrs["data-sb-scheme"], "forest", "Settings changes are saved but the pinned page keeps its look");
+    assert.equal(JSON.parse(r.store.get("southbound-look")).c, "slate", "the saved choice is still the person's");
+    const bad = run({ stored: JSON.stringify({ c: "fog", m: "light" }), pin: "purple night" });
+    assert.equal(bad.attrs["data-sb-scheme"], "fog");
+    assert.equal(bad.attrs["data-sb-mode"], "light");
+});
+
+test("only Today pins a look", async () => {
+    const { readdirSync } = await import("node:fs");
+    const root = new URL("../", import.meta.url);
+    const pinned = readdirSync(root).filter(f => f.endsWith(".html") && readFileSync(new URL(f, root), "utf8").includes("data-sb-force="));
+    assert.deepEqual(pinned, ["index.html"]);
 });
