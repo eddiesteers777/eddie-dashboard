@@ -214,8 +214,15 @@ export function tickSummaryFor({ name = "", done = 0, count = 0, noun = "Habit" 
     };
 }
 
+// A finished run, strength or session (Eddie, 2027-01-02: no emojis): a dark screen where a globe turns and zooms in,
+// a designed mountain tips back and a gold line climbs to a flag (js/runScene.js). The ground is made up, so it
+// never claims where the run was, and nothing is fetched. Without WebGL2, or if the scene fails, the classic light
+// screen shows with no emoji burst. Unchanged: the summary, the week strip, the offline note, the buttons.
 export function celebrateRun(info = {}) {
-    return openCelebration(runSummaryFor(info), RUN_EMOJI[info.kind] || RUN_EMOJI.run);
+    const m = runSummaryFor(info), mi = info.kind === "run" ? Number(info.miles) || 0 : 0;
+    let gl = false;
+    try { gl = typeof document !== "undefined" && !!document.createElement("canvas").getContext("webgl2"); } catch { /* none */ }
+    return openCelebration(m, [], false, null, gl ? { miles: mi } : null);
 }
 
 function ensureSceneStyles() {
@@ -243,13 +250,13 @@ function fitTitle(el) {
     for (let i = 0; i < 30 && size > 22 && !fits(); i++) { size -= 2; h.style.fontSize = `${size}px`; }
 }
 
-function openCelebration(m, ids, quick = false, scene = null) {
+function openCelebration(m, ids, quick = false, scene = null, mtn = null) {
     if (typeof document === "undefined") return Promise.resolve("close");
     const still = reducedMotion();
     const narrow = (window.innerWidth || 390) < 700;
     const canCount = !still && typeof CSS !== "undefined" && typeof CSS.registerProperty === "function";
     const el = document.createElement("div");
-    el.className = `sb-cr${quick ? " is-quick" : ""}${scene ? " has-scene" : ""}${still ? " is-still" : ""}${canCount ? " can-count" : ""}`;
+    el.className = `sb-cr${quick ? " is-quick" : ""}${scene ? " has-scene" : ""}${mtn ? " has-mtn" : ""}${still ? " is-still" : ""}${canCount ? " can-count" : ""}`;
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
     el.setAttribute("aria-label", `${m.kicker}${m.title ? `: ${m.title}` : ""}`);
@@ -265,7 +272,7 @@ function openCelebration(m, ids, quick = false, scene = null) {
             <div class="cr-strip" style="--n:${m.week.segments.length}">${m.week.segments.map(s => `<i class="${s ? `is-${s}` : ""}"></i>`).join("")}</div>
             <div class="cr-sl"><b>${esc(m.week.left)}</b><span>${esc(m.week.right)}</span></div>
             <p class="cr-line">${esc(m.week.line)}</p></div>` : "";
-    el.innerHTML = `<div class="cr-wash" aria-hidden="true"></div><span class="cr-edge" aria-hidden="true"></span>
+    el.innerHTML = `${mtn ? '<div class="cr-scene" aria-hidden="true"></div>' : ""}<div class="cr-wash" aria-hidden="true"></div><span class="cr-edge" aria-hidden="true"></span>
         <div class="cr-fx" aria-hidden="true">${still || scene ? "" : fxHtml(quick ? ids.slice(0, 4) : ids, narrow, quick, (window.innerHeight || 800) * cy / 100)}</div>
         ${quick ? "" : `<button type="button" class="cr-snd" data-cr-snd aria-pressed="${soundOn()}" aria-label="${soundOn() ? "Sound on. Tap to mute" : "Sound off. Tap to turn on"}">${speakerSvg(soundOn())}</button>`}
         <div class="cr-core">
@@ -273,6 +280,7 @@ function openCelebration(m, ids, quick = false, scene = null) {
             <p class="cr-kick">${esc(m.kicker)}</p>
             ${m.title ? `<h2 class="cr-title" aria-label="${esc(m.title)}"><span class="cr-letters" aria-hidden="true">${letters}</span></h2>` : ""}
             ${m.stats.length ? `<div class="cr-stats" style="--n:${m.stats.length}">${m.stats.map(x => statHtml(x, canCount)).join("")}</div>` : ""}
+            ${mtn ? '<div class="cr-scene-slot" aria-hidden="true"></div>' : ""}
             ${weekHtml}${daysHtml}
             ${m.note ? `<p class="cr-offline">${esc(m.note)}</p>` : ""}
             ${quick ? "" : `<div class="cr-actions">
@@ -283,17 +291,37 @@ function openCelebration(m, ids, quick = false, scene = null) {
         ${still || quick ? "" : `<p class="cr-tap" aria-hidden="true">Tap anywhere to skip</p>`}`;
     if (!still) buzz([14, 50, 24]);
     // The water screen's chime on the full screens (shares its mute). Started from the tap that got us here.
-    if (!quick) { primeSound(); setTimeout(() => { if (el.isConnected && !el.classList.contains("is-out")) playChime(); }, still ? 0 : 750); }
+    if (!quick) { primeSound(); if (!mtn) setTimeout(() => { if (el.isConnected && !el.classList.contains("is-out")) playChime(); }, still ? 0 : 750); }
     return new Promise(resolve => {
         const returnTo = document.activeElement;
         current?.remove();
         document.body.appendChild(el);
         current = el;
         fitTitle(el);
-        let over = false;
+        let over = false, rs = null;
+        const reveal = () => { el.classList.add("mtn-count", "mtn-end"); };
+        if (mtn) {
+            const fail = () => { if (rs) { try { rs.destroy(); } catch { /* fine */ } rs = null; } el.classList.remove("has-mtn"); el.querySelector(".cr-scene")?.remove(); el.querySelector(".cr-scene-slot")?.remove(); reveal(); };
+            const load = import("./runScene.js");
+            // the module, the mountain and the graphics chip can each fail or be slow: the classic screen is the fallback
+            Promise.race([load, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]).then(mod => {
+                if (over) return;
+                const rd = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+                const layer = el.querySelector(".cr-scene"), slot = el.querySelector(".cr-scene-slot");
+                rs = mod.createRunScene({
+                    layer, slot, miles: mtn.miles, palette: mod.paletteFrom(rd), still,
+                    onBeat: b => { if (b === "count") el.classList.add("mtn-count"); else if (b === "flag") { if (!still) playChime(); } else if (b === "end") { reveal(); el.querySelector(".cr-go")?.focus({ preventScroll: true }); } },
+                    onFail: fail
+                });
+                if (!rs) return fail();
+                rs.start();
+            }).catch(() => { if (!over) fail(); });
+            if (still) reveal();
+        }
         const finish = result => {
             if (over) return;
             over = true;
+            try { rs?.destroy(); } catch { /* fine */ }
             document.removeEventListener("keydown", onKey, true);
             clearTimeout(auto);
             el.classList.add("is-out");
@@ -307,7 +335,7 @@ function openCelebration(m, ids, quick = false, scene = null) {
             const b = e.target.closest("[data-cr]");
             if (b) finish(b.dataset.cr === "close" ? "close" : "next");
             else if (quick) finish("close");   // a quick pop: any tap puts you straight back to ticking
-            else el.classList.add("is-skip");   // a tap on the screen skips the animation, nothing else
+            else { el.classList.add("is-skip"); if (rs) { rs.skip(); reveal(); } }   // a tap on the screen skips the animation, nothing else
         });
         const auto = setTimeout(() => finish("close"), quick ? (still ? 1800 : scene ? Math.round((scene.ckAt + 1.4) * 1000) : 2500) : 25000);
         if (quick) { el.tabIndex = -1; el.focus({ preventScroll: true }); } else el.querySelector(".cr-go")?.focus({ preventScroll: true });
