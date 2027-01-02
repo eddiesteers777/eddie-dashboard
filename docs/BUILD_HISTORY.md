@@ -1186,3 +1186,6 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 ## 2027-01-02: current iPhone steps on Get the App (branch claude/install-iphone-steps, draft, not merged)
 - `install.html`: the iPhone guide taught Share in Safari's bottom toolbar first. iOS 27 puts Share behind the three lines left of the address, iOS 26 behind ••• on the right; then View More, Add to Home Screen, Add. Still three steps; step 1 draws both address bars. A visible Share button (other Safari layouts, older iOS, iPad) is covered in the tip.
 - Sources: addtohome.com (tested on iOS 27 and 26.5) and written reports from other web apps. Not checked on a real iPhone; Apple's own guide couldn't be read from here.
+
+## 2027-01-02: Safari's address bar drawn as on a real iPhone (branch claude/install-safari-bar, draft, not merged)
+- A screen recording from a real iPhone confirmed the iOS 27 steps up to the Add screen (Share, View More, Add to Home Screen, Open as Web App already on). It also showed the three lines sit inside the address bar, not beside it: step 1's drawing and sentence now say so, and say "at the bottom", because web pages have their own three-line menu at the top. Tapping Add itself and iOS 26 are still not checked on a real phone.

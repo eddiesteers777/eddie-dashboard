@@ -508,6 +508,8 @@ body[data-device="android"] .install-qr-card{display:none;}
 .art-bar{display:flex;align-items:center;gap:8px;}
 .art-bar .art-address{flex:1;min-width:0;}
 .art-bar .art-glyph{flex-shrink:0;}
+.art-pill{flex:1;min-width:0;display:flex;align-items:center;gap:4px;border-radius:10px;background:rgba(255,255,255,.07);}
+.art-pill .art-address{background:none;padding-inline:8px;}
 .art-bar-label{font:600 11px var(--font-mono);letter-spacing:.1em;color:var(--muted);}
 .art-bar-label:not(:first-child){margin-top:10px;}
 
