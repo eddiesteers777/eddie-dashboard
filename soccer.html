@@ -65,9 +65,18 @@
                     <div>
                         <h2>One player, one coach</h2>
                         <p class="sp-lead">One focus per session, picked for your player: technique, speed or match fitness.</p>
-                        <ul class="sp-chips" aria-label="Typical focus">
-                            <li>First touch</li><li>Finishing</li><li>Speed</li><li>Decisions</li>
-                        </ul>
+                        <div class="sp-focus" id="spFocus">
+                            <p class="sp-focus-q" id="spFocusQ">Tap a focus to see what a session looks like.</p>
+                            <div class="sp-focus-btns" role="group" aria-labelledby="spFocusQ"></div>
+                            <div class="sp-focus-card" id="spFocusCard" hidden>
+                                <svg class="sp-focus-pitch" id="spFocusPitch" viewBox="0 0 320 190" role="img" aria-label=""></svg>
+                                <h3 id="spFocusTitle"></h3>
+                                <span class="sp-ex">Example only</span>
+                                <dl><dt>A note after the session</dt><dd id="spFocusNote"></dd><dt>Homework</dt><dd id="spFocusHw"></dd></dl>
+                                <a class="pub-btn-primary" id="spFocusBook" href="start.html?sport=soccer&amp;service=soccer_1on1">Book one-on-one</a>
+                            </div>
+                        </div>
+                        <noscript><ul class="sp-chips"><li>First touch</li><li>Finishing</li><li>Speed</li><li>Decisions</li></ul></noscript>
                         <ol class="sp-steps">
                             <li><b>Send a request</b><span>Five short questions. No account needed.</span></li>
                             <li><b>I get back to you</b><span>By phone or email, to talk through times and price.</span></li>

@@ -311,15 +311,15 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                 const small = window.innerWidth <= 760, top = barH();
                 const chipsH = 44, featH = tops.featBottom - tops.featTop;
                 // Room left for the phone once the caption, the tabs and the device edge are counted.
-                const availH = small ? vh - top - 252 - 84 - chipsH - 40 : vh - top - 116 - 14 - chipsH - 44;
-                const pw = Math.max(110, Math.min(small ? 230 : 300, (availH * 440) / 928));
+                const availH = small ? vh - top - 198 - 70 - chipsH - 36 : vh - top - 116 - 14 - chipsH - 44;
+                const pw = Math.max(110, Math.min(small ? 270 : 300, (availH * 440) / 928));
                 if (Math.abs((phone._pw || 0) - pw) > 0.5) { phone._pw = pw; phone.style.setProperty("--pw", pw.toFixed(1) + "px"); }
                 const fade = phoneFade({ scrollY: y, vh, storyTop: tops.storyTop, featTop: tops.featTop, featH });
                 const vis = fade.inn * (1 - fade.out);
                 // On a phone, step the phone aside while the next section's heading scrolls up under it.
                 let clear = 1;
                 if (small && tops.featTop) {
-                    const d = tops.featTop - y, rideTop = barH() + 252;
+                    const d = tops.featTop - y, rideTop = barH() + 198;
                     if (d > rideTop - 140 && d < vh) clear = d >= rideTop - 60 ? Math.min(1, Math.max(0, (d - (vh - 80)) / 80)) : Math.min(1, Math.max(0, (rideTop - 60 - d) / 80));
                 }
                 ride.style.opacity = (vis * clear).toFixed(3);

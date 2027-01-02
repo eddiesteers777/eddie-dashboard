@@ -426,7 +426,9 @@ html.sbh-ride-on .sbh-story.is-live .sbh-bar { right: auto; width: min(460px, 46
 .sbh-fsegs div { position: relative; height: 3px; background: color-mix(in srgb, var(--text) 16%, transparent); }
 .sbh-fsegs i { position: absolute; inset: 0; width: 0; background: var(--primary); }
 @media (max-width: 760px) {
-    .sbh-ride { top: calc(var(--sbh-bar, 64px) + 252px); height: calc(100svh - var(--sbh-bar, 64px) - 252px - 16px); left: 0; right: 0; }
+    .sbh-ride { top: calc(var(--sbh-bar, 64px) + 198px); height: calc(100svh - var(--sbh-bar, 64px) - 198px - 16px); left: 0; right: 0; }
+    /* Phones (2027-01-02): the short paragraph goes, the two messages carry it, and the phone gets the room. The messages sit in a row above the phone, not over its screen. */
+    .sbh-story.is-live .sbh-step p, .sbh-story.is-live .sbh-chip, .sbh-ftxt p, .sbh-ftxt .sbh-chip { display: none; }
     .sbh-chips { max-width: calc(100vw - 24px); }
     .sbh-chips button { flex: 1 1 auto; padding: 0 10px; font-size: 12.5px; }
     html.sbh-ride-on .sbh-story.is-live .sbh-steps { top: 56px; bottom: auto; }
@@ -657,8 +659,9 @@ html.sbh-sky-on .sbh-cream :focus-visible { outline-color: var(--primary); }
 
 /* Phone fixes (audit 2026-10-28): bubbles sit either side of the phone instead of over its screen; the feature step bar is hidden (it sat under the tabs). */
 @media (max-width: 760px) {
-    .sbh-chat { left: -40%; right: -40%; top: 54%; width: auto; }
-    .sbh-msg { max-width: 128px; font-size: 11.5px; padding: 10px 13px 12px; }
+    .sbh-chat { left: 50%; right: auto; top: auto; bottom: calc(100% + 16px); translate: -50% 0; width: min(92vw, 380px); gap: 6px; }
+    .sbh-msg { max-width: 78%; font-size: 13.5px; padding: 9px 16px 11px; }
+    .sbh-msg small { display: none; }
     .sbh-msg.coach { align-self: flex-start; }
     .sbh-msg.me { align-self: flex-end; }
     .sbh-fsegs { display: none; }
