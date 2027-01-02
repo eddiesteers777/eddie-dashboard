@@ -1215,6 +1215,11 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 
 **Year in sports: speed, gold places, special runs (2027-01-02, branch claude/year-in-sports-globe, no rules change):** see `docs/APP_REFERENCE.md`. Also fixed: a gym day whose heart rate wraps onto its own line in COROS's reply lost its id and was dropped (`js/corosParse.js`); GPS cardio, hybrid fitness and multisport are now asked for; a tap on the map mid-replay brought the bottom sheet back over the captions. Tested with invented runs in Playwright at 390x844 (2026) and 320x568 (All time), at 4x with a tap mid-replay, plus Stop during a special run; no console errors, no sideways scroll. Not run against the live COROS connection or on a real phone.
 
-## 2027-01-02: run-complete globe and mountain (branch claude/run-complete-globe, draft, not merged)
+## 2027-01-02: run-complete globe and mountain (PR #102, merged)
 - Replaces the emoji burst on run, strength and session finish with a globe that zooms in and a mountain that tips back while a gold line climbs to a flag. Ground is designed (no elevation data, no outside request, nothing stored); it always zooms to one fixed spot, so it never claims where the run was.
 - Tested in Chromium with a software renderer at 320, 390, 430 and 1280px: plays to the flag in real time, skip, Escape, focus on the main button, reduced motion, no WebGL2 and a failed load (classic screen, no emojis), closing mid-animation, no requests off the site, no page errors. Not tested on a real iPhone.
+
+## 2027-01-02: run-complete scene squashed on Today, fixed
+- Seen on a real iPhone: the globe and mountain were drawn in the top third of the screen while the mile markers sat in the right place. Cause: `css/analytics.css` (loaded on Today) forces every canvas to 260px tall. The first round of checks ran on a page without that file, so they missed it.
+- Fixed: the scene's canvases keep their own size. Also: space above the main button, the "Tap anywhere to skip" hint goes when the climb ends, a softer ground shadow (it showed a hard line), the top of the globe fades out, and the main button stays on screen on small phones.
+- New check `scripts/run-scene-pages.mjs` runs the scene on the real Today, My Plan, workout and strength pages. It fails on the old CSS (canvas 390x260 in a 390x797 screen) and passes on the new.

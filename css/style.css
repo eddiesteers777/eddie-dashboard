@@ -4899,9 +4899,9 @@ html.sb-guest body.has-bottomnav{ padding-bottom:32px !important; }
 .sb-cr.has-mtn{ background:linear-gradient(180deg, var(--sb-card-top,#22364A), var(--sb-card-bottom,#1A2B3B) 70%); color:var(--sb-on-card,#EEF3F7);
     --cr-ink:var(--sb-on-card,#EEF3F7); --cr-sub:var(--sb-on-card-2,#B9C9D8); --cr-deep:var(--sb-gold,#D2AD62); --cr-line:rgba(238,243,247,.16); --cr-blue:var(--sb-gold,#D2AD62); justify-content:flex-start; padding-bottom:max(18px, env(safe-area-inset-bottom, 0px)); }
 .sb-cr.has-mtn .cr-wash, .sb-cr.has-mtn .cr-edge, .sb-cr.has-mtn .cr-fx, .sb-cr.has-mtn .cr-lens{ display:none; }
-.sb-cr.has-mtn .cr-scene{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+.sb-cr.has-mtn .cr-scene{ position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
 .sb-cr.has-mtn .cr-core{ min-height:100%; margin:0 auto; }
-.sb-cr.has-mtn .cr-scene-slot{ flex:1 1 auto; width:100%; min-height:min(46vh, 340px); }
+.sb-cr.has-mtn .cr-scene-slot{ flex:1 1 auto; width:100%; min-height:130px; }
 .sb-cr.has-mtn .cr-title{ font-size:clamp(38px, 12vw, 54px); }
 .sb-cr.has-mtn .cr-stats{ margin-top:18px; animation-delay:.5s; }
 .sb-cr.has-mtn .cr-stats span{ color:var(--sb-on-card-3,#9DB0C2); }
@@ -4921,18 +4921,19 @@ html.sb-guest body.has-bottomnav{ padding-bottom:32px !important; }
 .sb-cr.has-mtn .cr-close{ color:var(--sb-on-card-2,#B9C9D8); }
 .sb-cr.has-mtn .cr-snd{ background:rgba(238,243,247,.1); border-color:rgba(238,243,247,.22); color:var(--sb-on-card-2,#B9C9D8); }
 .sb-cr.has-mtn .cr-tap{ color:rgba(238,243,247,.6); }
-.sb-cr.has-mtn .cr-actions{ margin-top:12px; }
+.sb-cr.has-mtn.mtn-end .cr-tap{ display:none; }
 .sb-cr.has-mtn.is-still .cr-cu, .sb-cr.has-mtn.is-skip .cr-cu{ animation-play-state:running; }
 @media (max-width:699px){
     .sb-cr.has-mtn:not(.is-quick){ padding-bottom:max(18px, env(safe-area-inset-bottom, 0px)); }
-    .sb-cr.has-mtn:not(.is-quick) .cr-actions{ position:static; width:100%; }
 }
+.sb-cr.has-mtn:not(.is-quick) .cr-actions{ position:static; width:100%; margin:16px 0 0; }
 /* the scene's own layers (js/runScene.js) */
-.rs-globe, .rs-cv, .rs-ov{ position:absolute; left:0; top:0; width:100%; height:100%; }
+/* !important: css/analytics.css (loaded on Today) sizes every canvas to a 260px chart, which squashed the scene */
+.rs-globe, .rs-cv, .rs-ov{ position:absolute; left:0; top:0; width:100% !important; height:100% !important; max-width:none; max-height:none; margin:0; }
 .rs-globe{ opacity:0; }
 .rs-ov{ overflow:visible; }
 .rs-sun{ position:absolute; left:50%; width:520px; height:430px; margin-left:-260px; opacity:0; background:radial-gradient(closest-side, rgba(var(--sb-gold-rgb,210,173,98),.22), transparent); }
-.rs-gnd{ position:absolute; left:0; right:0; height:120px; opacity:0; background:radial-gradient(60% 100% at 50% 0, rgba(var(--sb-deep-rgb,10,18,26),.55), transparent); }
+.rs-gnd{ position:absolute; left:50%; width:min(100%, 620px); height:130px; margin-top:-48px; translate:-50% 0; opacity:0; background:radial-gradient(closest-side, rgba(var(--sb-deep-rgb,10,18,26),.6), transparent); }
 .rs-pole{ stroke:var(--sb-on-card,#EEF3F7); stroke-width:1.6; fill:none; stroke-linecap:round; }
 .rs-cloth{ fill:var(--sb-gold,#D2AD62); }
 .rs-pin{ opacity:0; } .rs-pr{ fill:none; stroke:var(--sb-gold,#D2AD62); stroke-width:1.5; } .rs-pc{ fill:var(--sb-gold,#D2AD62); }
