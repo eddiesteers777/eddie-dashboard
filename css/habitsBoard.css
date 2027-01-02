@@ -69,58 +69,46 @@ html[data-sb-force] .al-bg::before, html[data-sb-force] .al-bg::after{ display:n
 .habits-page .hb-weeknav .habits-row-btn{ padding:0 16px; font:650 14px/1 var(--font-body); }
 .habits-page .hb-weeknav .habits-nav-btn:disabled{ opacity:.35; }
 
-/* ---- The board ---- */
-.habits-page .hb-board{
-    padding:4px 12px 2px; border-radius:var(--sb-r-lg,18px); background:var(--hb-glass); border:1px solid var(--hb-glass-edge);
-    box-shadow:0 14px 30px -16px rgba(0,0,0,.6);
-}
+/* ---- The week as day dropdowns: each day a glass row that opens to its habits ---- */
+.habits-page .hb-board{ display:grid; gap:8px; background:none; border:0; box-shadow:none; padding:0; }
 .habits-page .hb-board .habits-empty-note{ padding:18px 4px; color:var(--hb-dim); }
-.habits-page .hb-row{ padding:8px 0 2px; border-top:1px solid var(--hb-line); }
-.habits-page .hb-row-head{ padding:2px 0 2px; border-top:0; }
-.habits-page .hb-cells{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); }
-.habits-page .hb-dh{ display:flex; flex-direction:column; align-items:center; gap:1px; padding:2px 0 3px; color:var(--hb-faint); border-radius:var(--sb-r-md,12px); }
-.habits-page .hb-dh b{ font:500 11px/1 var(--font-mono); letter-spacing:.1em; }
-.habits-page .hb-dh small{ font:500 11px/1 var(--font-mono); opacity:.8; }
-.habits-page .hb-dh.td{ color:var(--hb-gold); }
-
-/* A habit: icon, name, how many days. On a phone the name gets its own line so the seven dots are 44px wide. */
-.habits-page .hb-who{ display:flex; align-items:center; gap:10px; min-width:0; margin-bottom:0; }
-.habits-page .hb-who .sb-habit-icon{ flex:none; width:30px; height:30px; border-radius:var(--sb-r-md,10px); }
-.habits-page .hb-who .sb-habit-line{ width:19px; height:19px; }
-.habits-page .hb-who .sb-habit-icon img{ width:22px; height:22px; }
-.habits-page .hb-who .hb-icon, .habits-page .hb-who > :first-child:not(.hb-name){ flex:none; }
-.habits-page .hb-name{ flex:1 1 auto; min-width:0; font:600 16px/1.2 var(--font-body); color:var(--hb-cream); }
-.habits-page .hb-count{ flex:none; font:500 10px/1 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--hb-faint); }
-
-/* The dots: a ring, a mint disc when done; today's cell is tinted and edged in gold. */
-.habits-page .hb-cell{
-    display:grid; place-items:center; min-width:0; min-height:44px; padding:0; border:0; border-radius:var(--sb-r-md,14px); background:none;
-    color:var(--hb-ink); cursor:pointer; -webkit-tap-highlight-color:transparent;
+.habits-page .hb-day{ margin:0; border-radius:var(--sb-r-lg,18px); background:var(--hb-glass); border:1px solid var(--hb-glass-edge); overflow:hidden; flex-shrink:0; }
+.habits-page .hb-day.td{ border-color:rgba(210,173,98,.85); }
+.habits-page .hb-dh{
+    all:unset; box-sizing:border-box; display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 14px; cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
 }
-.habits-page .hb-cell .hb-dot{ display:grid; place-items:center; width:26px; height:26px; border-radius:50%; border:2px solid rgba(238,247,242,.4); }
-.habits-page .hb-cell .hb-dot .ui-icon{ width:15px; height:15px; }
-.habits-page .hb-cell.on .hb-dot{ background:var(--hb-mint); border-color:var(--hb-mint); }
-.habits-page .hb-cell:disabled{ cursor:default; }
-.habits-page .hb-cell:disabled .hb-dot{ opacity:.25; }
-.habits-page .hb-cell:not(:disabled):hover .hb-dot{ border-color:var(--hb-gold); }
-.habits-page .hb-cell:focus-visible{ outline:2px solid var(--hb-gold); outline-offset:-2px; }
-.habits-page .hb-cell.td{ background:rgba(210,173,98,.12); box-shadow:inset 0 0 0 1.5px rgba(210,173,98,.55); }
-.habits-page .hb-cell.td .hb-dot{ width:30px; height:30px; border-color:rgba(210,173,98,.95); }
-.habits-page .hb-cell.td.on .hb-dot{ border-color:var(--hb-mint); }
-.habits-page .hb-cell.just-on .hb-dot{ animation:hbPop .32s ease-out; }
+.habits-page .hb-dh:focus-visible{ outline:2px solid var(--hb-gold); outline-offset:-3px; border-radius:var(--sb-r-lg,18px); }
+.habits-page .hb-dn{ flex:1 1 auto; min-width:0; display:grid; gap:1px; }
+.habits-page .hb-dn b{ font:700 16px/1.2 var(--font-body); color:var(--hb-cream); }
+.habits-page .hb-dn small{ font:500 11px/1.2 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--hb-faint); }
+.habits-page .hb-day.td .hb-dn small{ color:var(--hb-gold); }
+.habits-page .hb-bar{ flex:none; width:64px; height:6px; border-radius:3px; background:rgba(244,237,224,.18); overflow:hidden; }
+.habits-page .hb-bar i{ display:block; height:100%; width:var(--p,0%); background:var(--hb-mint); border-radius:3px; }
+.habits-page .hb-ct{ flex:none; min-width:46px; text-align:right; font:500 12px/1 var(--font-mono); letter-spacing:.06em; color:var(--hb-dim); }
+.habits-page .hb-chev{ flex:none; width:18px; height:18px; color:var(--hb-dim); transition:transform .2s; }
+.habits-page .hb-day.open .hb-chev{ transform:rotate(180deg); }
+.habits-page .hb-items{ padding:0 14px; }
+.habits-page .hb-item{
+    all:unset; box-sizing:border-box; display:flex; align-items:center; gap:12px; width:100%; min-height:56px; cursor:pointer;
+    border-top:1px solid var(--hb-line); -webkit-tap-highlight-color:transparent;
+}
+.habits-page .hb-item:focus-visible{ outline:2px solid var(--hb-gold); outline-offset:-2px; }
+.habits-page .hb-item .sb-habit-icon{ flex:none; width:30px; height:30px; border-radius:var(--sb-r-md,10px); }
+.habits-page .hb-item .sb-habit-line{ width:19px; height:19px; }
+.habits-page .hb-item .sb-habit-icon img{ width:22px; height:22px; }
+.habits-page .hb-name{ flex:1 1 auto; min-width:0; font:650 16px/1.2 var(--font-body); color:var(--hb-cream); }
+.habits-page .hb-item.on .hb-name{ color:var(--hb-dim); }
+.habits-page .hb-tick{ flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; border:2px solid var(--hb-gold); color:var(--hb-ink); }
+.habits-page .hb-tick .ui-icon{ width:18px; height:18px; }
+.habits-page .hb-item.on .hb-tick{ background:var(--hb-mint); border-color:var(--hb-mint); }
+.habits-page .hb-item.just-on .hb-tick{ animation:hbPop .32s ease-out; }
 @keyframes hbPop{ 0%{ transform:scale(.7); } 60%{ transform:scale(1.16); } 100%{ transform:scale(1); } }
-@media (prefers-reduced-motion:reduce){ .habits-page .hb-cell.just-on .hb-dot{ animation:none; } }
+@media (prefers-reduced-motion:reduce){ .habits-page .hb-item.just-on .hb-tick, .habits-page .hb-chev{ animation:none; transition:none; } }
+.habits-page .hb-board [hidden]{ display:none !important; }
 
-/* Computers: the name sits beside its seven dots, like the mock-up. */
 @media (min-width:700px){
-    .habits-page .hb-board{ padding:8px 20px 4px; }
-    .habits-page .hb-row{ display:grid; grid-template-columns:minmax(200px, 1fr) minmax(280px, 1.5fr); align-items:center; gap:16px; padding:4px 0; }
-    .habits-page .hb-row-head{ padding:2px 0 6px; }
-    .habits-page .hb-who{ margin-bottom:0; }
-    .habits-page .hb-name{ flex:0 1 auto; }
-    .habits-page .hb-who .hb-count{ margin-left:auto; }
-    .habits-page .hb-cell{ min-height:48px; }
-    .habits-page .hb-summary{ max-width:640px; }
+    .habits-page .hb-board, .habits-page .hb-summary{ max-width:640px; }
     .habits-page .habits-view-toggle, .habits-page .hb-weeknav{ max-width:520px; }
 }
 

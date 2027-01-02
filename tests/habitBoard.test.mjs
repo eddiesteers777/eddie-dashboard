@@ -40,7 +40,7 @@ test("names read like a sentence", () => {
 
 test("the day summary for each state", () => {
     const day = "2027-01-01";
-    assert.deepEqual(daySummary({}, habits, day), { title: "0 of 3 today", line: "Tap a dot in today's column to start.", left: 3, done: 0, total: 3, pct: 0 });
+    assert.deepEqual(daySummary({}, habits, day), { title: "0 of 3 today", line: "Open a day and tap a habit to start.", left: 3, done: 0, total: 3, pct: 0 });
     const some = daySummary({ [day]: { a: true } }, habits, day);
     assert.equal(some.line, "2 to go. Ball Touches is done.");
     assert.equal(some.pct, 33);

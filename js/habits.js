@@ -40,6 +40,7 @@ let habits = [];
 let entries = {};
 let currentView = "today";
 let selectedDate = todayStr();
+let openDay = null; // the day whose habits are showing (null = pick the newest, "" = all closed)
 let calendarMonth = new Date();
 calendarMonth.setDate(1);
 
@@ -237,7 +238,7 @@ function publishRings() {
 
 /* ==========================================
    This week: one row per habit, one dot per
-   day, Monday to Sunday. Tapping a dot ticks
+   day, Monday to Sunday. Each day is a dropdown; tapping a habit ticks
    that habit for that day (a past day too);
    future days are closed. The week follows
    selectedDate, so the arrows step by seven.
@@ -274,31 +275,32 @@ function renderToday(justOn = null) {
         return;
     }
 
-    const head = days.map(d => `<span class="hb-dh${d.isToday ? " td" : ""}"><b>${d.letter}</b><small>${d.day}</small></span>`).join("");
+    // Newest day first; a day that hasn't happened yet is left out.
+    const shown = days.filter(d => !d.isFuture).reverse();
+    if (openDay !== "" && !shown.some(d => d.key === openDay)) openDay = shown[0]?.key || null; // "" = the person closed them all
+    const perDay = Object.fromEntries(shown.map(d => [d.key, habits.filter(h => entries?.[d.key]?.[h.id]).length]));
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-    const rows = boardRows(entries, habits, days).map(({ habit, cells, count }) => `
-        <div class="hb-row">
-            <div class="hb-who">
-                ${habitIcon(habit)}
-                <span class="hb-name">${escapeHtml(habitLabel(habit))}</span>
-                <span class="hb-count">${count} of 7</span>
-            </div>
-            <div class="hb-cells">
-                ${cells.map(c => `
-                    <button type="button" class="hb-cell${c.isToday ? " td" : ""}${c.on ? " on" : ""}${c.on && justOn && c.key === justOn.date && habit.id === justOn.id ? " just-on" : ""}"
-                        data-toggle-habit="${habit.id}" data-date="${c.key}" aria-pressed="${c.on}"
-                        aria-label="${escapeHtml(habitLabel(habit))}, ${longDay(c.key)}${c.on ? ", done" : ""}"
-                        ${c.isFuture ? "disabled" : ""}><i class="hb-dot">${c.on ? icon("check") : ""}</i></button>`).join("")}
-            </div>
-        </div>
-    `).join("");
-
-    board.innerHTML = `
-        <div class="hb-grid">
-            <div class="hb-row hb-row-head"><div class="hb-who" aria-hidden="true"></div><div class="hb-cells">${head}</div></div>
-            ${rows}
-        </div>
-    `;
+    board.innerHTML = shown.map(d => {
+        const open = d.key === openDay;
+        const done = perDay[d.key];
+        const pct = Math.round(done / habits.length * 100);
+        const title = d.isToday ? "Today" : names[toDate(d.key).getUTCDay()];
+        const sub = toDate(d.key).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+        const items = open ? `<div class="hb-items" id="hbDay-${d.key}">${habits.map(habit => {
+            const on = Boolean(entries?.[d.key]?.[habit.id]);
+            const pop = on && justOn && d.key === justOn.date && habit.id === justOn.id;
+            return `<button type="button" class="hb-item${on ? " on" : ""}${pop ? " just-on" : ""}" data-toggle-habit="${habit.id}" data-date="${d.key}" aria-pressed="${on}" aria-label="${escapeHtml(habitLabel(habit))}, ${longDay(d.key)}${on ? ", done" : ""}">
+                ${habitIcon(habit)}<span class="hb-name">${escapeHtml(habitLabel(habit))}</span><i class="hb-tick">${on ? icon("check") : ""}</i></button>`;
+        }).join("")}</div>` : "";
+        return `<section class="hb-day${d.isToday ? " td" : ""}${open ? " open" : ""}">
+            <button type="button" class="hb-dh" data-open-day="${d.key}" aria-expanded="${open}" ${open ? `aria-controls="hbDay-${d.key}"` : ""}>
+                <span class="hb-dn"><b>${title}</b><small>${sub}</small></span>
+                <span class="hb-bar" aria-hidden="true"><i style="--p:${pct}%"></i></span>
+                <span class="hb-ct">${done} of ${habits.length}</span>
+                <svg class="hb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>${items}</section>`;
+    }).join("");
 }
 
 /* ==========================================
@@ -448,18 +450,21 @@ document.addEventListener("click", e => {
 
     if (target.closest("#habitsPrevDay")) {
         selectedDate = addDays(selectedDate, -7);
+        openDay = null;
         renderToday();
         return;
     }
 
     if (target.closest("#habitsNextDay")) {
         selectedDate = addDays(selectedDate, 7);
+        openDay = null;
         renderToday();
         return;
     }
 
     if (target.closest("#habitsTodayBtn")) {
         selectedDate = todayStr();
+        openDay = null;
         renderToday();
         return;
     }
@@ -480,6 +485,16 @@ document.addEventListener("click", e => {
         calendarMonth = new Date();
         calendarMonth.setDate(1);
         renderCalendar();
+        return;
+    }
+
+    const dayBtn = target.closest("[data-open-day]");
+
+    if (dayBtn) {
+        const key = dayBtn.dataset.openDay;
+        openDay = openDay === key ? "" : key;
+        renderToday();
+        document.querySelector(`[data-open-day="${key}"]`)?.focus({ preventScroll: true });
         return;
     }
 

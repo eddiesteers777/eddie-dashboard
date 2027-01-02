@@ -1208,3 +1208,7 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 ## 2027-01-02: Habits page, week board in the evergreen look (on branch claude/habits-week-board, waits for "push it", no rules change)
 
 Eddie picked option C (week board) and asked for it in the new signed-in look (Today's evergreen). Built: summary card, This week board, Calendar and Edit list restyled, faith card unchanged. Tested: static 1857 pass, axe 0 issues, smoke 0 issues (habits page), interaction script (tick, untick, past day, week arrows, water sheet, Enter and Space tick once, dots 47x48 on a phone, no sideways scroll), coach account with 10 habits. Not run: rules tests (no rules change), full smoke and a11y of every page, real iPhone.
+
+## 2027-01-02 (later): Habits week board replaced by day dropdowns (option C, branch claude/habits-week-board, waits for "push it", no rules change)
+
+Eddie said the grid took too much space, then picked mock-up C with each day as a dropdown. Today opens by default. Tested: static 1857 pass, axe 0 issues, click test 12 pass (one day open, tick and untick, past day leaves today's count, close, keyboard, last week shows 7 days), coach account. Not run: rules tests (no rules change), full smoke, real iPhone, computer screenshot not viewed.

@@ -53,7 +53,7 @@ export function daySummary(entries, habits, day, label = h => h.name) {
     const doneNames = list.filter(h => entries?.[day]?.[h.id]).map(label);
     let line;
     if (!total) line = "No habits yet. Add one in Edit list.";
-    else if (!done) line = "Tap a dot in today's column to start.";
+    else if (!done) line = "Open a day and tap a habit to start.";
     else if (!left) line = "All done for today.";
     else line = `${left} to go. ${listNames(doneNames)} ${done === 1 ? "is" : "are"} done.`;
     return { title: `${done} of ${total} today`, line, left, done, total, pct: total ? Math.round(done / total * 100) : 0 };
