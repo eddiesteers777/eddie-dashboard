@@ -64,6 +64,10 @@ html:not(.sbh-open-live) .sbh-hero-inner { opacity: 1 !important; animation: non
 .sbh-facts { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 10px; font: 500 17px/1.4 var(--font-body); color: var(--text); }
 .sbh-facts li { padding-left: 18px; position: relative; }
 .sbh-facts li::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 50%; background: #D2AD62; }
+/* With motion off (no see-through sky) the section is solid cream, so its text goes dark. */
+.sbh-cream .sbh-facts { color: var(--forest); }
+.sbh-cream .sbh-big b, .sbh-cream .sbh-big b .sbh-w { color: color-mix(in srgb, var(--primary-dark) 45%, var(--forest)); }
+html.sbh-sky-on .sbh-cream .sbh-facts { color: var(--text); }
 
 /* ---- two ways to train, work to take home ---- */
 .sbt { position: relative; max-width: var(--pub-max); margin: 0 auto; padding: 40px var(--pub-gutter) 96px; }
