@@ -305,8 +305,6 @@ if (!mq("(prefers-reduced-motion: reduce)") && navigator.connection?.saveData !=
                     heroInner.style.transform = `translate3d(0,${((1 - a) * 24).toFixed(1)}px,0)`;
                 }
                 // js/homeTop.js moves the photo and the headline (framing as the page moves on).
-                if (false && video && y < tops.openH + tops.heroOnly * 1.2) video.style.transform = `scale(${(1 + (p < 1 ? 0.08 * (1 - ez(p)) : hp * 0.12)).toFixed(4)})`;
-                if (false && headline && y < tops.openH + tops.heroOnly * 1.2) headline.style.transform = `translate3d(0,${(hp * -60).toFixed(1)}px,0)`;
             }
             {
                 const small = window.innerWidth <= 760, top = barH();
