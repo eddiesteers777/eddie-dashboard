@@ -1,25 +1,23 @@
 /* ==========================================
-   Southbound — share a rebuilt workout as an image
+   Southbound — the share dialog, and the strength / cross-training card
 
-   A Share button on the rep-by-rep card (Analytics' key workouts, the
-   client's workout page) opens a preview of one tall image in
-   Southbound's own style (forest, tan, cream; Big Shoulders Display /
-   Instrument Sans / IBM Plex Mono, as in the app; the SB mark): the workout, the run's distance and time, how much
-   was done and how much was on target, every rep with its time and its
-   difference from the target, recoveries, warm-up and cool-down. Share
-   opens the phone's share sheet (save to Photos, Strava, Messages...);
-   Save image downloads it. Nothing leaves the device unless the person
-   shares it.
+   One dialog for every picture: the preview, a title to type over, Copy
+   caption, Add it to Strava, Share (the phone's share sheet) and Save.
+   Nothing leaves the device unless the person shares it.
 
-   shareCardModel(x, meta)   pure: what the card says (unit-tested)
-   cardHeight(model)         pure: how tall it draws
-   drawShareCard(canvas, model)   draws it (1080 wide)
-   registerShare(x, meta)    remembers an execution for its Share button
-   openShareCard(x, meta)    the preview dialog
-   (The button: executionHtml(x, { share: true }) in js/executionView.js.)
+   A RUN's picture is the simple one (js/runGraphic.js, no logo), always
+   opened through js/runShare.js. The card drawn here (forest, tan, the SB
+   mark) is for strength and cross-training sessions (js/sessionShare.js).
+
+   sessionCardModel(session)      pure: what that card says
+   splitsCardModel(entry, meta)   pure: a run's splits, for the workout page
+   drawShareCard(canvas, model)   draws either picture (1080 wide)
+   registerRun(key, about)        remembers a run for its Share button
+   openCardDialog(model, opts)    the dialog
 ========================================== */
 
 import { clockText } from "./workoutExecution.js";
+import { drawRunGraphic, graphicCaption } from "./runGraphic.js";
 
 const MILE = 1609.344;
 export const CARD_W = 1080;
@@ -362,6 +360,7 @@ export function splitsCardModel(entry, meta = {}) {
 /** Plain words of a card, to paste under the photo (Strava's description, a message). */
 export function captionText(model) {
     if (!model) return "";
+    if (model.kind === "graphic") return graphicCaption(model);
     const lines = [[model.name, model.title].filter(Boolean).join(": ")];
     if (model.stats.length) lines.push(model.stats.map(s => `${s.label}: ${s.value}`).join(" · "));
     if (model.summary) lines.push(model.summary);
@@ -438,6 +437,7 @@ async function fontsReady() {
 
 /** Draws the card on `canvas` (resized to fit). Resolves when done. */
 export async function drawShareCard(canvas, model) {
+    if (model.kind === "graphic") return drawRunGraphic(canvas, model);   // a run's ⋮ menu (js/runShare.js)
     await fontsReady();
     const mark = await markImage();
     const H = cardHeight(model);
@@ -567,49 +567,21 @@ function wireClicks() {
         const hit = registry.get(btn.dataset.exShare);
         if (!hit) return;
         event.preventDefault();
-        if (hit.model) openCardDialog(hit.model, hit.opts);
-        else openShareCard(hit.x, hit.meta);
+        import("./runShare.js").then(m => m.sharePicture(hit))
+            .catch(() => import("./ui.js").then(m => m.toast("Couldn't open the share picture. Check your connection and try again.", { type: "error" })));
     });
-}
-
-/** Remembers a ready card model (a run's splits) for a data-ex-share button. */
-export function registerCard(key, model, opts = {}) {
-    if (!key || !model) return null;
-    registry.set(key, { model, opts });
-    wireClicks();
-    return key;
-}
-
-/** Remembers an execution so its Share button (data-ex-share = plannedWorkoutId) can open it. */
-export function registerShare(x, meta = {}) {
-    if (!x?.plannedWorkoutId) return null;
-    registry.set(x.plannedWorkoutId, { x, meta });
-    wireClicks();
-    return x.plannedWorkoutId;
 }
 
 /**
- * Registers a plain run share in the same image dialog as structured
- * workouts. The key is the run's own id (meta.id, else COROS label /
- * Strava key), so two runs on one day never open each other's card.
+ * Remembers a run for its Share button (data-ex-share = key); the click opens
+ * the simple picture. about: js/runShare.js sharePicture. The key belongs to
+ * one run, so two runs on one day never open each other's picture.
  */
-export function registerRunShare(run, meta = {}) {
-    if (!run) return null;
-    const own = meta.id || run.labelId || (run.source === "strava" && run.key ? `s:${run.key}` : "");
-    const key = "run|" + (own || `${meta.date || run.date || ""}|${Math.round(Number(run.distance) || 0)}`);
-    registry.set(key, {
-        x: { plannedWorkoutId: key, steps: [], sets: [], completion: null, targetCompliance: null, matchConfidence: "none" },
-        meta: { ...meta, runSummary: true, avgHr: run.avgHr }
-    });
+export function registerRun(key, about) {
+    if (!key || !about?.run) return null;
+    registry.set(key, about);
     wireClicks();
     return key;
-}
-
-/** Opens the share dialog for an execution or a plain run (meta.runSummary). */
-export function openShareCard(x, meta = {}) {
-    let model = null;
-    try { model = shareCardModel(x, meta); } catch { model = null; }
-    return openCardDialog(model, { date: meta.date, sessionId: meta.sessionId || null });
 }
 
 // The dialog's look lives in css/share.css, loaded here so it works on any page.

@@ -13,11 +13,11 @@
 import { icon } from "./icons.js";
 import { ribbonSegments, ribbonHtml } from "./workoutRibbon.js";
 import { toggleDone, workoutLink, fuelForItem } from "./weekData.js";
-import { shortDay } from "./coachingPlanModel.js";
+import { shortDay, isoDate } from "./coachingPlanModel.js";
 import { toast, friendlyError } from "./ui.js";
 import { celebrateRun } from "./celebrate.js";
 import { weekProgressNow } from "./celebrateWeek.js";
-import { itemActions } from "./weekChanges.js";
+import { itemActions, canShareRun } from "./weekChanges.js";
 import { canMarkDone } from "./weekModel.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -79,11 +79,12 @@ function doneButton(item, compact = false, secondary = false, glass = false) {
     </button>`;
 }
 
-// The ⋮ that opens Move / Skip / Not this one (js/weekChangeDialogs.js).
+// The ⋮ that opens Move / Skip / Share workout (js/weekChangeDialogs.js). It stays after Mark done, for Share.
 function changeButton(item, compact = false) {
-    if (!itemActions(item).length) return "";
+    const change = itemActions(item).length > 0, share = canShareRun(item, isoDate(new Date()));
+    if (!change && !share) return "";
     return `<button type="button" class="wk-change${compact ? " is-compact" : ""}" data-change="${esc(item.id)}"
-        aria-label="Change ${esc(item.title)}: move or skip it">${icon("moreVertical")}${compact ? "" : "<span>Change</span>"}</button>`;
+        aria-label="${esc(item.title)}: ${[change ? "move or skip it" : "", share ? "share it" : ""].filter(Boolean).join(", ")}">${icon("moreVertical")}${compact ? "" : "<span>Change</span>"}</button>`;
 }
 
 // "Skipped · Too busy" / "Eased off · was 10 mi Long run"

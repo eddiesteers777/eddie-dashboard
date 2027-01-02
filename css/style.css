@@ -4893,6 +4893,55 @@ html.sb-guest body.has-bottomnav{ padding-bottom:32px !important; }
 .cr-prog-bg{ stroke:rgba(19,32,43,.1); stroke-width:3; }
 .cr-prog-on{ stroke:var(--cr-blue); stroke-width:4; stroke-linecap:round; stroke-dasharray:100; stroke-dashoffset:calc(100 - var(--to)); animation:cr-prog .8s .5s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes cr-prog{ from{ stroke-dashoffset:calc(100 - var(--from)); } }
+/* ---- run complete, the mountain (2027-01-02; js/runScene.js). A dark screen in the app's own colours: a globe zooms in,
+   a made-up mountain tips back and a gold line climbs to a flag. No emojis. Summary, week, note and buttons are kept;
+   they appear as the climb ends (.mtn-end). If the scene cannot run, js removes .has-mtn and the classic screen shows. ---- */
+.sb-cr.has-mtn{ background:linear-gradient(180deg, var(--sb-card-top,#22364A), var(--sb-card-bottom,#1A2B3B) 70%); color:var(--sb-on-card,#EEF3F7);
+    --cr-ink:var(--sb-on-card,#EEF3F7); --cr-sub:var(--sb-on-card-2,#B9C9D8); --cr-deep:var(--sb-gold,#D2AD62); --cr-line:rgba(238,243,247,.16); --cr-blue:var(--sb-gold,#D2AD62); justify-content:flex-start; padding-bottom:max(18px, env(safe-area-inset-bottom, 0px)); }
+.sb-cr.has-mtn .cr-wash, .sb-cr.has-mtn .cr-edge, .sb-cr.has-mtn .cr-fx, .sb-cr.has-mtn .cr-lens{ display:none; }
+.sb-cr.has-mtn .cr-scene{ position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+.sb-cr.has-mtn .cr-core{ min-height:100%; margin:0 auto; }
+.sb-cr.has-mtn .cr-scene-slot{ flex:1 1 auto; width:100%; min-height:130px; }
+.sb-cr.has-mtn .cr-title{ font-size:clamp(38px, 12vw, 54px); }
+.sb-cr.has-mtn .cr-stats{ margin-top:18px; animation-delay:.5s; }
+.sb-cr.has-mtn .cr-stats span{ color:var(--sb-on-card-3,#9DB0C2); }
+.sb-cr.has-mtn .cr-stats b > .cr-txt{ color:inherit; }
+.sb-cr.has-mtn .cr-kick{ color:var(--sb-gold,#D2AD62); animation-delay:.2s; }
+.sb-cr.has-mtn .cr-w > span{ animation-delay:calc(.3s + var(--k) * .035s); }
+.sb-cr.has-mtn .cr-cu{ animation-delay:0s; animation-play-state:paused; }
+.sb-cr.has-mtn.mtn-count .cr-cu{ animation-duration:1.65s; animation-play-state:running; }
+.sb-cr.has-mtn .cr-week, .sb-cr.has-mtn .cr-offline, .sb-cr.has-mtn .cr-actions, .sb-cr.has-mtn .cr-late{ opacity:0; visibility:hidden; animation:none; transition:opacity .5s, visibility 0s .5s; }
+.sb-cr.has-mtn.mtn-end .cr-week, .sb-cr.has-mtn.mtn-end .cr-offline, .sb-cr.has-mtn.mtn-end .cr-actions, .sb-cr.has-mtn.mtn-end .cr-late{ opacity:1; visibility:visible; transition:opacity .5s, visibility 0s; }
+.sb-cr.has-mtn .cr-week{ margin-top:10px; padding-top:12px; }
+.sb-cr.has-mtn .cr-strip i{ background:rgba(238,243,247,.16); }
+.sb-cr.has-mtn .cr-strip i.is-on::after, .sb-cr.has-mtn .cr-strip i.is-now::after{ background:var(--sb-gold,#D2AD62); }
+.sb-cr.has-mtn .cr-offline{ background:rgba(238,243,247,.08); color:var(--sb-on-card,#EEF3F7); }
+.sb-cr.has-mtn .cr-go{ background:var(--sb-gold,#D2AD62); color:var(--sb-ink,#13202B); box-shadow:none; }
+.sb-cr.has-mtn .cr-go:focus-visible, .sb-cr.has-mtn .cr-close:focus-visible, .sb-cr.has-mtn .cr-snd:focus-visible{ outline-color:var(--sb-on-card,#EEF3F7); }
+.sb-cr.has-mtn .cr-close{ color:var(--sb-on-card-2,#B9C9D8); }
+.sb-cr.has-mtn .cr-snd{ background:rgba(238,243,247,.1); border-color:rgba(238,243,247,.22); color:var(--sb-on-card-2,#B9C9D8); }
+.sb-cr.has-mtn .cr-tap{ color:rgba(238,243,247,.6); }
+.sb-cr.has-mtn.mtn-end .cr-tap{ display:none; }
+.sb-cr.has-mtn.is-still .cr-cu, .sb-cr.has-mtn.is-skip .cr-cu{ animation-play-state:running; }
+@media (max-width:699px){
+    .sb-cr.has-mtn:not(.is-quick){ padding-bottom:max(18px, env(safe-area-inset-bottom, 0px)); }
+}
+.sb-cr.has-mtn:not(.is-quick) .cr-actions{ position:static; width:100%; margin:16px 0 0; }
+/* the scene's own layers (js/runScene.js) */
+/* !important: css/analytics.css (loaded on Today) sizes every canvas to a 260px chart, which squashed the scene */
+.rs-globe, .rs-cv, .rs-ov{ position:absolute; left:0; top:0; width:100% !important; height:100% !important; max-width:none; max-height:none; margin:0; }
+.rs-globe{ opacity:0; }
+.rs-ov{ overflow:visible; }
+.rs-sun{ position:absolute; left:50%; width:520px; height:430px; margin-left:-260px; opacity:0; background:radial-gradient(closest-side, rgba(var(--sb-gold-rgb,210,173,98),.22), transparent); }
+.rs-gnd{ position:absolute; left:50%; width:min(100%, 620px); height:130px; margin-top:-48px; translate:-50% 0; opacity:0; background:radial-gradient(closest-side, rgba(var(--sb-deep-rgb,10,18,26),.6), transparent); }
+.rs-pole{ stroke:var(--sb-on-card,#EEF3F7); stroke-width:1.6; fill:none; stroke-linecap:round; }
+.rs-cloth{ fill:var(--sb-gold,#D2AD62); }
+.rs-pin{ opacity:0; } .rs-pr{ fill:none; stroke:var(--sb-gold,#D2AD62); stroke-width:1.5; } .rs-pc{ fill:var(--sb-gold,#D2AD62); }
+.rs-rip{ fill:none; stroke:var(--sb-gold,#D2AD62); stroke-width:1.4; opacity:0; }
+.rs-d{ fill:var(--sb-gold,#D2AD62); stroke:var(--sb-ink,#13202B); stroke-width:1.5; }
+.rs-mk text{ fill:var(--sb-ink,#13202B); font:700 9.5px var(--font-mono); text-anchor:middle; dominant-baseline:central; }
+.rs-start{ fill:var(--sb-on-card,#EEF3F7); stroke:var(--sb-ink,#13202B); stroke-width:2; opacity:0; }
+.rs-head{ fill:#fff; opacity:0; } .rs-halo{ fill:rgba(var(--sb-gold-rgb,210,173,98),.35); opacity:0; }
 /* phones: the buttons sit in thumb reach at the bottom */
 @media (max-width:699px){
     .sb-cr:not(.is-quick){ padding-bottom:calc(150px + env(safe-area-inset-bottom, 0px)); }

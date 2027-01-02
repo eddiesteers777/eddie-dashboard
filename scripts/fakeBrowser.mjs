@@ -10,14 +10,14 @@ export { chromium };
 export const GUEST = ["home.html", "about.html", "packages.html", "coaching.html", "soccer.html",
     "contact.html", "install.html", "pace.html", "privacy.html", "fueling.html"];
 export const CLIENT = ["index.html", "train.html", "running.html", "strength.html", "cross-training.html", "nutrition.html",
-    "fueling.html", "habits.html", "plan.html", "progress.html", "checkin.html", "schedule.html", "messages.html",
+    "fueling.html", "habits.html", "plan.html", "progress.html", "year-sports.html", "checkin.html", "schedule.html", "messages.html",
     "updates.html", "profile.html", "programs.html", "pace-calculator.html", "routes.html", "settings.html", "more.html"];
 export const COACH = ["coach.html", "clients.html", "client.html?uid=c1", "checkin.html?tab=review", "coach-messages.html",
     "schedule.html?tab=availability", "75day.html", "analytics.html",
     "weekly-review.html", "planning.html", "soccer-coach.html", "soccer-players.html", "index.html", "settings.html"];
 
 // A soccer coach Eddie also coaches as a runner: both sides of the app.
-export const BOTH = ["index.html", "plan.html", "messages.html", "updates.html", "checkin.html", "progress.html", "more.html",
+export const BOTH = ["index.html", "plan.html", "messages.html", "updates.html", "checkin.html", "progress.html", "year-sports.html", "more.html",
     "settings.html", "clients.html?tab=share", "coach.html", "soccer-coach.html", "soccer-players.html", "soccer-homework.html", "schedule.html"];
 
 const ALL_SERVICES = ["online_coaching", "running", "strength", "soccer_1on1", "soccer_group"];

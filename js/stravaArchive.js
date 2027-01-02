@@ -9,7 +9,10 @@
      - a FIT file gives the exact start, the watch's local date, laps and
        fastest efforts (js/fitParse.js); its csv row adds the name
      - an activity with no readable file comes from its csv row
-   Nothing leaves the device here; GPS points are never kept.
+   Nothing leaves the device here and no route is kept. Where an activity
+   started (.fit, .gpx or .tcx; about 100 m) comes back on its own, in
+   `places`, never inside an activity: activities sync to the account, places
+   stay on the device (js/yearCoords.js).
    The csv and zip readers are unit-tested in tests/stravaArchive.test.mjs.
 ========================================== */
 
@@ -190,6 +193,23 @@ export async function readZipEntry(blob, entry) {
     throw new Error("Unsupported .zip compression");
 }
 
+// ---------- where a .gpx / .tcx activity started ----------
+
+/** The text of a .gpx or .tcx file -> its first point { lat, lon } to 3 decimals (about 100 m), or null. */
+export function firstPoint(text) {
+    const s = String(text || "");
+    let lat, lon;
+    const tag = s.match(/<(?:\w+:)?trkpt\b[^>]*>/i)?.[0];
+    if (tag) { lat = tag.match(/\blat\s*=\s*["']([^"']+)["']/i)?.[1]; lon = tag.match(/\blon\s*=\s*["']([^"']+)["']/i)?.[1]; }
+    else {
+        const pos = s.match(/<(?:\w+:)?Position\b[^>]*>([\s\S]{0,400}?)<\/(?:\w+:)?Position>/i)?.[1] || "";
+        lat = pos.match(/LatitudeDegrees>\s*([-+.\deE]+)/)?.[1]; lon = pos.match(/LongitudeDegrees>\s*([-+.\deE]+)/)?.[1];
+    }
+    if (lat == null || lon == null) return null;
+    const la = Math.round(Number(lat) * 1000) / 1000, lo = Math.round(Number(lon) * 1000) / 1000;
+    return Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) ? { lat: la, lon: lo } : null;
+}
+
 // ---------- the archive ----------
 
 // Lets the page draw the progress bar between batches. A message, not a
@@ -264,7 +284,9 @@ export function csvShift(pairs) {
  * files: File/Blob objects with .name (and .webkitRelativePath for a folder):
  * the Strava .zip, activities.csv, .fit / .fit.gz files, or any mix.
  * -> { activities: [compact], stats: { rows, fitRead, fromCsv, unreadable, skipped, shiftSec,
- *      notFit: .gpx / .tcx files, which are read from their csv rows } }
+ *      notFit: .gpx / .tcx files, which are read from their csv rows, placed: how many have a start point },
+ *      places: [{ id: activity key, lat, lon, date }] for this device only,
+ *      noPlace: [activity key] looked at and has none (a treadmill, or typed in by hand) }
  */
 export async function readArchive(files, { onProgress = () => {} } = {}) {
     // Gather the pieces: csv text and activity files, from zips or loose files.
@@ -279,30 +301,38 @@ export async function readArchive(files, { onProgress = () => {} } = {}) {
             if (csv) csvText = new TextDecoder().decode(await readZipEntry(f, csv));
             for (const e of entries) {
                 if (isFit(e.name) && /(^|\/)activities\//i.test(e.name)) sources.push({ name: e.name, read: () => readZipEntry(f, e) });
-                else if (otherFile(e.name)) notFit++;
+                else if (otherFile(e.name)) { notFit++; sources.push({ name: e.name, place: true, read: () => readZipEntry(f, e) }); }
             }
         } else if (base(name) === "activities.csv") csvText = await f.text();
         else if (isFit(name)) sources.push({ name, read: async () => new Uint8Array(await f.arrayBuffer()) });
-        else if (otherFile(name)) notFit++;
+        else if (otherFile(name)) { notFit++; sources.push({ name, place: true, read: async () => new Uint8Array(await f.arrayBuffer()) }); }
     }
     const rows = csvText ? readActivitiesCsv(csvText) : [];
     const rowByFile = new Map(rows.filter(r => r.file).map(r => [base(r.file), r]));
     const stats = { rows: rows.length, fitRead: 0, fromCsv: 0, unreadable: 0, skipped: 0, shiftSec: 0, notFit };
     const fits = [];                                    // [row|null, fit, name]
+    const starts = new Map();                           // activity key -> { lat, lon }
+    const looked = new Set();                           // activity keys whose own file was opened
     for (let i = 0; i < sources.length; i++) {
         const src = sources[i];
         if (i % 20 === 0) { onProgress({ done: i, total: sources.length }); await breather(); }
+        looked.add(activityKey({ file: src.name }));
         try {
             let bytes = await src.read();
             if (/\.gz$/i.test(src.name)) bytes = await gunzip(bytes);
+            if (src.place) {
+                const at = firstPoint(new TextDecoder().decode(bytes));
+                if (at) starts.set(activityKey({ file: src.name }), at);
+                continue;
+            }
             fits.push([rowByFile.get(base(src.name)) || null, readFit(bytes), src.name]);
             stats.fitRead++;
-        } catch { stats.unreadable++; }
+        } catch { if (!src.place) stats.unreadable++; }
     }
     onProgress({ done: sources.length, total: sources.length });
     stats.shiftSec = csvShift(fits.filter(([row]) => row).map(([row, fit]) => [row, fit]));
     const byKey = new Map();
-    for (const [row, fit, name] of fits) { const a = fromFit(fit, row, name); byKey.set(a.k, a); }
+    for (const [row, fit, name] of fits) { const a = fromFit(fit, row, name); byKey.set(a.k, a); if (fit.place) starts.set(a.k, fit.place); }
     for (const row of rows) {
         const a = fromCsv(row, stats.shiftSec);
         if (byKey.has(a.k)) continue;
@@ -310,5 +340,9 @@ export async function readArchive(files, { onProgress = () => {} } = {}) {
         stats.fromCsv++;
     }
     if (!rows.length && !fits.length) stats.skipped = files.length;
-    return { activities: [...byKey.values()], stats };
+    const places = [...starts].filter(([k]) => byKey.has(k)).map(([k, at]) => ({ id: k, lat: at.lat, lon: at.lon, date: byKey.get(k).d }));
+    stats.placed = places.length;
+    for (const row of rows) if (!row.file) looked.add(activityKey({ activityId: row.activityId, startSec: row.csvSec - stats.shiftSec }));
+    const noPlace = [...looked].filter(k => byKey.has(k) && !starts.has(k));
+    return { activities: [...byKey.values()], stats, places, noPlace };
 }

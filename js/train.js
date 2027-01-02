@@ -175,7 +175,7 @@ document.addEventListener("click", async event => {
     if (share) {
         const s = state.byId.get(share.dataset.share);
         if (!s) return;
-        try { (await import("./sessionShare.js")).shareSession(s); }
+        try { await (await import("./sessionShare.js")).shareSession(s); }
         catch { toast("Couldn't open the share card. Check your connection and try again.", { type: "error" }); }
         return;
     }

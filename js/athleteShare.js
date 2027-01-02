@@ -18,7 +18,8 @@
                whether they're the watch's workout laps or every-mile laps
                (structured workouts step 4: the coach rebuilds each rep
                from them against the plan; optional, older apps don't send it)
-   Never: GPS, run names or notes (only "looks like a race / a workout"
+   Never: GPS (the device-only start points in js/yearCoords.js are never
+   read here), run names or notes (only "looks like a race / a workout"
    from the name), stress, calories, tokens, the private sync document.
 
    Each list is one string of records ("," between fields, ";" between

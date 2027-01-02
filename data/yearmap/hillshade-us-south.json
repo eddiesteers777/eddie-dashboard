@@ -1,0 +1,39 @@
+{
+ "bounds": [
+  -90.0,
+  29.53523,
+  -81.5625,
+  37.71859
+ ],
+ "corners_lonlat_tl_tr_br_bl": [
+  [
+   -90.0,
+   37.71859
+  ],
+  [
+   -81.5625,
+   37.71859
+  ],
+  [
+   -81.5625,
+   29.53523
+  ],
+  [
+   -90.0,
+   29.53523
+  ]
+ ],
+ "requested_box": [
+  -90,
+  30,
+  -82,
+  37
+ ],
+ "zoom": 8,
+ "scale": 1,
+ "size": [
+  1536,
+  1792
+ ],
+ "attribution": "Terrain: AWS Open Data Terrain Tiles (USGS, NASA, and others)"
+}

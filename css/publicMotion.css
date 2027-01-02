@@ -1,0 +1,97 @@
+/* Calm scroll motion for soccer, coaching, packages and about (js/publicMotion.js).
+   Everything that hides before it shows lives under html.pm-on, which a tiny inline script adds only when
+   Reduce Motion and Save-Data are off, and removes again if the module never starts. Only transform,
+   opacity and clip-path animate. */
+
+:root{ --pm-ease:cubic-bezier(.2,.7,.2,1); --pm-line:color-mix(in srgb, var(--text) 22%, transparent); --pm-gold:var(--gold, var(--primary)); }
+
+/* Above-the-fold pieces are hidden by CSS alone until the script has taken over (no flash before it starts). */
+html.pm-on:not(.pm-booted) :is(.ab-photo img, .ab-words, .pub-band img){ clip-path:inset(0 0 calc(100% - 2px) 0); }
+
+/* A heading that rises out of a mask */
+html.pm-on .pm-h{ clip-path:inset(-.1em -.2em -.18em -.2em); }
+html.pm-on .pm-h-in{ display:block; transform:translateY(112%); transition:transform .7s var(--pm-ease) var(--pm-d,0ms); }
+html.pm-on .pm-h.pm-in .pm-h-in{ transform:none; }
+
+/* A block that wipes open from the top (cards, bands). The class is removed when it has finished. */
+html.pm-on .pm-wipe{ transition:clip-path .7s var(--pm-ease) var(--pm-d,0ms); }
+html.pm-on .pm-wipe:not(.pm-in){ clip-path:inset(0 0 calc(100% - 2px) 0); }
+html.pm-on .pm-wipe.pm-in{ clip-path:inset(-14px); }
+
+/* A photo that opens, and settles */
+html.pm-on .pm-photo{ transition:clip-path .9s var(--pm-ease), transform 1.2s var(--pm-ease); }
+html.pm-on .pm-photo:not(.pm-in){ clip-path:inset(0 0 calc(100% - 2px) 0); transform:scale(1.06); }
+html.pm-on .pm-photo.pm-in{ clip-path:inset(0); transform:none; }
+
+/* A list that fills in order: the check marks arrive one after another, the words never move */
+html.pm-on .pm-list li > span:first-child{ display:inline-block; transition:transform .5s var(--pm-ease), opacity .4s ease; }
+html.pm-on .pm-list li:nth-child(2) > span:first-child{ transition-delay:.12s; }
+html.pm-on .pm-list li:nth-child(3) > span:first-child{ transition-delay:.24s; }
+html.pm-on .pm-list li:nth-child(4) > span:first-child{ transition-delay:.36s; }
+html.pm-on .pm-list:not(.pm-in) li > span:first-child{ transform:scale(.3); opacity:0; }
+
+html.pm-on .pm-now, html.pm-on .pm-now *{ transition:none !important; }
+
+/* ---------- Scrubbed lines: a track, and a gold fill that follows the thumb ---------- */
+.pm-seg{ position:absolute; width:2px; background:var(--pm-line); pointer-events:none; }
+.pm-seg > i{ position:absolute; inset:0; background:var(--pm-gold); transform-origin:top; transform:scaleY(var(--pm-s,0)); }
+
+/* Soccer: the numbered steps */
+html.pm-on .sp-steps li::before{ z-index:1; transition:color 0s .14s; }
+html.pm-on .sp-steps li::after,
+html.pm-on .sp-steps li:last-child::after{ display:block; left:0; top:0; bottom:auto; width:36px; height:36px; border-radius:50%; background:var(--pm-gold); transform:scale(0); transition:transform .4s var(--pm-ease); }
+html.pm-on .sp-steps li.pm-reached::after{ transform:scale(1); }
+html.pm-on .sp-steps li.pm-reached::before{ color:var(--on-primary); }
+.pm-steps .pm-seg{ left:17px; top:42px; bottom:6px; }
+.pm-steps .pm-node:last-child > .pm-seg{ display:none; }
+
+/* Coaching: Sam's example week fills in along a line. */
+html.pm-on .ex-week{ display:block; }
+html.pm-on .ex-week > * + *{ margin-top:18px; }
+.pm-week{ position:relative; padding-left:18px !important; }
+.pm-week > .ex-day{ position:relative; isolation:isolate; }
+.pm-week > .ex-day::before{ content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none; background:color-mix(in srgb, var(--pm-gold) 8%, transparent); opacity:0; transition:opacity .6s var(--pm-ease); }
+.pm-week > .ex-day.is-key::before{ background:color-mix(in srgb, var(--pm-gold) 14%, transparent); }
+.pm-week > .ex-day.pm-reached::before{ opacity:1; }
+.pm-week > .ex-day.is-key{ border-left-color:transparent; }
+.pm-week > .ex-day.is-key::after{ content:""; position:absolute; left:-3px; top:-1px; bottom:-1px; width:3px; border-radius:12px 0 0 12px; background:var(--pm-gold); transform-origin:top; transform:scaleY(0); transition:transform .6s var(--pm-ease) .1s; }
+.pm-week > .ex-day.is-key.pm-reached::after{ transform:scaleY(1); }
+.pm-week .pm-seg{ left:-12px; top:24px; height:calc(100% + 1px); }
+.pm-week .pm-node:last-child > .pm-seg{ height:0; }
+.pm-week .pm-seg::before, .pm-week .pm-seg::after{ content:""; position:absolute; left:-3.5px; top:-4px; width:9px; height:9px; border-radius:50%; }
+.pm-week .pm-seg::before{ border:1.5px solid var(--pm-line); }
+.pm-week .pm-seg::after{ background:var(--pm-gold); transform:scale(0); transition:transform .4s var(--pm-ease); }
+.pm-week .pm-reached > .pm-seg::after{ transform:scale(1); }
+
+/* Coaching: how a week works reads as a loop (check in, adjust, update, back to the start) */
+.pm-loop{ position:relative; padding-left:22px; }
+.pm-loop > .pub-card{ position:relative; }
+.pm-loop .pm-seg{ left:-11px; top:26px; height:calc(100% + 16px); }
+.pm-loop .pm-node:last-child > .pm-seg{ height:0; }
+.pm-loop .pm-seg::before, .pm-loop .pm-seg::after{ content:""; position:absolute; left:-3.5px; top:-4px; width:9px; height:9px; border-radius:50%; }
+.pm-loop .pm-seg::before{ border:1.5px solid var(--pm-line); }
+.pm-loop .pm-seg::after{ background:var(--pm-gold); transform:scale(0); transition:transform .4s var(--pm-ease); }
+.pm-loop .pm-reached > .pm-seg::after{ transform:scale(1); }
+.pm-return{ position:absolute; left:0; top:26px; bottom:var(--pm-tail,40px); width:11px; border:2px solid var(--pm-line); border-right:0; border-radius:10px 0 0 10px; pointer-events:none; }
+.pm-return::before{ content:""; position:absolute; inset:-2px 0 -2px -2px; border:2px solid var(--pm-gold); border-right:0; border-radius:inherit; clip-path:inset(100% 0 0 0); transition:clip-path .8s var(--pm-ease); }
+.pm-return::after{ content:""; position:absolute; right:-6px; top:-3px; border:4px solid transparent; border-left:6px solid var(--pm-gold); opacity:0; transition:opacity .4s ease .5s; }
+.pm-return.pm-reached::before{ clip-path:inset(0); }
+.pm-return.pm-reached::after{ opacity:1; }
+/* cards side by side: the loop runs across the top */
+.pm-loop.pm-row{ padding-left:0; padding-top:24px; }
+.pm-loop.pm-row .pm-seg{ left:26px; top:-14px; width:calc(100% + 16px); height:2px; }
+.pm-loop.pm-row .pm-seg > i{ transform-origin:left; transform:scaleX(var(--pm-s,0)); }
+.pm-loop.pm-row .pm-node:last-child > .pm-seg{ width:0; }
+.pm-loop.pm-row .pm-return{ left:26px; right:var(--pm-tail,40px); top:0; bottom:auto; width:auto; height:10px; border:2px solid var(--pm-line); border-bottom:0; border-radius:10px 10px 0 0; }
+.pm-loop.pm-row .pm-return::before{ inset:-2px -2px 0 -2px; border:2px solid var(--pm-gold); border-bottom:0; clip-path:inset(0 0 0 100%); }
+.pm-loop.pm-row .pm-return.pm-reached::before{ clip-path:inset(0); }
+.pm-loop.pm-row .pm-return::after{ right:auto; left:-5px; top:auto; bottom:-8px; border:4px solid transparent; border-top:6px solid var(--pm-gold); border-left-color:transparent; }
+
+/* Packages: the card nearest the middle gets a quiet gold edge. Nothing is dimmed or hidden.
+   The picker's own .is-match outline wins: no emphasis while a match is showing. */
+.pub-package::after{ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; border:1px solid color-mix(in srgb, var(--pm-gold) 60%, transparent); background:linear-gradient(to bottom, color-mix(in srgb, var(--pm-gold) 9%, transparent), transparent 38%); opacity:0; transition:opacity .5s ease; }
+.pm-stacked .pub-package.pm-mid::after{ opacity:1; }
+.pm-stacked:has(.is-match) .pub-package.pm-mid::after{ opacity:0; }
+
+/* About: the quietest page. The portrait opens; the words arrive as one block. */
+html.pm-on .ab-words.pm-wipe{ transition-duration:.9s; }

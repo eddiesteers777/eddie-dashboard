@@ -151,3 +151,51 @@ test("every recording has two chat messages, and the bubbles grow in then pop ou
     assert.equal(bubbleOn(1, 0.3), false); assert.equal(bubbleOn(1, 0.6), true); assert.equal(bubbleOn(1, 0.95), false);
     for (const f of [0.45, 0.6, 0.8]) assert.ok(!bubbleOn(0, f, "practice") && !bubbleOn(1, f, "practice"), "nothing covers the finish");
 });
+
+import { sceneAt, stepOffset, sceneLength, clipTime, phoneSceneFade, ballStage, SCENE_IDS } from "../js/homeSkyModel.js";
+
+test("the scene runs eight steps with one turn between booking and after the session", () => {
+    const S = 100, T = 60, at = (o) => sceneAt({ offset: o, stepPx: S, turnPx: T });
+    assert.equal(at(0).id, "book");
+    assert.equal(at(399).id, "change");
+    assert.equal(at(420).block, "story");
+    assert.equal(at(440).id, "report", "past the middle of the turn the report is showing");
+    assert.equal(at(440).block, "feat");
+    assert.equal(at(460).id, "report");
+    assert.equal(at(99999).id, "family");
+    assert.equal(sceneLength(S, T), 860);
+    SCENE_IDS.forEach((id, i) => assert.equal(at(stepOffset(i, S, T) + 1).id, id));
+    assert.equal(at(-50).id, "book");
+    assert.equal(at(NaN).id, "book");
+});
+
+test("the family recording starts on a frame with content, others at the start", () => {
+    assert.equal(clipTime("book", 0, 7), 0);
+    assert.ok(clipTime("family", 0, 7.2) >= 1);
+    assert.equal(clipTime("family", 1, 7.2), 7.2);
+    assert.ok(clipTime("family", 0, 1) <= 0.5, "a very short clip never starts past its middle");
+});
+
+test("the phone arrives before the pin and leaves after it, once", () => {
+    const o = { vh: 600, y0: 3000, y1: 6000 };
+    assert.equal(phoneSceneFade({ scrollY: 0, ...o }).inn, 0);
+    assert.equal(phoneSceneFade({ scrollY: 3060, ...o }).inn, 1);
+    assert.equal(phoneSceneFade({ scrollY: 4500, ...o }).out, 0);
+    assert.equal(phoneSceneFade({ scrollY: 2800, ...o }).lift, -200, "on the way in it sits as far below its place as the captions do");
+    assert.equal(phoneSceneFade({ scrollY: 4500, ...o }).lift, 0);
+    assert.equal(phoneSceneFade({ scrollY: 7000, ...o }).out, 1);
+});
+
+test("the ball rests, passes once at the turn, and scores at the close", () => {
+    const o = { vh: 600, turnY: 5000, closeTop: 9000 };
+    assert.equal(ballStage({ scrollY: 100, ...o }), 0);
+    assert.equal(ballStage({ scrollY: 5000, ...o }), 1);
+    assert.equal(ballStage({ scrollY: 8500, ...o }), 2);
+});
+
+test("the family recording's poster is a frame with content, others use their own", async () => {
+    const { clipPoster } = await import("../js/homeSkyModel.js");
+    assert.equal(clipPoster("book"), "videos/tour/book.webp");
+    assert.equal(clipPoster("family"), "videos/tour/family-start.webp");
+    assert.ok(existsSync(new URL("../videos/tour/family-start.webp", import.meta.url)));
+});

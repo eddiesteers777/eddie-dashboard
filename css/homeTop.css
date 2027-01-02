@@ -1,0 +1,48 @@
+/* ==========================================
+   Top of the home page (js/homeTop.js): hero, "Your coach", "Three ways to train".
+   Hide-before-reveal rules only exist under html.tp-live, which the script adds.
+========================================== */
+
+/* The opening no longer pins an extra screen: the first thumb movement moves the page at once. */
+.sbh-open { height: auto; }
+.sbh-open .sbh-hero { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+    .sbh-video { transform: scale(1.12); animation: tp-settle 1.3s cubic-bezier(.2, .7, .2, 1) both; will-change: transform; }
+}
+@keyframes tp-settle { from { transform: scale(1.22); } to { transform: scale(1.12); } }
+
+/* ---- Your coach ---- */
+.sbh-coach .sbh-big .sbh-w, .sbh-coach .sbh-big b .sbh-w { opacity: 1; display: inline-block; }
+html.tp-live .sbh-coach:not(.tp-in) .sbh-big .sbh-w { opacity: 0; transform: translateY(16px); }
+html.tp-live .sbh-coach .sbh-big .sbh-w {
+    transition: opacity .6s cubic-bezier(.2, .7, .2, 1), transform .6s cubic-bezier(.2, .7, .2, 1);
+    transition-delay: calc(var(--tl, 0) * 120ms + 260ms);
+}
+html.tp-live .sbh-coach .sbh-photo-me { transition: clip-path .8s cubic-bezier(.2, .7, .2, 1); }
+html.tp-live .sbh-coach:not(.tp-in) .sbh-photo-me { clip-path: inset(100% 0 0 0 round 18px); }
+html.tp-live .sbh-coach.tp-in .sbh-photo-me { clip-path: inset(0 round 18px); }
+html.tp-live .sbh-coach .sbh-photo-me img { transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
+html.tp-live .sbh-coach:not(.tp-in) .sbh-photo-me img { transform: scale(1.16); }
+html.tp-live .sbh-coach .sbh-intro-lab, html.tp-live .sbh-coach .sbh-facts li {
+    transition: opacity .6s cubic-bezier(.2, .7, .2, 1), transform .6s cubic-bezier(.2, .7, .2, 1);
+}
+html.tp-live .sbh-coach:not(.tp-in) .sbh-intro-lab { opacity: 0; transform: translateY(10px); }
+html.tp-live .sbh-coach:not(.tp-in) .sbh-facts li { opacity: 0; transform: translateY(12px); }
+html.tp-live .sbh-coach .sbh-facts li { transition-delay: calc((var(--tl-end, 3) + 2) * 120ms + 260ms + var(--f, 0) * 90ms); }
+.sbh-coach .sbh-facts li:nth-child(2) { --f: 1; }
+.sbh-coach .sbh-facts li:nth-child(3) { --f: 2; }
+.sbh-coach .sbh-facts li:nth-child(4) { --f: 3; }
+
+/* ---- Three ways to train ---- */
+.tp-dim { position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: var(--bg); opacity: 0; pointer-events: none; }
+html:not(.tp-live) .tp-dim { display: none; }
+@media (max-width: 760px) {
+    /* a deck: each card slides over the one before and the one behind eases back */
+    html.tp-live .sbt .sbh-card { position: sticky; min-height: 300px; transform-origin: 50% 0; will-change: transform;
+        box-shadow: inset 0 0 0 1px rgba(242, 237, 225, .16), 0 -12px 28px -14px rgba(0, 0, 0, .55); }
+    html.tp-live .sbt-cards { gap: 14px; }
+}
+@media (min-width: 761px) {
+    html.tp-live .sbt-cards .sbh-card { transition: opacity .65s cubic-bezier(.2, .7, .2, 1), transform .65s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--tp-i, 0) * 100ms); }
+    html.tp-live .sbt-cards:not(.tp-in) .sbh-card { opacity: 0; transform: translateY(28px); }
+}

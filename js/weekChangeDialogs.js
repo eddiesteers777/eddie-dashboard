@@ -2,7 +2,8 @@
    Southbound — the dialogs for changing your week
 
    openChangeMenu(item, ctx)   the ⋮ on a workout: Move / Skip /
-                               Undo skip / Put the original back
+                               Undo skip / Put the original back /
+                               Share workout (a run, js/runShare.js)
    openFeelDialog(ctx)         "Not feeling 100%?" for 1–7 days, with a
                                preview of every change first
    ctx = { week, inputs, today, onChange }
@@ -13,7 +14,7 @@
 
 import {
     SKIP_REASONS, FEEL_DAYS, FEEL_MODES, changeMode, itemActions, itemText,
-    moveTargets, moveWarnings, feelChanges, coachMoveMessage, coachFeelMessage
+    canShareRun, moveTargets, moveWarnings, feelChanges, coachMoveMessage, coachFeelMessage
 } from "./weekChanges.js";
 import { moveItem, skipItem, unskipItem, restoreItem, applyFeelChanges, coachFor } from "./weekChangeData.js";
 import { buildDay } from "./weekModel.js";
@@ -65,9 +66,12 @@ async function askCoach(item, { message, reason, date, title }) {
 
 // ---------- The ⋮ menu ----------
 
+const SHARE_READY = "A picture of each rep, for Strava or a message.";
+
 export async function openChangeMenu(item, ctx) {
     const actions = itemActions(item);
-    if (!actions.length) return;
+    const sharing = canShareRun(item, ctx.today);
+    if (!actions.length && !sharing) return;
     const mode = changeMode(item);
     const coachName = firstName(coachFor(item)?.coachName);
     const canMove = moveTargets(ctx.week, item, ctx.today).length > 0;
@@ -77,21 +81,39 @@ export async function openChangeMenu(item, ctx) {
         actions.includes("unskip") ? { value: "unskip", iconName: "refresh", label: "Undo skip", hint: "Put it back on your week." } : null,
         actions.includes("restore") ? { value: "restore", iconName: "refresh", label: "Put the original back", hint: `It was ${item.adjusted}.` } : null
     ].filter(Boolean);
-    if (!rows.length) return;
+    // Share is first once the run is here; until then it waits, greyed out, while COROS is asked.
+    let watchRun = null, runShare = null;
+    if (sharing) {
+        try { runShare = await import("./runShare.js"); watchRun = runShare.findRun(item); } catch { runShare = null; }
+        if (runShare) rows.unshift({ value: "share", iconName: "upload", label: "Share workout", hint: watchRun ? SHARE_READY : "Checking COROS for this run…", off: !watchRun });
+    }
+    if (!rows.length) { toast("Couldn't open that. Check your connection and try again.", { type: "error" }); return; }
     const choice = await sheet(`
         <div class="sb-dialog-form">
             <h2 class="sb-dialog-title">${esc(itemText(item))}</h2>
             <p class="sb-dialog-message">${esc(shortDay(item.source.date))}${item.planName ? ` · ${esc(item.planName)}` : ""}</p>
             <div class="wc-menu">
                 ${rows.map(r => `
-                    <button type="button" class="wc-menu-row" data-pick="${r.value}">
+                    <button type="button" class="wc-menu-row" data-pick="${r.value}"${r.off ? " disabled" : ""}>
                         <span class="wc-menu-icon">${icon(r.iconName)}</span>
                         <span class="wc-menu-text"><strong>${esc(r.label)}</strong><small>${esc(r.hint)}</small></span>
                         ${icon("chevronRight")}
                     </button>`).join("")}
             </div>
             <div class="sb-dialog-actions"><button type="button" class="sb-btn sb-btn-tertiary" data-cancel>Cancel</button></div>
-        </div>`, (d, done) => d.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => done(b.dataset.pick))));
+        </div>`, (d, done) => {
+            d.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => done(b.dataset.pick)));
+            if (!runShare || watchRun) return;
+            runShare.checkForRun(item).catch(() => null).then(async found => {
+                const btn = d.querySelector('[data-pick="share"]');
+                if (!btn) return;
+                watchRun = found;
+                btn.disabled = !watchRun;
+                const { isCorosConnected } = await import("./corosClient.js");
+                btn.querySelector("small").textContent = watchRun ? SHARE_READY : isCorosConnected() ? "Ready once your COROS run arrives." : "Connect COROS in Settings to share it.";
+            });
+        });
+    if (choice === "share") return runShare.shareRun(item, watchRun);
     if (choice === "move") return openMoveDialog(item, ctx);
     if (choice === "skip") return openSkipDialog(item, ctx);
     if (choice === "unskip") return run(() => unskipItem(item), `${item.title} is back on your week.`, ctx);

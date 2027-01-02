@@ -1,20 +1,21 @@
 /* ==========================================
-   Southbound — a run's share picture, from this device's data
+   Southbound — a completed run's share picture, from this device's data
 
-   runCardForSession(session, { fetch })  the card for a completed run
-       (js/completedSessions.js shape): the COROS run, its laps (asked
-       of COROS once when not saved yet), and the planned workout that day
-       (the coach's marathon plan, or a client's coach plan), through the
-       one rule in js/runCard.js.
+   runForSession(session)  what js/runShare.js sharePicture needs for a
+       completed run (js/completedSessions.js shape): the COROS run it was
+       (a logged run finds its watch run that day), its name and the planned
+       workout (Eddie's marathon plan, or the plan the app shows that day).
    cardKindFor(session)    "reps" | "splits" | null, for Recent Workouts' tags
    prefetchRecentLaps()    asks COROS for the laps of the last 14 days' runs
                            not saved yet (a few a visit, at most every 10
-                           minutes per device), so the cards are ready
+                           minutes per device), so the pictures are ready
                            without opening Analytics; fires sb:laps-updated.
 ========================================== */
 
-import { runCardModel, hasTargets } from "./runCard.js";
+import { hasTargets } from "./runCard.js";
+import { runGraphicModel } from "./runGraphic.js";
 import { HISTORY_KEY, runsBetween, emptyHistory, addDays } from "./corosHistory.js";
+import { corosRunOn } from "./planLaps.js";
 
 const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; }
@@ -32,7 +33,7 @@ function corosRun(labelId, date) {
     return runs.find(r => String(r.labelId) === String(labelId)) || null;
 }
 
-// The planned workout on a day: the coach's own marathon plan, else a client's coach plan.
+// The planned run on a day: Eddie's marathon plan, else the plan the app shows that day.
 let marathonDays = null;
 async function planOn(date) {
     const { showsPersonalPlan } = await import("./role.js");
@@ -40,8 +41,8 @@ async function planOn(date) {
         if (!marathonDays) {
             marathonDays = new Map();
             try {
-                const [{ WEEKS, getAdjustedWeekDays, PACES, weekStart }, { planDayFromMarathon, marathonTitle }, { autoCategory }] = await Promise.all([
-                    import("./marathonData.js"), import("./marathonCoros.js"), import("./featuredTrainingModel.js")
+                const [{ WEEKS, getAdjustedWeekDays, PACES, weekStart }, { planDayFromMarathon, marathonTitle }] = await Promise.all([
+                    import("./marathonData.js"), import("./marathonCoros.js")
                 ]);
                 WEEKS.forEach((_, wi) => getAdjustedWeekDays(wi + 1).forEach((day, di) => {
                     if (!day?.miles) return;
@@ -49,52 +50,43 @@ async function planOn(date) {
                     const d = new Date(weekStart(wi + 1)); d.setDate(d.getDate() + di);
                     const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
                     const planDay = planDayFromMarathon(day, PACES);
-                    marathonDays.set(date, { workout: planDay?.workout || null, title: marathonTitle(day.session, Number(day.miles) || 0), miles: Number(day.miles) || 0, category: autoCategory(day, planDay) });
+                    marathonDays.set(date, { workout: planDay?.workout || null, title: marathonTitle(day.session, Number(day.miles) || 0), miles: Number(day.miles) || 0 });
                 }));
             } catch { /* no plan on this device */ }
         }
-        return marathonDays.get(date) || null;
+        if (marathonDays.has(date)) return marathonDays.get(date);
     }
+    // A coach's plan, or one of their own.
     try {
-        const { loadCoachPlans } = await import("./coachPlanStore.js");
-        for (const p of loadCoachPlans()) {
-            for (const week of p?.generatedPlan?.weeks || []) {
-                const day = (week.days || []).find(d => d?.date === date && d.workout?.sets?.length);
-                if (day) return { workout: day.workout, title: day.session || "Workout", miles: Number(day.miles) || 0, category: null };
-            }
-        }
-    } catch { /* no coach plans here */ }
+        const { getActiveProgramEntriesForDate } = await import("./activeProgramSources.js");
+        const day = getActiveProgramEntriesForDate(date).map(p => p.entry).find(d => Number(d?.miles) > 0 && !["strength", "cross"].includes(d.type));
+        if (day) return { workout: day.workout || null, title: day.session || "", miles: Number(day.miles) || 0 };
+    } catch { /* no plans here */ }
     return null;
 }
 
-async function fetchOne(run, ms = 8000) {
-    try {
-        const { isCorosConnected } = await import("./corosClient.js");
-        if (!isCorosConnected()) return null;
-        const { fetchLaps } = await import("./trendsData.js");
-        await Promise.race([fetchLaps([{ date: run.date, run }], { max: 1 }), new Promise(resolve => setTimeout(resolve, ms))]);
-        return lapsOf(run.labelId);
-    } catch { return null; }
+// The COROS run behind a session: its own, the one a log entry was imported from, or for a
+// logged run the watch's run that day when the distance agrees (within 20%) or wasn't typed.
+function watchRunFor(session) {
+    const own = session?.id?.startsWith("c:") ? session.id.slice(2) : session?.corosActivityId;
+    if (own) return corosRun(own, session.date);
+    if (!/^[lr]:/.test(session?.id || "")) return null;
+    const run = corosRunOn(session.date), typed = Number(session.run?.meters) || 0;
+    return run && (!typed || Math.abs(run.distance - typed) / typed <= 0.2) ? run : null;
 }
 
-/** The share picture for a completed run. Resolves { kind, model }. */
-export async function runCardForSession(session, { fetch = true } = {}) {
-    const labelId = session?.id?.startsWith("c:") ? session.id.slice(2) : null;
-    const coros = labelId ? corosRun(labelId, session.date) : null;
-    const run = coros || {
-        source: session?.source === "strava" ? "strava" : session?.source, date: session?.date,
-        distance: session?.run?.meters, duration: session?.durationSec, avgHr: session?.run?.avgHr
+/** { run, date, name, workout, sessionId } for js/runShare.js sharePicture. */
+export async function runForSession(session) {
+    const run = watchRunFor(session) || {
+        source: session?.source, date: session?.date, distance: session?.run?.meters, duration: session?.durationSec
     };
-    let entry = labelId ? lapsOf(labelId) : null;
-    if (!entry && labelId && coros && fetch) entry = await fetchOne(coros);
     const plan = await planOn(session.date);
     // The plan's workout only judges this run when it's the day's main run (not a 2-mile shakeout).
-    const fits = plan && (!plan.miles || !session?.run?.meters || session.run.meters / MILE >= plan.miles * 0.6);
-    const category = session?.run?.category === "Long Run" ? "long_run" : session?.run?.category === "Speed Work" ? "speed_work" : plan?.category || null;
-    return runCardModel({
-        run, entry, workout: fits ? plan.workout : null, id: session.id,
-        meta: { date: session.date, name: fits && plan.title ? plan.title : session.title !== "Run" ? session.title : "", category, plannedMiles: fits ? plan.miles : session?.run?.plannedMiles }
-    });
+    const fits = plan && (!plan.miles || !run.distance || run.distance / MILE >= plan.miles * 0.6);
+    return {
+        run, date: session.date, sessionId: session.id || null, workout: fits ? plan.workout : null,
+        name: fits && plan.title ? plan.title : session.title || "Run"
+    };
 }
 
 /** What Recent Workouts can promise without asking COROS: "reps", "splits" or null. */
@@ -102,11 +94,9 @@ export async function cardKindFor(session) {
     if (session?.type !== "run" || !session.id?.startsWith("c:")) return null;
     const entry = lapsOf(session.id.slice(2));
     if (!entry) return null;
-    const plan = await planOn(session.date);
-    if (!plan || !hasTargets(plan.workout)) return "splits";
-    // Same rule as the picture itself: rep by rep only when the laps fit the plan.
-    const card = await runCardForSession(session, { fetch: false }).catch(() => null);
-    return card?.kind === "execution" ? "reps" : "splits";
+    const { run, workout } = await runForSession(session);
+    const { mode } = runGraphicModel({ run, entry, workout: hasTargets(workout) ? workout : null });
+    return mode === "reps" ? "reps" : mode === "laps" ? "splits" : null;
 }
 
 /** Laps for the last `days` days' COROS runs not saved yet, a few a visit. */

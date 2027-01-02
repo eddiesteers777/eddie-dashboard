@@ -83,6 +83,11 @@ export function itemActions(item) {
     return actions;
 }
 
+/** Share workout in the ⋮: any run that's today or behind us, done or not, unless it was skipped. */
+export function canShareRun(item, today) {
+    return item?.kind === "run" && Boolean(item.source?.date) && item.source.date <= today && !item.skipped;
+}
+
 const workoutsOn = day => (day?.items || []).filter(i => i.kind !== "session" && i.source?.type !== "log");
 
 // The item a plan run swaps with on another day: the same plan's day.
