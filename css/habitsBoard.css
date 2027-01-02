@@ -1,0 +1,134 @@
+/* ==========================================================
+   HABITS, the week board in the evergreen look (Eddie, 2027-01-02).
+   habits.html pins Forest + Night like Today (<html data-sb-force="forest night">, js/appLookBoot.js),
+   so everything here is tuned for that one look and loads after css/habits.css.
+   Markup: habits.html (.hb-head, .hb-summary) and js/habits.js renderToday (.hb-board). Logic: js/habitBoard.js.
+   The background rules repeat the three lines css/todayEvergreen.css uses for Today (pines at dawn).
+========================================================== */
+html[data-sb-force] body>.al-bg{ background:#0F2019 url(../images/today/pines-p.svg) center top/cover no-repeat !important; }
+html[data-sb-force] .al-bg::before, html[data-sb-force] .al-bg::after{ display:none !important; }
+@media (min-width:900px){ html[data-sb-force] body>.al-bg{ background-image:url(../images/today/pines-d.svg) !important; } }
+
+.habits-page{
+    --hb-cream:#F4EDE0;
+    --hb-dim:rgba(244,237,224,.72);
+    --hb-faint:rgba(244,237,224,.56);
+    --hb-mint:#8FD0B2;
+    --hb-gold:#D2AD62;
+    --hb-ink:#132B1E;
+    --hb-line:rgba(238,247,242,.16);
+    --hb-glass:linear-gradient(180deg, rgba(42,82,63,.6), rgba(24,48,36,.52));
+    --hb-glass-edge:rgba(238,247,242,.2);
+    max-width:960px;
+    color:var(--hb-cream);
+}
+
+/* ---- The top: a small gold date, the page name, one quiet line ---- */
+.habits-page .hb-head{ margin:4px 0 20px; }
+.habits-page .hb-date{ margin:0 0 8px; font:600 11.5px/1.2 var(--font-mono); letter-spacing:.14em; text-transform:uppercase; color:var(--hb-gold); }
+.habits-page .hb-head h1{ margin:0; font:900 clamp(56px, 15vw, 84px)/.9 var(--font-display); text-transform:uppercase; color:var(--hb-cream); letter-spacing:.3px; }
+.habits-page .hb-sub{ margin:10px 0 0; font-size:16px; color:var(--hb-dim); }
+
+/* ---- The summary card: a sage edge, the count, a mint bar, three numbers ---- */
+.habits-page .hb-summary{
+    position:relative; overflow:hidden; margin:0 0 6px; padding:18px 18px 0 22px;
+    border-radius:var(--sb-r-lg,18px); background:var(--hb-glass); border:1px solid var(--hb-glass-edge);
+    box-shadow:0 14px 30px -16px rgba(0,0,0,.6);
+}
+.habits-page .hb-summary::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:#8EC08A; }
+.habits-page .hb-summary h2{ margin:0; font:800 clamp(34px, 9.5vw, 44px)/1 var(--font-display); text-transform:uppercase; color:var(--hb-cream); }
+.habits-page .hb-line{ margin:8px 0 14px; font-size:15px; line-height:1.4; color:var(--hb-dim); }
+.habits-page .habits-progress{ height:10px; margin:0; border-radius:var(--sb-r-xs,6px); overflow:hidden; background:rgba(238,247,242,.16); }
+.habits-page .habits-progress > i{ display:block; height:100%; border-radius:var(--sb-r-xs,6px); background:var(--hb-mint); }
+.habits-page .hb-cue{ margin:12px 0 0; padding-left:12px; border-left:3px solid var(--hb-gold); font-size:14px; color:var(--hb-cream); }
+.habits-page .hb-stats{ display:grid; grid-template-columns:repeat(3, 1fr); margin:16px 0 0; border-top:1px solid var(--hb-line); }
+.habits-page .hb-stats > div{ padding:12px 0 14px 14px; border-left:1px solid var(--hb-line); min-width:0; }
+.habits-page .hb-stats > div:first-child{ padding-left:0; border-left:0; }
+.habits-page .hb-stats dt{ margin:0; font:500 10.5px/1.2 var(--font-mono); letter-spacing:.14em; text-transform:uppercase; color:var(--hb-faint); }
+.habits-page .hb-stats dd{ margin:4px 0 0; font:700 22px/1.1 var(--font-body); color:var(--hb-cream); }
+
+/* ---- The views: a glass track, the open one a mint pill (the bottom bar's) ---- */
+.habits-page .habits-view-toggle{
+    display:flex; gap:4px; width:100%; margin:18px 0 14px; padding:5px; border-radius:999px;
+    background:rgba(15,32,25,.6); border:1px solid var(--hb-glass-edge); box-shadow:none;
+}
+.habits-page .habits-view-btn{ flex:1 1 0; min-height:44px; padding:0 8px; border:0; border-radius:999px; background:none; font:600 15px/1 var(--font-body); color:#C5DCCF; }
+.habits-page .habits-view-btn:hover{ color:var(--hb-cream); }
+.habits-page .habits-view-btn.active{ background:linear-gradient(180deg,#DDF0E5,#B9D9C7); color:var(--hb-ink); box-shadow:none; }
+
+/* ---- Week arrows and label ---- */
+.habits-page .hb-weeknav{ display:flex; align-items:center; gap:8px; margin:0 0 12px; }
+.habits-page .hb-weeknav .habits-day-label{ flex:1 1 auto; min-width:0; text-align:center; font:650 15px/1.3 var(--font-body); color:var(--hb-cream); }
+.habits-page .hb-weeknav .habits-nav-btn,
+.habits-page .hb-weeknav .habits-row-btn{
+    display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:999px;
+    background:rgba(15,32,25,.6); border:1px solid var(--hb-glass-edge); color:var(--hb-cream);
+}
+.habits-page .hb-weeknav .habits-nav-btn{ width:44px; padding:0; }
+.habits-page .hb-weeknav .habits-row-btn{ padding:0 16px; font:650 14px/1 var(--font-body); }
+.habits-page .hb-weeknav .habits-nav-btn:disabled{ opacity:.35; }
+
+/* ---- The board ---- */
+.habits-page .hb-board{
+    padding:10px 14px 4px; border-radius:var(--sb-r-lg,18px); background:var(--hb-glass); border:1px solid var(--hb-glass-edge);
+    box-shadow:0 14px 30px -16px rgba(0,0,0,.6);
+}
+.habits-page .hb-board .habits-empty-note{ padding:18px 4px; color:var(--hb-dim); }
+.habits-page .hb-row{ padding:12px 0 10px; border-top:1px solid var(--hb-line); }
+.habits-page .hb-row-head{ padding:4px 0 6px; border-top:0; }
+.habits-page .hb-cells{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); }
+.habits-page .hb-dh{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 0 6px; color:var(--hb-faint); border-radius:var(--sb-r-md,12px); }
+.habits-page .hb-dh b{ font:500 11px/1 var(--font-mono); letter-spacing:.1em; }
+.habits-page .hb-dh small{ font:500 11px/1 var(--font-mono); opacity:.8; }
+.habits-page .hb-dh.td{ color:var(--hb-gold); }
+
+/* A habit: icon, name, how many days. On a phone the name gets its own line so the seven dots are 44px wide. */
+.habits-page .hb-who{ display:flex; align-items:center; gap:12px; min-width:0; margin-bottom:6px; }
+.habits-page .hb-who .hb-icon, .habits-page .hb-who > :first-child:not(.hb-name){ flex:none; }
+.habits-page .hb-name{ flex:1 1 auto; min-width:0; font:600 16px/1.2 var(--font-body); color:var(--hb-cream); }
+.habits-page .hb-count{ flex:none; font:500 10px/1 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--hb-faint); }
+
+/* The dots: a ring, a mint disc when done; today's cell is tinted and edged in gold. */
+.habits-page .hb-cell{
+    display:grid; place-items:center; min-width:0; min-height:48px; padding:0; border:0; border-radius:var(--sb-r-md,14px); background:none;
+    color:var(--hb-ink); cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.habits-page .hb-cell .hb-dot{ display:grid; place-items:center; width:28px; height:28px; border-radius:50%; border:2px solid rgba(238,247,242,.4); }
+.habits-page .hb-cell .hb-dot .ui-icon{ width:15px; height:15px; }
+.habits-page .hb-cell.on .hb-dot{ background:var(--hb-mint); border-color:var(--hb-mint); }
+.habits-page .hb-cell:disabled{ cursor:default; }
+.habits-page .hb-cell:disabled .hb-dot{ opacity:.25; }
+.habits-page .hb-cell:not(:disabled):hover .hb-dot{ border-color:var(--hb-gold); }
+.habits-page .hb-cell:focus-visible{ outline:2px solid var(--hb-gold); outline-offset:-2px; }
+.habits-page .hb-cell.td{ background:rgba(210,173,98,.12); box-shadow:inset 0 0 0 1.5px rgba(210,173,98,.55); }
+.habits-page .hb-cell.td .hb-dot{ width:32px; height:32px; border-color:rgba(210,173,98,.95); }
+.habits-page .hb-cell.td.on .hb-dot{ border-color:var(--hb-mint); }
+.habits-page .hb-cell.just-on .hb-dot{ animation:hbPop .32s ease-out; }
+@keyframes hbPop{ 0%{ transform:scale(.7); } 60%{ transform:scale(1.16); } 100%{ transform:scale(1); } }
+@media (prefers-reduced-motion:reduce){ .habits-page .hb-cell.just-on .hb-dot{ animation:none; } }
+
+/* Computers: the name sits beside its seven dots, like the mock-up. */
+@media (min-width:700px){
+    .habits-page .hb-board{ padding:12px 20px 6px; }
+    .habits-page .hb-row{ display:grid; grid-template-columns:minmax(200px, 1fr) minmax(280px, 1.5fr); align-items:center; gap:16px; padding:8px 0; }
+    .habits-page .hb-row-head{ padding:2px 0 6px; }
+    .habits-page .hb-who{ margin-bottom:0; }
+    .habits-page .hb-name{ flex:0 1 auto; }
+    .habits-page .hb-who .hb-count{ margin-left:auto; }
+    .habits-page .hb-cell{ min-height:56px; }
+    .habits-page .hb-summary{ max-width:640px; }
+    .habits-page .habits-view-toggle, .habits-page .hb-weeknav{ max-width:520px; }
+}
+
+/* ---- The rest of the page in the same look: month, list, add row ---- */
+.habits-page [data-habits-panel="calendar"].active,
+.habits-page .habits-manage-list{ background:var(--hb-glass); border:1px solid var(--hb-glass-edge); box-shadow:0 14px 30px -16px rgba(0,0,0,.6); }
+.habits-page .habits-cal-toolbar .habits-nav-btn,
+.habits-page .habits-cal-toolbar .habits-row-btn{ background:rgba(15,32,25,.6); border:1px solid var(--hb-glass-edge); color:var(--hb-cream); border-radius:999px; }
+.habits-page .habits-cal-toolbar .habits-day-label{ color:var(--hb-cream); }
+.habits-page .habits-cal-cell{ color:var(--hb-dim); border-color:var(--hb-line); background:rgba(15,32,25,.35); }
+.habits-page .habits-cal-cell.today{ border-color:var(--hb-gold); box-shadow:0 0 0 1px var(--hb-gold); }
+.habits-page .habits-manage-item{ border-top:1px solid var(--hb-line); color:var(--hb-cream); }
+.habits-page .habits-add-row input{ background:rgba(15,32,25,.6); border:1px solid var(--hb-glass-edge); color:var(--hb-cream); }
+.habits-page .habits-add-row input:focus{ border-color:var(--hb-gold); }
+.habits-page .habits-row-btn.primary{ background:var(--hb-gold); color:var(--hb-ink); border:0; border-radius:var(--sb-r-md,14px); font-weight:700; }

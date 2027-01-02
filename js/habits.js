@@ -15,6 +15,7 @@ import { faithKind } from "./faithSheets.js";
 import { celebrateHabit, weekDots } from "./celebrate.js";
 import { dayComplete as dayCompleteOn } from "./todayCues.js";
 import { habitStreak, streakAtRisk, weekBar, recentCompletionPct as completionPct, ringValues } from "./habitProgress.js";
+import { weekDays, weekLabel, boardRows, daySummary, streakText } from "./habitBoard.js";
 
 // The Habits page draws line icons, like the rest of the app (Today and 75-Day keep the drawn tiles).
 useLineIcons(true);
@@ -179,79 +180,51 @@ function recentCompletionPct(days = 30) {
 }
 
 /* ==========================================
-   Hero stats
+   The summary card: today's count, the streak,
+   the last 30 days and the full days this week.
+   The streak is the page's own (js/todayCues.js);
+   a cue shows only when a real streak is at risk.
 ========================================== */
 
 function renderHero() {
-    const streakEl = document.getElementById("habitsStreakValue");
-    const completionEl = document.getElementById("habitsCompletionValue");
+    const today = todayStr();
+    const sum = daySummary(entries, habits, today, habitLabel);
 
-    if (streakEl) {
-        streakEl.textContent = String(currentStreak());
+    const dateEl = document.getElementById("habitsDate");
+    if (dateEl) dateEl.textContent = toDate(today).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+
+    const title = document.getElementById("habitsSumTitle");
+    if (title) { title.textContent = sum.title; title.classList.remove("sb-wait"); }
+    const line = document.getElementById("habitsSumLine");
+    if (line) line.textContent = sum.line;
+
+    const bar = document.getElementById("habitsProgress");
+    if (bar) {
+        bar.setAttribute("aria-valuenow", String(sum.pct));
+        bar.setAttribute("aria-valuetext", `${sum.done} of ${sum.total} done`);
+        bar.firstElementChild.style.width = `${sum.pct}%`;
     }
 
+    const streakEl = document.getElementById("habitsStreakValue");
+    if (streakEl) streakEl.textContent = streakText(currentStreak());
+
+    const completionEl = document.getElementById("habitsCompletionValue");
     if (completionEl) {
         const pct = recentCompletionPct(30);
         completionEl.textContent = pct === null ? "--" : `${pct}%`;
     }
 
-    renderWeek();
-    publishRings();
-}
-
-/* ==========================================
-   This week: Monday to Sunday, from the same
-   check-offs. The streak is the page's own
-   (js/todayCues.js); a cue shows only when a
-   real streak is at risk.
-========================================== */
-
-function renderWeek(riseKey = null) {
-    const bar = document.getElementById("habitsWeekBar");
     const count = document.getElementById("habitsWeekCount");
+    if (count) count.textContent = `${weekBar(entries, habits, today).completeDays} of 7`;
+
     const cue = document.getElementById("habitsWeekCue");
-
-    if (!bar) {
-        return;
-    }
-
-    const today = todayStr();
-    const week = weekBar(entries, habits, today);
-
-    if (count) {
-        count.textContent = `${week.completeDays} of 7 days complete`;
-    }
-
-    bar.innerHTML = week.days.map(d => {
-        const label = d.state === "future"
-            ? `${fmtNice(d.key)}, upcoming`
-            : `${fmtNice(d.key)}, ${d.done} of ${d.total} done`;
-        const fill = d.state === "future" ? 0 : d.pct;
-
-        return `
-            <button
-                type="button"
-                class="habits-week-day is-${d.state}${d.isToday ? " is-today" : ""}${d.key === selectedDate ? " is-selected" : ""}"
-                ${d.state === "future" ? "disabled" : `data-jump-to-date="${d.key}"`}
-                aria-label="${escapeHtml(label)}"
-                ${d.isToday ? 'aria-current="date"' : ""}>
-                <span class="habits-week-letter" aria-hidden="true">${d.letter}</span>
-                <span class="habits-week-tank" aria-hidden="true">
-                    <i class="habits-week-fill${d.key === riseKey ? " is-rising" : ""}" style="height:${fill}%"></i>
-                    ${d.state === "complete" ? `<span class="habits-week-check">${icon("check")}</span>` : ""}
-                </span>
-            </button>
-        `;
-    }).join("");
-
     if (cue) {
         const atRisk = streakAtRisk(entries, habits, today);
-
         cue.hidden = !atRisk;
-        cue.textContent = atRisk
-            ? `${atRisk} day streak. Finish today's habits to keep it.`
-            : "";
+        cue.textContent = atRisk ? `${atRisk} day streak. Finish today's habits to keep it.` : "";
     }
+
+    publishRings();
 }
 
 // The page drawing's three rings follow real progress: today, this week, last 30 days.
@@ -263,65 +236,69 @@ function publishRings() {
 }
 
 /* ==========================================
-   Today panel
+   This week: one row per habit, one dot per
+   day, Monday to Sunday. Tapping a dot ticks
+   that habit for that day (a past day too);
+   future days are closed. The week follows
+   selectedDate, so the arrows step by seven.
 ========================================== */
 
-function renderToday(justOn = null) {
-    const label = document.getElementById("habitsDayLabel");
-    const countEl = document.getElementById("habitsChecklistCount");
-    const list = document.getElementById("habitsChecklist");
+const longDay = key => toDate(key).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
-    if (!list) {
+function renderToday(justOn = null) {
+    const board = document.getElementById("habitsBoard");
+
+    if (!board) {
         return;
     }
 
+    const today = todayStr();
+    const days = weekDays(selectedDate, today);
+
+    const label = document.getElementById("habitsDayLabel");
     if (label) {
-        const today = todayStr();
-        label.textContent = selectedDate === today
-            ? `Today · ${fmtNice(selectedDate)}`
-            : fmtNice(selectedDate);
+        label.textContent = weekLabel(days, today);
+        label.classList.remove("sb-wait");
     }
-
-    const doneCount = habits.filter(h => isChecked(selectedDate, h.id)).length;
-
-    if (countEl) {
-        countEl.textContent = `${doneCount}/${habits.length} done`;
-        // The count nudges when a habit was just ticked (css .is-bump); nothing on a plain redraw.
-        countEl.classList.remove("is-bump");
-        if (justOn) { void countEl.offsetWidth; countEl.classList.add("is-bump"); }
-    }
-
-    const bar = document.getElementById("habitsProgress");
-
-    if (bar) {
-        const pct = habits.length ? Math.round(doneCount / habits.length * 100) : 0;
-
-        bar.setAttribute("aria-valuenow", String(pct));
-        bar.setAttribute("aria-valuetext", `${doneCount} of ${habits.length} done`);
-        bar.firstElementChild.style.width = `${pct}%`;
-    }
+    const thisWeekBtn = document.getElementById("habitsTodayBtn");
+    if (thisWeekBtn) thisWeekBtn.hidden = days.some(d => d.isToday);
+    const nextBtn = document.getElementById("habitsNextDay");
+    if (nextBtn) nextBtn.disabled = days.some(d => d.isToday);
 
     if (!habits.length) {
-        list.innerHTML = `
+        board.innerHTML = `
             <div class="habits-empty-note">
-                No habits yet — add one in the Habits tab.
+                No habits yet — add one in Edit list.
             </div>
         `;
         return;
     }
 
-    list.innerHTML = habits.map(h => {
-        const checked = isChecked(selectedDate, h.id);
+    const head = days.map(d => `<span class="hb-dh${d.isToday ? " td" : ""}"><b>${d.letter}</b><small>${d.day}</small></span>`).join("");
 
-        return `
-            <div class="habits-row${h.id === justOn ? " just-on" : ""}" data-toggle-habit="${h.id}" role="checkbox" aria-checked="${checked}" tabindex="0">
-                <div class="habits-check ${checked ? "on" : ""}">${checked ? icon("check") : ""}</div>
-                <div class="habits-row-name ${checked ? "done" : ""}">
-                    ${habitIcon(h)} <span>${escapeHtml(habitLabel(h))}</span>
-                </div>
+    const rows = boardRows(entries, habits, days).map(({ habit, cells, count }) => `
+        <div class="hb-row">
+            <div class="hb-who">
+                ${habitIcon(habit)}
+                <span class="hb-name">${escapeHtml(habitLabel(habit))}</span>
+                <span class="hb-count">${count} of 7</span>
             </div>
-        `;
-    }).join("");
+            <div class="hb-cells">
+                ${cells.map(c => `
+                    <button type="button" class="hb-cell${c.isToday ? " td" : ""}${c.on ? " on" : ""}${c.on && justOn && c.key === justOn.date && habit.id === justOn.id ? " just-on" : ""}"
+                        data-toggle-habit="${habit.id}" data-date="${c.key}" aria-pressed="${c.on}"
+                        aria-label="${escapeHtml(habitLabel(habit))}, ${longDay(c.key)}${c.on ? ", done" : ""}"
+                        ${c.isFuture ? "disabled" : ""}><i class="hb-dot">${c.on ? icon("check") : ""}</i></button>`).join("")}
+            </div>
+        </div>
+    `).join("");
+
+    board.innerHTML = `
+        <div class="hb-grid">
+            <div class="hb-row hb-row-head"><div class="hb-who" aria-hidden="true"></div><div class="hb-cells">${head}</div></div>
+            ${rows}
+        </div>
+    `;
 }
 
 /* ==========================================
@@ -469,24 +446,21 @@ document.addEventListener("click", e => {
         return;
     }
 
-    if (target.matches("#habitsPrevDay")) {
-        selectedDate = addDays(selectedDate, -1);
+    if (target.closest("#habitsPrevDay")) {
+        selectedDate = addDays(selectedDate, -7);
         renderToday();
-        renderWeek();
         return;
     }
 
-    if (target.matches("#habitsNextDay")) {
-        selectedDate = addDays(selectedDate, 1);
+    if (target.closest("#habitsNextDay")) {
+        selectedDate = addDays(selectedDate, 7);
         renderToday();
-        renderWeek();
         return;
     }
 
-    if (target.matches("#habitsTodayBtn")) {
+    if (target.closest("#habitsTodayBtn")) {
         selectedDate = todayStr();
         renderToday();
-        renderWeek();
         return;
     }
 
@@ -513,40 +487,41 @@ document.addEventListener("click", e => {
 
     if (habitRow) {
         const habitId = habitRow.dataset.toggleHabit;
-        // The Water goal opens the water sheet for the selected day (it ticks itself at the goal).
+        // The dot's own day (a past day of this week too).
+        const date = habitRow.dataset.date || selectedDate;
+        const refresh = () => { loadData(); renderToday(); renderHero(); };
+        // The Water goal opens the water sheet for that day (it ticks itself at the goal).
         const waterHabit = habits.find(h => h.id === habitId);
         if (waterHabit && (waterHabit.icon === "hb:water" || /water/i.test(String(waterHabit.name || "")))) {
-            const [yy, mm, dd] = selectedDate.split("-").map(Number);
+            const [yy, mm, dd] = date.split("-").map(Number);
             import("./waterSheet.js").then(m => m.openWaterSheet({
                 date: new Date(yy, mm - 1, dd, 12), habit: waterHabit,
-                onChange: () => { loadData(); renderToday(); renderHero(); renderWeek(selectedDate); }
-            })).then(() => { loadData(); renderToday(); renderHero(); renderWeek(selectedDate); });
+                onChange: refresh
+            })).then(refresh);
             return;
         }
         // Prayer and Bible open their own sheet, for today only (their lists and plans are kept by day).
-        if (selectedDate === todayStr()) {
+        if (date === todayStr()) {
             const kind = faithKind(habits, habitId);
             if (kind) {
-                const reload = () => { loadData(); renderToday(); renderHero(); renderWeek(selectedDate); };
                 import("./faithSheets.js").then(m => (kind === "prayer" ? m.openPrayerSheet : m.openBibleSheet)({
-                    habit: habits.find(h => h.id === habitId), onChange: reload
-                })).then(reload);
+                    habit: habits.find(h => h.id === habitId), onChange: refresh
+                })).then(refresh);
                 return;
             }
         }
-        toggleCheck(selectedDate, habitId);
+        toggleCheck(date, habitId);
 
-        // Only a tick animates: the check, a small fill on that habit, the bar, the week and the rings.
-        const on = isChecked(selectedDate, habitId);
-        renderToday(on ? habitId : null);
+        // Only a tick animates: the check, a small pop on that dot, the bar and the rings.
+        const on = isChecked(date, habitId);
+        renderToday(on ? { id: habitId, date } : null);
         renderHero();
-        if (on) renderWeek(selectedDate);
         // The tick is the reward (a tiny buzz); only finishing today's last habit opens the full-screen moment.
         if (on) {
-            const allDone = selectedDate === todayStr() && habits.length > 0 && habits.every(h => isChecked(selectedDate, h.id));
-            celebrateHabit(habits.find(h => h.id === habitId), { allDone, count: habits.length, done: habits.filter(h => isChecked(selectedDate, h.id)).length, streak: allDone ? habitStreak(entries, habits, selectedDate) : 0, days: allDone ? weekDots(selectedDate, k => dayCompleteOn(entries, k, habits)) : null });
+            const allDone = date === todayStr() && habits.length > 0 && habits.every(h => isChecked(date, h.id));
+            celebrateHabit(habits.find(h => h.id === habitId), { allDone, count: habits.length, done: habits.filter(h => isChecked(date, h.id)).length, streak: allDone ? habitStreak(entries, habits, date) : 0, days: allDone ? weekDots(date, k => dayCompleteOn(entries, k, habits)) : null });
         }
-        document.querySelector(`[data-toggle-habit="${CSS.escape(habitId)}"]`)?.focus({ preventScroll: true });
+        document.querySelector(`[data-toggle-habit="${CSS.escape(habitId)}"][data-date="${date}"]`)?.focus({ preventScroll: true });
         return;
     }
 
@@ -587,7 +562,7 @@ document.addEventListener("keydown", e => {
     }
 
     // A habit row is a checkbox: Space or Enter ticks it.
-    if ((e.key === " " || e.key === "Enter") && e.target.matches?.("[data-toggle-habit]")) {
+    if ((e.key === " " || e.key === "Enter") && e.target.matches?.("[data-toggle-habit]:not(button)")) {
         e.preventDefault();
         e.target.click();
     }

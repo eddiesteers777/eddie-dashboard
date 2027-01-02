@@ -1204,3 +1204,7 @@ Ball Touches, Stretch, Water Goal (64 oz), Fruit or Veggies, Sleep 9+ hrs. Saved
 ## 2027-01-02: walkthrough video on Get the App (branch claude/install-video, draft, not merged)
 - A drawn phone plays the install taps beside lit-up steps (iOS 27, iOS 26, Android). The iOS 27 screens were measured from a real iPhone recording; the iOS 26 menu, the Home Screen after Add and the Android screens are simplified.
 - Tested in a browser at 320, 390, 768 and 1280px: each walk played start to finish with every tap on its button, no sideways scroll, no errors, 44px controls, reduced motion stays still, Safari 18 keeps the written guide. `tests/installWalkthrough.test.mjs`. Not tested on a real phone.
+
+## 2027-01-02: Habits page, week board in the evergreen look (on branch claude/habits-week-board, waits for "push it", no rules change)
+
+Eddie picked option C (week board) and asked for it in the new signed-in look (Today's evergreen). Built: summary card, This week board, Calendar and Edit list restyled, faith card unchanged. Tested: static 1857 pass, axe 0 issues, smoke 0 issues (habits page), interaction script (tick, untick, past day, week arrows, water sheet, Enter and Space tick once, dots 47x48 on a phone, no sideways scroll), coach account with 10 habits. Not run: rules tests (no rules change), full smoke and a11y of every page, real iPhone.

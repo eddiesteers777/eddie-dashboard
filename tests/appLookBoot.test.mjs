@@ -164,9 +164,9 @@ test("a page can pin its own look, and a bad pin is ignored (Today, data-sb-forc
     assert.equal(bad.attrs["data-sb-mode"], "light");
 });
 
-test("only Today pins a look", async () => {
+test("only Today and Habits pin a look (Habits joined 2027-01-02, Eddie: it should match the evergreen Today)", async () => {
     const { readdirSync } = await import("node:fs");
     const root = new URL("../", import.meta.url);
     const pinned = readdirSync(root).filter(f => f.endsWith(".html") && readFileSync(new URL(f, root), "utf8").includes("data-sb-force="));
-    assert.deepEqual(pinned, ["index.html"]);
+    assert.deepEqual(pinned, ["habits.html", "index.html"]);
 });
