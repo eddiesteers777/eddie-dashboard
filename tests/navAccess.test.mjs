@@ -46,8 +46,15 @@ test("training clients: the training pages, no Schedule, no coach pages", () => 
     for (const who of ["running", "strength", "online"]) {
         assert.deepEqual(allowed(who), ["bible.html", "checkin.html", "clients.html", "cross-training.html", "habits.html",
             "messages.html", "nutrition.html", "pace-calculator.html", "plan.html", "prayer.html", "profile.html", "programs.html", "progress.html", "running.html",
-            "strength.html", "train.html", "updates.html", "workout.html"], who);
+            "strength.html", "train.html", "updates.html", "workout.html", "year-sports.html"], who);
     }
+});
+
+test("Year in sports needs the Running capability: running clients and every coach who has it, nobody else", () => {
+    assert.equal(PAGE_REQUIRES["year-sports.html"], "running");
+    for (const who of ["running", "online", "hybrid"]) assert.ok(pageAllowed("year-sports.html", people[who]), who);
+    assert.ok(!pageAllowed("year-sports.html", people.soccer));
+    assert.ok(pageAllowed("year-sports.html", accessFromProfile({ status: "active", isCoachApproved: true, role: "coach" })), "Eddie (admin coach, no client side)");
 });
 
 test("Build a Route is a free tool: any signed-in account can open it", () => {

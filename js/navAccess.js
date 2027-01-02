@@ -175,6 +175,8 @@ export const PAGE_REQUIRES = Object.freeze({
     "bible.html": "habits",
     "plan.html": "plan",
     "progress.html": "progress",
+    // Year in sports draws the COROS runs: the running capability (Eddie, an admin coach, has every capability).
+    "year-sports.html": "running",
     "workout.html": "plan",
     "programs.html": "running,strength",
     "pace-calculator.html": "running",

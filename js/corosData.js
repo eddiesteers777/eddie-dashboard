@@ -3,6 +3,7 @@
 import { getTokenRecord } from "./corosAuth.js";
 import { mcpRequest } from "./corosClient.js";
 import { unwrapResult, normalizeActivity } from "./corosParse.js";
+import { stripLocation } from "./yearCoords.js";
 import { supported, buildArgs, parseRecords } from "./corosRuns.js";
 import { readLoad, readRecovery, readFitness, recentRunRows } from "./corosMetrics.js";
 import { HISTORY_KEY, FITNESS_KEY, emptyHistory, mergeRuns, markCovered, windowsToFetch, runsBetween, historyStatus, fitnessDays, mergeFitness, isoDate, addDays } from "./corosHistory.js";
@@ -291,13 +292,13 @@ async function enrichActivities(
 
             const detail = parseDetail(result);
 
-            enriched.push(normalizeActivity({
+            enriched.push(normalizeActivity(stripLocation({
                 ...detail,
                 ...summary,
                 _corosLabelId: id,
                 _corosSportType:
                     recordSportType(summary)
-            }));
+            })));
         } catch (error) {
             console.warn(
                 "COROS detail lookup failed:",

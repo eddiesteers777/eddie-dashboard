@@ -21,7 +21,7 @@ import { showsPersonalPlan } from "./role.js";
 import { getActiveProgramEntriesForDate, getActiveRunningPrograms } from "./activeProgramSources.js";
 import { nextRace, raceCountdownText } from "./raceCountdown.js";
 import { cachedNavAccess, profileAccess, fallbackAccess, meets } from "./navAccess.js";
-import { clientTodaySections, clientHeroLine } from "./todayLayout.js";
+import { clientTodaySections, clientHeroLine, isFillerHeroLine } from "./todayLayout.js";
 import { watchTodayColumns, applyTodayColumns, unwrapTodayColumns } from "./todayColumns.js";
 import { restTextOf } from "./todayCues.js";
 
@@ -220,6 +220,7 @@ function renderPhaseStatus() {
         }
         const race = nextRace(getActiveRunningPrograms(), localIso(today));
         el.textContent = clientHeroLine(clientAccess || cachedNavAccess() || fallbackAccess(), names, raceCountdownText(race));
+        el.classList.toggle("is-filler", isFillerHeroLine(el.textContent));
         return;
     }
 
