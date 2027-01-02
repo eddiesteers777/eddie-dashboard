@@ -59,10 +59,10 @@ html[data-sb-force] .eos-today-hero .gr-line{display:none!important}
 html[data-sb-force] .eos-today-hero h1.gr-hidden{
   position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;
   overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important;
-  font:800 clamp(40px,11.5vw,56px)/.92 var(--font-display);letter-spacing:.01em;text-transform:uppercase;color:#F4EDE0;
+  font:700 clamp(26px,7.4vw,34px)/1.12 var(--font-body);letter-spacing:-.01em;text-transform:none;color:#F4EDE0;
   text-wrap:balance}
 html[data-sb-force] .eos-today-hero h1.gr-hidden::after{
-  content:"";display:block;width:104px;height:34px;margin-top:14px;
+  content:"";display:block;width:84px;height:28px;margin-top:12px;
   background:url(../brand/sb-mark.svg) left center/contain no-repeat}
 html[data-sb-force] .eos-today-hero .eos-today-hero-date{margin-top:14px}
 /* The check-in box: the header clipped its shadow into a hard rectangle; now it is a flat glass pill with the
@@ -74,3 +74,4 @@ html[data-sb-force] .ci-strip{
 html[data-sb-force] .ci-strip .ci-strip-btn{
   background:#D2AD62!important;border-color:#D2AD62!important;color:#132B1E!important;font-weight:700}
 html[data-sb-force] .ci-strip .ci-strip-btn:hover{background:#DDBB7C!important;border-color:#DDBB7C!important}
+html[data-sb-force] #welcomeHeading br{display:none}
