@@ -217,7 +217,7 @@ function onLoad() {
     else { const spot = state.spot; clearPick(); if (spot) { state.spot = null; drawRuns(); } }
   });
   map.on('movestart', e => { if (e.originalEvent) { state.framed = false; idleStop(); idleArm(); } });
-  map.on('moveend', updateLabels); map.on('zoom', () => { clearTimeout(lt); lt = setTimeout(updateLabels, 120); });
+  map.on('moveend', updateLabels); map.on('idle', updateLabels); map.on('zoom', () => { clearTimeout(lt); lt = setTimeout(updateLabels, 120); });
   $('stage').classList.add('ys-in');
   // the map credit folds to its "i" where the globe has little room
   if (innerWidth < 820) { const c = $('map').querySelector('.maplibregl-ctrl-attrib'); if (c) { c.classList.remove('maplibregl-compact-show'); c.removeAttribute('open'); } }
